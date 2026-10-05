@@ -36,6 +36,7 @@ else
         --name researchlab-searxng \
         --restart unless-stopped \
         --network researchlab-net \
+        --network-alias searxng \
         -p "${SEARXNG_PORT}:8080" \
         -v "$DIR/searxng:/etc/searxng:ro" \
         -e "SEARXNG_BASE_URL=http://localhost:${SEARXNG_PORT}/" \
@@ -57,7 +58,7 @@ else
         -p "${GPTR_PORT}:8000" \
         -v "$DIR/outputs:/usr/src/app/outputs:rw" \
         -v "$DIR/my-docs:/usr/src/app/my-docs:rw" \
-        gptresearcher/gpt-researcher:latest
+        researchlab-gpt-researcher:latest
 fi
 
 echo -e "\n✅ Stack is running!"

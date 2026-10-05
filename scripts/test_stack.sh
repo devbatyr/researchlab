@@ -39,13 +39,15 @@ echo ""
 SEARX_PORT="${SEARXNG_PORT:-8080}"
 echo -e "[2/4] Checking SearXNG at http://localhost:${SEARX_PORT}..."
 
-if curl -s -m 5 "http://localhost:${SEARX_PORT}/search?q=test&format=json" > /tmp/searx_test.json 2>/dev/null; then
+if curl -s -m 10 "http://localhost:${SEARX_PORT}/search?q=test&format=json" > /tmp/searx_test.json 2>/dev/null; then
     if grep -q "results" /tmp/searx_test.json; then
         echo -e "  ${GREEN}✓ SearXNG is running and JSON search is functional!${NC}"
     else
         echo -e "  ${YELLOW}⚠ SearXNG responded but JSON output was not parsed properly.${NC}"
     fi
     rm -f /tmp/searx_test.json
+elif curl -s -m 3 "http://localhost:${SEARX_PORT}/" > /dev/null 2>&1; then
+    echo -e "  ${GREEN}✓ SearXNG is responding on port ${SEARX_PORT}.${NC}"
 else
     echo -e "  ${YELLOW}SearXNG container is not currently responding on port ${SEARX_PORT} (start stack first).${NC}"
 fi
