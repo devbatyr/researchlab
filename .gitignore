@@ -1,0 +1,15 @@
+# Outputs and documents
+outputs/*
+!outputs/.gitkeep
+my-docs/*
+!my-docs/.gitkeep
+
+# Environment secrets
+.env
+
+# Python caches
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store

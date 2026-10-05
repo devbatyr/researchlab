@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: researchlab-searxng
+    restart: unless-stopped
+    ports:
+      - "${SEARXNG_PORT:-8080}:8080"
+    volumes:
+      - ./searxng:/etc/searxng:ro
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:${SEARXNG_PORT:-8080}/
+      - UWSGI_WORKERS=4
+      - UWSGI_THREADS=4
+    networks:
+      - researchlab-net
+
+  gpt-researcher:
+    image: gptresearcher/gpt-researcher:latest
+    container_name: researchlab-gpt-researcher
+    restart: unless-stopped
+    ports:
+      - "${GPTR_PORT:-8000}:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./outputs:/usr/src/app/outputs:rw
+      - ./my-docs:/usr/src/app/my-docs:rw
+    depends_on:
+      - searxng
+    networks:
+      - researchlab-net
+
+networks:
+  researchlab-net:
+    name: researchlab-net
+    driver: bridge
