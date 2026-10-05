@@ -1,28 +1,19 @@
 services:
-  searxng:
-    image: searxng/searxng:latest
-    container_name: researchlab-searxng
-    restart: unless-stopped
-    volumes:
-      - ./searxng:/etc/searxng:ro
-    environment:
-      - SEARXNG_BASE_URL=http://searxng:8080/
-      - UWSGI_WORKERS=4
-      - UWSGI_THREADS=4
-    networks:
-      - researchlab-net
-
   gpt-researcher:
+    build:
+      context: .
+      dockerfile: Dockerfile
     image: researchlab-gpt-researcher:latest
     container_name: researchlab-gpt-researcher
     restart: unless-stopped
+    ports:
+      - "${GPTR_PORT:-8000}:8000"
+
     env_file:
       - .env
     volumes:
       - ./outputs:/usr/src/app/outputs:rw
       - ./my-docs:/usr/src/app/my-docs:rw
-    depends_on:
-      - searxng
     networks:
       - researchlab-net
 

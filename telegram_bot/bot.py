@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional
 import aiofiles
 import aiohttp
 import websockets
+from organizer import organize_research_task
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -181,10 +182,13 @@ async def cmd_status(message: Message):
     ollama_url = os.getenv("OLLAMA_BASE_URL", "http://192.168.1.20:11434")
     searxng_url = os.getenv("SEARX_URL", "http://searxng:8080")
     gptr_url = "http://researchlab-gpt-researcher:8000"
+    retriever = os.getenv("RETRIEVER", "tavily").lower()
+    tavily_key = os.getenv("TAVILY_API_KEY", "")
 
     ollama_status = "❌ Недоступен"
     models_status = []
-    searxng_status = "❌ Недоступен"
+    search_status = "❌ Недоступен"
+    search_title = "Tavily API" if (retriever == "tavily" or tavily_key) else "SearXNG"
     gptr_status = "❌ Недоступен"
 
     timeout = aiohttp.ClientTimeout(total=5)
@@ -202,20 +206,35 @@ async def cmd_status(message: Message):
         except Exception as e:
             ollama_status = f"❌ Ошибка: {e}"
 
-        # Check SearXNG
-        try:
-            async with session.get(f"{searxng_url}/search?q=test&format=json") as resp:
-                if resp.status == 200:
-                    searxng_status = "✅ Онлайн (JSON поиск работает)"
-                else:
-                    searxng_status = f"⚠️ HTTP {resp.status}"
-        except Exception:
+        # Check Search Engine (Tavily or SearXNG)
+        if retriever == "tavily" or tavily_key:
+            if not tavily_key:
+                search_status = "⚠️ Ключ TAVILY_API_KEY не задан"
+            else:
+                try:
+                    payload = json.dumps({"api_key": tavily_key, "query": "test", "max_results": 1})
+                    headers = {"Content-Type": "application/json"}
+                    async with session.post("https://api.tavily.com/search", data=payload, headers=headers) as resp:
+                        if resp.status == 200:
+                            search_status = "✅ Онлайн (Tavily Search API)"
+                        else:
+                            search_status = f"⚠️ HTTP {resp.status}"
+                except Exception as e:
+                    search_status = f"❌ {e}"
+        else:
             try:
-                async with session.get(f"{searxng_url}/") as resp:
+                async with session.get(f"{searxng_url}/search?q=test&format=json") as resp:
                     if resp.status == 200:
-                        searxng_status = "✅ Онлайн"
-            except Exception as e:
-                searxng_status = f"❌ {e}"
+                        search_status = "✅ Онлайн (JSON поиск работает)"
+                    else:
+                        search_status = f"⚠️ HTTP {resp.status}"
+            except Exception:
+                try:
+                    async with session.get(f"{searxng_url}/") as resp:
+                        if resp.status == 200:
+                            search_status = "✅ Онлайн"
+                except Exception as e:
+                    search_status = f"❌ {e}"
 
         # Check GPT-Researcher
         try:
@@ -236,7 +255,7 @@ async def cmd_status(message: Message):
         f"🔬 <b>Статус Local Autonomous Research Lab:</b>\n\n"
         f"🧠 <b>GPU-сервер Ollama:</b> {ollama_status}\n"
         f"{models_block}\n\n"
-        f"🔎 <b>SearXNG Мета-поисковик:</b> {searxng_status}\n"
+        f"🔎 <b>Поисковый движок ({search_title}):</b> {search_status}\n"
         f"🌐 <b>GPT-Researcher Ядро:</b> {gptr_status}\n\n"
         f"📁 <b>Документов в my-docs/:</b> {docs_count}\n"
         f"📄 <b>Сохраненных отчетов в outputs/:</b> {outputs_count}"
@@ -477,10 +496,17 @@ async def run_research_ws(
             text=(
                 f"✅ <b>Исследование завершено!</b>\n"
                 f"📌 <b>Тема:</b> <i>«{query}»</i>\n\n"
-                f"📄 Формирую и выгружаю файлы отчета..."
+                f"📄 Структурирую файлы и выгружаю отчет..."
             ),
             parse_mode="HTML"
         )
+
+        # Organize generated files into outputs/YYYY-MM-DD/HH-MM_<Topic>/
+        organized_files = {}
+        try:
+            organized_files = organize_research_task(query, file_paths, OUTPUTS_DIR)
+        except Exception as e:
+            logger.error(f"Error organizing research output: {e}")
 
         # Send report summary if available
         if collected_report:
@@ -503,26 +529,15 @@ async def run_research_ws(
                 except Exception as e:
                     logger.warning(f"Could not send preview text: {e}")
 
-        # Send PDF, DOCX, Markdown files from outputs directory
+        # Send PDF, DOCX, Markdown files
         sent_any = False
         for ext in ["pdf", "docx", "md"]:
-            rel_path = file_paths.get(ext)
-            file_to_send = None
+            file_to_send = organized_files.get(ext)
 
-            if rel_path:
-                candidate = os.path.join(OUTPUTS_DIR, os.path.basename(rel_path))
+            if not file_to_send and file_paths.get(ext):
+                candidate = os.path.join(OUTPUTS_DIR, os.path.basename(file_paths[ext]))
                 if os.path.exists(candidate):
                     file_to_send = candidate
-
-            # Fallback search if exact name differed
-            if not file_to_send:
-                for fname in sorted(os.listdir(OUTPUTS_DIR), reverse=True):
-                    if fname.endswith(f".{ext}"):
-                        candidate = os.path.join(OUTPUTS_DIR, fname)
-                        # Check if modified within last 15 minutes
-                        if time.time() - os.path.getmtime(candidate) < 900:
-                            file_to_send = candidate
-                            break
 
             if file_to_send and os.path.exists(file_to_send):
                 try:

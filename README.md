@@ -108,7 +108,11 @@ docker compose down
 | `FAST_LLM` | `ollama:qwen3.5:9b` | Модель для быстрых вспомогательных задач |
 | `SMART_LLM` | `ollama:deepseek-r1:14b` | Модель для финального синтеза и отчета |
 | `EMBEDDING_MODEL` | `ollama:nomic-embed-text` | Модель локальных эмбеддингов |
-| `RETRIEVER` | `searx` | Поисковый провайдер |
-| `SEARX_URL` | `http://searxng:8080` | Внутренний URL SearXNG в Docker-сети |
+| `RETRIEVER` | `tavily` | Поисковый провайдер (`tavily`, `searx`, `duckduckgo`) |
+| `TAVILY_API_KEY` | - | API-ключ для поиска через Tavily API |
+| `SEARX_URL` | `http://searxng:8080` | Внутренний URL SearXNG (при `RETRIEVER=searx`) |
 | `GPTR_PORT` | `8000` | Внешний веб-порт GPT-Researcher |
-| `SEARXNG_PORT` | `8080` | Внешний веб-порт SearXNG |
+| `SEARXNG_PORT` | `8080` | Внешний веб-порт SearXNG (если используется) |
+| `TELEGRAM_BOT_TOKEN` | - | Токен Telegram-бота |
+| `TELEGRAM_ALLOWED_USER_IDS` | - | Разрешенные ID пользователей в Telegram |
+

@@ -62,6 +62,10 @@ else
 fi
 
 echo -e "\n✅ Stack is running!"
-echo -e "🌐 GPT-Researcher UI: http://localhost:${GPTR_PORT}"
-echo -e "🔎 SearXNG Search:   http://localhost:${SEARXNG_PORT}"
+if [ "$RETRIEVER" = "tavily" ] || [ -n "$TAVILY_API_KEY" ]; then
+    echo -e "🔎 Search Engine:    Tavily API"
+else
+    echo -e "🔎 SearXNG Search:   http://localhost:${SEARXNG_PORT}"
+fi
 echo -e "🧠 Ollama Server:    ${OLLAMA_BASE_URL:-http://192.168.1.20:11434}"
+
