@@ -1,0 +1,33 @@
+{{- if and .Values.persistence.enabled (eq .Values.persistence.type "pvc") -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "researchlab.fullname" . }}-outputs
+  labels:
+    {{- include "researchlab.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.persistence.pvc.storageClassName }}
+  storageClassName: {{ .Values.persistence.pvc.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.pvc.outputsSize | default "10Gi" | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "researchlab.fullname" . }}-mydocs
+  labels:
+    {{- include "researchlab.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.persistence.pvc.storageClassName }}
+  storageClassName: {{ .Values.persistence.pvc.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.pvc.myDocsSize | default "2Gi" | quote }}
+{{- end }}

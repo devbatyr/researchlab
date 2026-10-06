@@ -1,0 +1,65 @@
+{{- if .Values.telegramBot.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "researchlab.fullname" . }}-telegram-bot
+  labels:
+    {{- include "researchlab.labels" . | nindent 4 }}
+    app.kubernetes.io/component: telegram-bot
+spec:
+  replicas: {{ .Values.telegramBot.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "researchlab.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: telegram-bot
+  template:
+    metadata:
+      labels:
+        {{- include "researchlab.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: telegram-bot
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: telegram-bot
+          image: "{{ .Values.image.registry }}/{{ .Values.telegramBot.image.repository }}:{{ .Values.telegramBot.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "researchlab.fullname" . }}-config
+            - secretRef:
+                name: {{ include "researchlab.fullname" . }}-secret
+          env:
+            - name: GPTR_WS_URL
+              value: "ws://{{ include "researchlab.fullname" . }}-gpt-researcher:{{ .Values.gptResearcher.service.port }}/ws"
+            - name: OUTPUTS_DIR
+              value: "/app/outputs"
+            - name: MY_DOCS_DIR
+              value: "/app/my-docs"
+          volumeMounts:
+            - name: outputs
+              mountPath: /app/outputs
+            - name: my-docs
+              mountPath: /app/my-docs
+          resources:
+            {{- toYaml .Values.telegramBot.resources | nindent 12 }}
+      volumes:
+        - name: outputs
+          {{- if eq .Values.persistence.type "hostPath" }}
+          hostPath:
+            path: {{ .Values.persistence.hostPath.outputs }}
+            type: DirectoryOrCreate
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "researchlab.fullname" . }}-outputs
+          {{- end }}
+        - name: my-docs
+          {{- if eq .Values.persistence.type "hostPath" }}
+          hostPath:
+            path: {{ .Values.persistence.hostPath.myDocs }}
+            type: DirectoryOrCreate
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "researchlab.fullname" . }}-mydocs
+          {{- end }}
+{{- end }}

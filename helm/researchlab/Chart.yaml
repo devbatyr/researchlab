@@ -1,0 +1,14 @@
+apiVersion: v2
+name: researchlab
+description: Helm chart for Autonomous Deep Research Lab (GPT-Researcher + Telegram Bot)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - ai
+  - research
+  - gpt-researcher
+  - deep-research
+  - telegram-bot
+maintainers:
+  - name: arendator

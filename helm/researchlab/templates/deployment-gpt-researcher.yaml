@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "researchlab.fullname" . }}-gpt-researcher
+  labels:
+    {{- include "researchlab.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gpt-researcher
+spec:
+  replicas: {{ .Values.gptResearcher.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "researchlab.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: gpt-researcher
+  template:
+    metadata:
+      labels:
+        {{- include "researchlab.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: gpt-researcher
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: gpt-researcher
+          image: "{{ .Values.image.registry }}/{{ .Values.gptResearcher.image.repository }}:{{ .Values.gptResearcher.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.gptResearcher.command }}
+          command:
+            {{- toYaml .Values.gptResearcher.command | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "researchlab.fullname" . }}-config
+            - secretRef:
+                name: {{ include "researchlab.fullname" . }}-secret
+          volumeMounts:
+            - name: outputs
+              mountPath: /usr/src/app/outputs
+            - name: my-docs
+              mountPath: /usr/src/app/my-docs
+          {{- if .Values.gptResearcher.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.gptResearcher.livenessProbe.path }}
+              port: 8000
+            initialDelaySeconds: {{ .Values.gptResearcher.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.gptResearcher.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.gptResearcher.livenessProbe.timeoutSeconds }}
+          {{- end }}
+          {{- if .Values.gptResearcher.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.gptResearcher.readinessProbe.path }}
+              port: 8000
+            initialDelaySeconds: {{ .Values.gptResearcher.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.gptResearcher.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.gptResearcher.readinessProbe.timeoutSeconds }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.gptResearcher.resources | nindent 12 }}
+      volumes:
+        - name: outputs
+          {{- if eq .Values.persistence.type "hostPath" }}
+          hostPath:
+            path: {{ .Values.persistence.hostPath.outputs }}
+            type: DirectoryOrCreate
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "researchlab.fullname" . }}-outputs
+          {{- end }}
+        - name: my-docs
+          {{- if eq .Values.persistence.type "hostPath" }}
+          hostPath:
+            path: {{ .Values.persistence.hostPath.myDocs }}
+            type: DirectoryOrCreate
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "researchlab.fullname" . }}-mydocs
+          {{- end }}

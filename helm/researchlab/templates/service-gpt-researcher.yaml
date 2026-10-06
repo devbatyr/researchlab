@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "researchlab.fullname" . }}-gpt-researcher
+  labels:
+    {{- include "researchlab.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gpt-researcher
+spec:
+  type: {{ .Values.gptResearcher.service.type }}
+  ports:
+    - port: {{ .Values.gptResearcher.service.port }}
+      targetPort: 8000
+      protocol: TCP
+      name: http
+      {{- if and (eq .Values.gptResearcher.service.type "NodePort") .Values.gptResearcher.service.nodePort }}
+      nodePort: {{ .Values.gptResearcher.service.nodePort }}
+      {{- end }}
+  selector:
+    {{- include "researchlab.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: gpt-researcher

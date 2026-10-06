@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "researchlab.fullname" . }}-config
+  labels:
+    {{- include "researchlab.labels" . | nindent 4 }}
+data:
+  GPTR_PORT: {{ .Values.config.gptrPort | quote }}
+  RETRIEVER: {{ .Values.config.retriever | quote }}
+  SCRAPER: {{ .Values.config.scraper | quote }}
+  OLLAMA_BASE_URL: {{ .Values.config.ollamaBaseUrl | quote }}
+  OLLAMA_NUM_CTX: {{ .Values.config.ollamaNumCtx | quote }}
+  FAST_LLM: {{ .Values.config.fastLlm | quote }}
+  FAST_LLM_PROVIDER: {{ .Values.config.fastLlmProvider | quote }}
+  FAST_LLM_MODEL: {{ .Values.config.fastLlmModel | quote }}
+  SMART_LLM: {{ .Values.config.smartLlm | quote }}
+  SMART_LLM_PROVIDER: {{ .Values.config.smartLlmProvider | quote }}
+  SMART_LLM_MODEL: {{ .Values.config.smartLlmModel | quote }}
+  STRATEGIC_LLM: {{ .Values.config.strategicLlm | quote }}
+  STRATEGIC_LLM_PROVIDER: {{ .Values.config.strategicLlmProvider | quote }}
+  STRATEGIC_LLM_MODEL: {{ .Values.config.strategicLlmModel | quote }}
+  EMBEDDING_PROVIDER: {{ .Values.config.embeddingProvider | quote }}
+  EMBEDDING_MODEL: {{ .Values.config.embeddingModel | quote }}
+  OLLAMA_EMBEDDING_MODEL: {{ .Values.config.ollamaEmbeddingModel | quote }}
+  REPORT_FORMAT: {{ .Values.config.reportFormat | quote }}
+  TOTAL_WORDS: {{ .Values.config.totalWords | quote }}
+  MAX_SUBTOPICS: {{ .Values.config.maxSubtopics | quote }}
+  DEFAULT_RESEARCH_PROFILE: {{ .Values.config.defaultResearchProfile | quote }}
+  DOC_PATH: {{ .Values.config.docPath | quote }}
+  LOGGING_LEVEL: {{ .Values.config.loggingLevel | quote }}
+  TELEGRAM_ALLOWED_USER_IDS: {{ .Values.config.telegramAllowedUserIds | quote }}

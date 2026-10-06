@@ -6,6 +6,8 @@ my-docs/*
 
 # Environment secrets
 .env
+*values-local.yaml
+*-local.yaml
 
 # Python caches
 __pycache__/

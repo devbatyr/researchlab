@@ -1,0 +1,137 @@
+# ==============================================================================
+# Default values for researchlab (GPT-Researcher + Telegram Bot)
+# ==============================================================================
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Image Registry Configuration
+image:
+  registry: "localhost:5000"
+  pullPolicy: Always
+
+# ------------------------------------------------------------------------------
+# GPT-Researcher Engine
+# ------------------------------------------------------------------------------
+gptResearcher:
+  image:
+    repository: "researchlab/gpt-researcher"
+    tag: "latest"
+  replicaCount: 1
+  command:
+    - uvicorn
+    - main:app
+    - --host
+    - 0.0.0.0
+    - --port
+    - "8000"
+    - --ws-ping-interval
+    - "60"
+    - --ws-ping-timeout
+    - "600"
+  service:
+    type: NodePort
+    port: 8000
+    nodePort: 30880
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 20
+    periodSeconds: 20
+    timeoutSeconds: 5
+    path: /docs
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    path: /docs
+
+# ------------------------------------------------------------------------------
+# Telegram Bot
+# ------------------------------------------------------------------------------
+telegramBot:
+  enabled: true
+  image:
+    repository: "researchlab/telegram-bot"
+    tag: "latest"
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+# ------------------------------------------------------------------------------
+# Persistence Storage (Outputs & My-Docs)
+# ------------------------------------------------------------------------------
+persistence:
+  enabled: true
+  # 'hostPath' (direct mount on node voyager for immediate workspace access) or 'pvc'
+  type: hostPath
+  hostPath:
+    outputs: /home/arendator/workspace/repos/researchlab/outputs
+    myDocs: /home/arendator/workspace/repos/researchlab/my-docs
+  pvc:
+    storageClassName: local-path
+    outputsSize: 10Gi
+    myDocsSize: 2Gi
+
+# ------------------------------------------------------------------------------
+# Ingress (Traefik)
+# ------------------------------------------------------------------------------
+ingress:
+  enabled: false
+  className: "traefik"
+  annotations: {}
+  hosts:
+    - host: researchlab.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# ------------------------------------------------------------------------------
+# Application Configuration (ConfigMap)
+# ------------------------------------------------------------------------------
+config:
+  gptrPort: "8000"
+  retriever: "tavily"
+  scraper: "bs"
+  ollamaBaseUrl: "http://192.168.1.20:11434"
+  ollamaNumCtx: "32768"
+  fastLlm: "ollama:qwen3.5:9b"
+  fastLlmProvider: "ollama"
+  fastLlmModel: "qwen3.5:9b"
+  smartLlm: "ollama:deepseek-r1:14b"
+  smartLlmProvider: "ollama"
+  smartLlmModel: "deepseek-r1:14b"
+  strategicLlm: "ollama:deepseek-r1:14b"
+  strategicLlmProvider: "ollama"
+  strategicLlmModel: "deepseek-r1:14b"
+  embeddingProvider: "ollama"
+  embeddingModel: "ollama:nomic-embed-text"
+  ollamaEmbeddingModel: "nomic-embed-text"
+  reportFormat: "APA"
+  totalWords: "2500"
+  maxSubtopics: "5"
+  defaultResearchProfile: "systems"
+  docPath: "./my-docs"
+  loggingLevel: "INFO"
+  telegramAllowedUserIds: "212469653"
+
+# ------------------------------------------------------------------------------
+# Sensitive Secrets (Secret) - Override via values-local.yaml or --set
+# ------------------------------------------------------------------------------
+secrets:
+  tavilyApiKey: ""
+  openaiApiKey: "dummy"
+  telegramBotToken: ""
