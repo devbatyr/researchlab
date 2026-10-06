@@ -11,7 +11,9 @@ import aiofiles
 import aiohttp
 import websockets
 from organizer import organize_research_task
+from profiles import get_profile, get_all_profiles, DEFAULT_PROFILE_ID, RESEARCH_PROFILES, detect_language
 from aiogram import Bot, Dispatcher, F, types
+
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -58,50 +60,82 @@ class ResearchFlow(StatesGroup):
 active_tasks: Dict[int, asyncio.Task] = {}
 user_configs: Dict[int, Dict[str, Any]] = {}
 
-# Keyboard generator
+# Keyboard generators
+def get_profiles_keyboard(current_profile_id: str) -> InlineKeyboardMarkup:
+    kb = []
+    for p in get_all_profiles():
+        is_active = (p["id"] == current_profile_id)
+        mark = "✅ " if is_active else ""
+        kb.append([
+            InlineKeyboardButton(
+                text=f"{mark}{p['title']}",
+                callback_data=f"set_profile_{p['id']}"
+            )
+        ])
+    kb.append([
+        InlineKeyboardButton(
+            text="« Назад к параметрам",
+            callback_data="back_to_config"
+        )
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=kb)
+
+
+REPORT_TYPE_LABELS = {
+    "detailed_report": "Detailed 📚 (Глубокий анализ)",
+    "research_report": "Summary ⚡ (Быстрая выжимка)",
+    "outline_report": "Outline 📝 (План)"
+}
+
+TONE_LABELS = {
+    "Analytical": "Analytical 🔬",
+    "Objective": "Objective ⚖️",
+    "Critical": "Critical 🛡",
+    "Explanatory": "Explanatory 💡"
+}
+
+SOURCE_LABELS = {
+    "web": "The Web 🌍",
+    "my_docs": "My Docs (RAG) 📁"
+}
+
+
 def get_config_keyboard(user_id: int) -> InlineKeyboardMarkup:
     cfg = user_configs.get(user_id, {
-        "report_type": "research_report",
+        "profile": DEFAULT_PROFILE_ID,
+        "report_type": "detailed_report",
         "tone": "Analytical",
         "report_source": "web"
     })
 
-    type_labels = {
-        "summary": "Summary ⚡ (~2м)",
-        "research_report": "Detailed 📚 (~8м)",
-        "outline_report": "Outline 📝"
-    }
-    tone_labels = {
-        "Analytical": "Analytical 🔬",
-        "Objective": "Objective ⚖️",
-        "Critical": "Critical 🛡",
-        "Explanatory": "Explanatory 💡"
-    }
-    source_labels = {
-        "web": "The Web 🌍",
-        "my_docs": "My Docs (RAG) 📁"
-    }
-
-    current_type = cfg.get("report_type", "research_report")
+    current_profile_id = cfg.get("profile", DEFAULT_PROFILE_ID)
+    current_profile = get_profile(current_profile_id)
+    current_type = cfg.get("report_type", "detailed_report")
     current_tone = cfg.get("tone", "Analytical")
     current_source = cfg.get("report_source", "web")
 
     kb = [
         [
             InlineKeyboardButton(
-                text=f"📊 Тип: {type_labels.get(current_type, current_type)}",
+                text=f"🎯 Профиль: {current_profile['title']}",
+                callback_data="menu_profiles"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                text=f"📊 Тип: {REPORT_TYPE_LABELS.get(current_type, current_type)}",
                 callback_data="cycle_type"
             )
         ],
         [
             InlineKeyboardButton(
-                text=f"🎭 Тон: {tone_labels.get(current_tone, current_tone)}",
+                text=f"🎭 Тон: {TONE_LABELS.get(current_tone, current_tone)}",
                 callback_data="cycle_tone"
             )
         ],
         [
             InlineKeyboardButton(
-                text=f"🌐 Источник: {source_labels.get(current_source, current_source)}",
+                text=f"🌐 Источник: {SOURCE_LABELS.get(current_source, current_source)}",
                 callback_data="cycle_source"
             )
         ],
@@ -117,6 +151,7 @@ def get_config_keyboard(user_id: int) -> InlineKeyboardMarkup:
         ]
     ]
     return InlineKeyboardMarkup(inline_keyboard=kb)
+
 
 
 # Security check
@@ -142,19 +177,39 @@ async def cmd_start(message: Message):
 
     await message.reply(
         "🔬 <b>Local Autonomous Research Lab Bot</b>\n\n"
-        "Я автономный научный ассистент на базе <b>DeepSeek-R1 (14B)</b>, <b>Qwen 2.5/3.5</b> и <b>SearXNG</b>.\n\n"
+        "Я автономный научный ассистент на базе <b>DeepSeek-R1 (14B)</b>, <b>Qwen 2.5/3.5</b> и <b>Tavily Search API</b>.\n\n"
         "<b>Как запустить исследование:</b>\n"
         "1. Просто отправьте мне тему или вопрос сообщением.\n"
-        "2. Выберите параметры (тип отчета, тон, источник).\n"
+        "2. Выберите исследовательский профиль (Systems, Hardware, Local AI, Due Diligence, General) и параметры отчета.\n"
         "3. Нажмите <b>«Начать исследование»</b>.\n\n"
-        "<b>Локальный RAG:</b>\n"
-        "• Отправьте мне PDF/DOCX файл — я сохраню его в <code>my-docs/</code> для анализа!\n\n"
         "<b>Команды:</b>\n"
-        "/status — проверка связи с Ollama, SearXNG и GPU\n"
-        "/cancel — остановить запущенное исследование\n"
-        "/help — помощь",
+        "/profile — выбор и настройка исследовательского профиля\n"
+        "/status — проверка связи с Ollama, поисковиком и GPU\n"
+        "/cancel — остановить активное исследование\n"
+        "/help — справка и подсказки",
         parse_mode="HTML"
     )
+
+
+@dp.message(Command("profile"))
+async def cmd_profile(message: Message):
+    user_id = message.from_user.id
+    if not is_authorized(user_id):
+        return
+    cfg = user_configs.setdefault(user_id, {})
+    current_profile_id = cfg.get("profile", DEFAULT_PROFILE_ID)
+    profile = get_profile(current_profile_id)
+
+    focus_text = "\n".join(f"• {f}" for f in profile["focus_areas"])
+    text = (
+        f"🎯 <b>Текущий профиль: {profile['title']}</b>\n"
+        f"<i>{profile['name']}</i>\n\n"
+        f"<b>Описание:</b> {profile['short_desc']}\n\n"
+        f"<b>Фокус анализа:</b>\n{focus_text}\n\n"
+        f"<i>Выберите профиль для будущих исследований:</i>"
+    )
+    await message.reply(text, reply_markup=get_profiles_keyboard(current_profile_id), parse_mode="HTML")
+
 
 
 @dp.message(Command("help"))
@@ -321,32 +376,101 @@ async def handle_query(message: Message, state: FSMContext):
         return
 
     query = message.text.strip()
+    prev_cfg = user_configs.get(user_id, {})
+    prev_profile = prev_cfg.get("profile", DEFAULT_PROFILE_ID)
+    prev_report_type = prev_cfg.get("report_type", "detailed_report")
+    prev_tone = prev_cfg.get("tone", "Analytical")
+    prev_source = prev_cfg.get("report_source", "web")
     user_configs[user_id] = {
         "query": query,
-        "report_type": "research_report",
-        "tone": "Analytical",
-        "report_source": "web"
+        "profile": prev_profile,
+        "report_type": prev_report_type,
+        "tone": prev_tone,
+        "report_source": prev_source
     }
 
     await state.set_state(ResearchFlow.configuring)
+    profile = get_profile(prev_profile)
     await message.reply(
         f"🎯 <b>Тема исследования:</b>\n<i>«{query}»</i>\n\n"
+        f"Профиль: <b>{profile['title']}</b>\n"
         f"Настройте параметры ниже и нажмите <b>«Начать исследование»</b>:",
         reply_markup=get_config_keyboard(user_id),
         parse_mode="HTML"
     )
 
 
+@dp.callback_query(F.data == "menu_profiles")
+async def cb_menu_profiles(callback: CallbackQuery):
+    user_id = callback.from_user.id
+    cfg = user_configs.setdefault(user_id, {})
+    current_profile_id = cfg.get("profile", DEFAULT_PROFILE_ID)
+
+    text = (
+        "🎯 <b>Выберите исследовательский профиль:</b>\n\n"
+        "🏛 <b>Systems & Data Eng</b> — распределенные системы, СУБД, рантаймы, сетевой стек Linux, PACELC/CAP.\n\n"
+        "🔌 <b>Hardware & Embedded</b> — радиопротоколы (Sub-1GHz), чипы (ESP32/CC1101), SPI/I2C/UART, даташиты, распиновки.\n\n"
+        "🧠 <b>Local AI & Runtimes</b> — архитектуры сетей (MLA/MoE), квантование, KV-кэш, llama.cpp, vLLM, Ollama.\n\n"
+        "🔍 <b>Tech Due Diligence</b> — аудит оборудования перед покупкой, кинематика, схемотехника, надежность, ремонтопригодность.\n\n"
+        "🔬 <b>General Deep</b> — универсальный строгий инженерно-научный ресерч.\n\n"
+        "<i>Нажмите на нужный профиль:</i>"
+    )
+    await callback.message.edit_text(text, reply_markup=get_profiles_keyboard(current_profile_id), parse_mode="HTML")
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("set_profile_"))
+async def cb_set_profile(callback: CallbackQuery):
+    user_id = callback.from_user.id
+    profile_id = callback.data.replace("set_profile_", "")
+    cfg = user_configs.setdefault(user_id, {})
+    cfg["profile"] = profile_id
+    profile = get_profile(profile_id)
+    query = cfg.get("query", "")
+
+    if query:
+        text = (
+            f"🎯 <b>Тема исследования:</b>\n<i>«{query}»</i>\n\n"
+            f"Выбран профиль: <b>{profile['title']}</b>\n"
+            f"Настройте параметры ниже и нажмите <b>«Начать исследование»</b>:"
+        )
+        await callback.message.edit_text(text, reply_markup=get_config_keyboard(user_id), parse_mode="HTML")
+    else:
+        text = (
+            f"✅ Профиль по умолчанию изменен на: <b>{profile['title']}</b>\n\n"
+            f"<i>{profile['short_desc']}</i>\n\n"
+            "Отправьте мне любую тему для запуска исследования."
+        )
+        await callback.message.edit_text(text, parse_mode="HTML")
+    await callback.answer(f"Выбран профиль: {profile['title']}")
+
+
+@dp.callback_query(F.data == "back_to_config")
+async def cb_back_to_config(callback: CallbackQuery):
+    user_id = callback.from_user.id
+    cfg = user_configs.setdefault(user_id, {})
+    query = cfg.get("query", "Исследование")
+    profile = get_profile(cfg.get("profile", DEFAULT_PROFILE_ID))
+    text = (
+        f"🎯 <b>Тема исследования:</b>\n<i>«{query}»</i>\n\n"
+        f"Профиль: <b>{profile['title']}</b>\n"
+        f"Настройте параметры ниже и нажмите <b>«Начать исследование»</b>:"
+    )
+    await callback.message.edit_text(text, reply_markup=get_config_keyboard(user_id), parse_mode="HTML")
+    await callback.answer()
+
+
 @dp.callback_query(F.data == "cycle_type")
 async def cb_cycle_type(callback: CallbackQuery):
     user_id = callback.from_user.id
     cfg = user_configs.setdefault(user_id, {})
-    types_cycle = ["research_report", "summary", "outline_report"]
-    cur = cfg.get("report_type", "research_report")
+    types_cycle = ["detailed_report", "research_report", "outline_report"]
+    cur = cfg.get("report_type", "detailed_report")
     idx = (types_cycle.index(cur) + 1) % len(types_cycle) if cur in types_cycle else 0
     cfg["report_type"] = types_cycle[idx]
     await callback.message.edit_reply_markup(reply_markup=get_config_keyboard(user_id))
-    await callback.answer()
+    label = REPORT_TYPE_LABELS.get(cfg["report_type"], cfg["report_type"])
+    await callback.answer(f"Выбран: {label}")
 
 
 @dp.callback_query(F.data == "cycle_tone")
@@ -390,14 +514,18 @@ async def cb_start_research(callback: CallbackQuery, state: FSMContext, bot: Bot
 
     await state.set_state(ResearchFlow.running)
     query = cfg["query"]
-    report_type = cfg.get("report_type", "research_report")
+    profile_id = cfg.get("profile", DEFAULT_PROFILE_ID)
+    profile = get_profile(profile_id)
+    report_type = cfg.get("report_type", "detailed_report")
+    type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
     tone = cfg.get("tone", "Analytical")
     report_source = cfg.get("report_source", "web")
 
     status_msg = await callback.message.edit_text(
         f"🚀 <b>Исследование запущено!</b>\n"
         f"📌 <b>Тема:</b> <i>«{query}»</i>\n"
-        f"📊 <b>Режим:</b> {report_type} | 🎭 <b>Тон:</b> {tone}\n\n"
+        f"🎯 <b>Профиль:</b> {profile['title']}\n"
+        f"📊 <b>Режим:</b> {type_label} | 🎭 <b>Тон:</b> {tone}\n\n"
         f"⏳ <i>Инициализация мультиагентного ядра...</i>",
         parse_mode="HTML"
     )
@@ -411,6 +539,7 @@ async def cb_start_research(callback: CallbackQuery, state: FSMContext, bot: Bot
             chat_id=callback.message.chat.id,
             status_msg_id=status_msg.message_id,
             query=query,
+            profile_id=profile_id,
             report_type=report_type,
             tone=tone,
             report_source=report_source,
@@ -420,17 +549,21 @@ async def cb_start_research(callback: CallbackQuery, state: FSMContext, bot: Bot
     active_tasks[user_id] = task
 
 
+
 async def run_research_ws(
     user_id: int,
     bot: Bot,
     chat_id: int,
     status_msg_id: int,
     query: str,
+    profile_id: str,
     report_type: str,
     tone: str,
     report_source: str,
     state: FSMContext
 ):
+    lang = detect_language(query)
+    profile = get_profile(profile_id, language=lang)
     last_edit_time = 0.0
     current_status = "Подключение к ядру исследования..."
     collected_report = ""
@@ -443,11 +576,24 @@ async def run_research_ws(
         "source_urls": [],
         "document_urls": [],
         "tone": tone,
-        "query_domains": []
+        "query_domains": [],
+        "headers": {
+            "profile_id": profile["id"],
+            "language": lang,
+            "agent_name": profile["agent_name"],
+            "agent_role_prompt": profile["role_prompt"],
+            "subquery_guidance": profile["subquery_guidance"],
+            "report_instructions": profile["report_instructions"]
+        }
     }
 
     try:
-        async with websockets.connect(GPTR_WS_URL, max_size=20 * 1024 * 1024, ping_interval=20) as ws:
+        async with websockets.connect(
+            GPTR_WS_URL,
+            max_size=50 * 1024 * 1024,
+            ping_interval=None,
+            close_timeout=120
+        ) as ws:
             # Send start command
             await ws.send(f"start {json.dumps(start_payload)}")
 
@@ -474,6 +620,7 @@ async def run_research_ws(
                                     text=(
                                         f"🔬 <b>Идет исследование:</b>\n"
                                         f"<i>«{query}»</i>\n\n"
+                                        f"🎯 <b>Профиль:</b> {profile['title']}\n"
                                         f"🔄 <b>Текущий шаг:</b>\n{current_status}"
                                     ),
                                     parse_mode="HTML"
@@ -495,11 +642,13 @@ async def run_research_ws(
             message_id=status_msg_id,
             text=(
                 f"✅ <b>Исследование завершено!</b>\n"
-                f"📌 <b>Тема:</b> <i>«{query}»</i>\n\n"
+                f"📌 <b>Тема:</b> <i>«{query}»</i>\n"
+                f"🎯 <b>Профиль:</b> {profile['title']}\n\n"
                 f"📄 Структурирую файлы и выгружаю отчет..."
             ),
             parse_mode="HTML"
         )
+
 
         # Organize generated files into outputs/YYYY-MM-DD/HH-MM_<Topic>/
         organized_files = {}
