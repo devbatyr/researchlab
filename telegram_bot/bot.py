@@ -408,7 +408,7 @@ async def cb_menu_profiles(callback: CallbackQuery):
 
     text = (
         "🎯 <b>Выберите исследовательский профиль:</b>\n\n"
-        "🏛 <b>Systems & Data Eng</b> — распределенные системы, СУБД, рантаймы, сетевой стек Linux, PACELC/CAP.\n\n"
+        "🏛 <b>Systems & Data Eng</b> — изолированные подсистемы, СУБД, очереди, ядро Linux, io_uring, лимиты и узкие места.\n\n"
         "🔌 <b>Hardware & Embedded</b> — радиопротоколы (Sub-1GHz), чипы (ESP32/CC1101), SPI/I2C/UART, даташиты, распиновки.\n\n"
         "🧠 <b>Local AI & Runtimes</b> — архитектуры сетей (MLA/MoE), квантование, KV-кэш, llama.cpp, vLLM, Ollama.\n\n"
         "🔍 <b>Tech Due Diligence</b> — аудит оборудования перед покупкой, кинематика, схемотехника, надежность, ремонтопригодность.\n\n"

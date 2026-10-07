@@ -328,4 +328,32 @@ if os.path.exists(report_gen_path):
     else:
         print("Warning: target strings not found in actions/report_generation.py, might be already patched.")
 
+# 8. Patch gpt_researcher/prompts.py to enforce anti-topology boundary in subtopic generation
+prompts_path = "/usr/src/app/gpt_researcher/prompts.py"
+if os.path.exists(prompts_path):
+    with open(prompts_path, "r", encoding="utf-8") as f:
+        p_content = f.read()
+
+    old_subtopics_block = '''"IMPORTANT!":
+- Every subtopic MUST be relevant to the main topic and provided research data ONLY!
+
+{format_instructions}'''
+
+    new_subtopics_block = '''"IMPORTANT!":
+- Every subtopic MUST be relevant to the main topic and provided research data ONLY!
+- CRITICAL ARCHITECTURAL BOUNDARY (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):
+  * DO NOT create subtopics for overall system design, end-to-end integration topology, or arbitrary dataflow pipelines between nodes (e.g. connecting Edge layers to Consumers).
+  * Each subtopic MUST focus on an ISOLATED component, its internal mechanics, proven throughput/latency ceilings, resource profiles, protocol overhead, or failure modes.
+  * Prepare raw technical facts and boundaries for handoff to a downstream Architecture Agent.
+
+{format_instructions}'''
+
+    if old_subtopics_block in p_content:
+        p_content = p_content.replace(old_subtopics_block, new_subtopics_block)
+        with open(prompts_path, "w", encoding="utf-8") as f:
+            f.write(p_content)
+        print("gpt_researcher/prompts.py successfully patched for anti-topology subtopic planning.")
+    else:
+        print("Warning: target string not found in gpt_researcher/prompts.py, might be already patched.")
+
 print("All patches processed.")
