@@ -4,7 +4,7 @@ import sys
 MARKER_PREFIX = "# researchlab-patch:"
 
 
-def apply(path: str, patch_id: str, old: str, new: str) -> None:
+def apply(path: str, patch_id: str, old: str, new: str, add_marker: bool = True) -> None:
     if not os.path.exists(path):
         sys.exit(f"FATAL: Target file {path} not found for patch {patch_id}.")
 
@@ -12,19 +12,25 @@ def apply(path: str, patch_id: str, old: str, new: str) -> None:
         src = f.read()
 
     marker = f"{MARKER_PREFIX}{patch_id}"
-    if marker in src:
+    if marker in src or (not add_marker and new in src):
         print(f"[{patch_id}] Already applied to {path}.")
         return
 
     if old not in src:
+        if new in src:
+            print(f"[{patch_id}] Already applied to {path}.")
+            return
         sys.exit(
             f"FATAL: Patch {patch_id}: anchor not found in {path}. "
             "Upstream changed — update the patch."
         )
 
-    leading_spaces = len(old) - len(old.lstrip(" "))
-    indent = " " * leading_spaces
-    replacement = f"{indent}{marker}\n{new}"
+    if add_marker:
+        leading_spaces = len(old) - len(old.lstrip(" "))
+        indent = " " * leading_spaces
+        replacement = f"{indent}{marker}\n{new}"
+    else:
+        replacement = new
 
     src = src.replace(old, replacement, 1)
 
@@ -196,18 +202,22 @@ writer_new = """        report_params = self.research_params.copy()
 apply(writer_path, "patch_6_writer_report_params", writer_old, writer_new)
 
 # 7. Patch actions/report_generation.py:
+#    - module-level import os
 #    - inject report_instructions without truncation of directives
-#    - budget context before prompt assembly based on OLLAMA_NUM_CTX * PROMPT_CONTEXT_SHARE * CHARS_PER_TOKEN
+#    - budget context before prompt assembly based on OLLAMA_NUM_CTX * PROMPT_CONTEXT_SHARE * CHARS_PER_TOKEN (0.5 default)
 #    - sync language
 rg_path = "/usr/src/app/gpt_researcher/actions/report_generation.py"
+
+rg_import_old = "import asyncio"
+rg_import_new = "import asyncio\nimport os"
+apply(rg_path, "patch_7_import_os", rg_import_old, rg_import_new)
 
 rg_old_7a = """    if report_type == "subtopic_report":
         content = f"{generate_prompt(query, existing_headers, relevant_written_contents, main_topic, context, report_format=cfg.report_format, tone=tone, total_words=cfg.total_words, language=cfg.language)}"
     else:
         content = f"{generate_prompt(query, context, report_source, report_format=cfg.report_format, tone=tone, total_words=cfg.total_words, language=cfg.language)}"
     try:"""
-rg_new_7a = """    import os
-    # Synchronize language based on user query and headers
+rg_new_7a = """    # Synchronize language based on user query and headers
     req_lang = headers.get("language") if isinstance(headers, dict) else None
     if req_lang:
         cfg.language = req_lang
@@ -218,7 +228,7 @@ rg_new_7a = """    import os
 
     # Budget enforced on context BEFORE prompt assembly; directives are never truncated
     _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
-    _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.65))
+    _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5))
     _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))
     _max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
     if isinstance(context, str) and len(context) > _max_ctx_chars:
@@ -253,11 +263,10 @@ rg_new_7b = """async def write_report_introduction(
     websocket=None,
     cost_callback: callable = None
 ) -> str:
-    import os
     if any("\\u0400" <= c <= "\\u04ff" for c in (query or "")):
         config.language = "russian"
     _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
-    _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.65))
+    _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5))
     _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))
     _max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
     if isinstance(context, str) and len(context) > _max_ctx_chars:
@@ -280,11 +289,10 @@ rg_new_7c = """async def write_conclusion(
     websocket=None,
     cost_callback: callable = None
 ) -> str:
-    import os
     if any("\\u0400" <= c <= "\\u04ff" for c in (query or "")):
         config.language = "russian"
     _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
-    _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.65))
+    _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5))
     _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))
     _max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
     if isinstance(context, str) and len(context) > _max_ctx_chars:
@@ -292,6 +300,7 @@ rg_new_7c = """async def write_conclusion(
 apply(rg_path, "patch_7c_conclusion_context_budget", rg_old_7c, rg_new_7c)
 
 # 8. Patch gpt_researcher/prompts.py to enforce anti-topology boundary in subtopic generation
+# Note: add_marker=False so comment marker is NOT inserted into the prompt string literal!
 prompts_path = "/usr/src/app/gpt_researcher/prompts.py"
 prompts_old = """\"IMPORTANT!\":
 - Every subtopic MUST be relevant to the main topic and provided research data ONLY!
@@ -305,6 +314,6 @@ prompts_new = """\"IMPORTANT!\":
   * Prepare raw technical facts and boundaries for handoff to a downstream Architecture Agent.
 
 {format_instructions}"""
-apply(prompts_path, "patch_8_prompts_anti_topology", prompts_old, prompts_new)
+apply(prompts_path, "patch_8_prompts_anti_topology", prompts_old, prompts_new, add_marker=False)
 
 print("All patches successfully processed.")

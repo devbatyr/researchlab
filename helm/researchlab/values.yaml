@@ -8,7 +8,7 @@ fullnameOverride: ""
 # Image Registry Configuration
 image:
   registry: "localhost:5000"
-  pullPolicy: IfNotPresent
+  pullPolicy: Always
 
 # ------------------------------------------------------------------------------
 # GPT-Researcher Engine
@@ -129,7 +129,7 @@ config:
   docPath: "./my-docs"
   loggingLevel: "INFO"
   telegramAllowedUserIds: "212469653"
-  promptContextShare: "0.65"
+  promptContextShare: "0.5"
   charsPerToken: "3.0"
   runIdleTimeoutS: "1800"
   runTotalTimeoutS: "14400"

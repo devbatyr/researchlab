@@ -3,6 +3,7 @@ import re
 import shutil
 import uuid
 import logging
+import urllib.parse
 from datetime import datetime
 from typing import Dict, Optional
 
@@ -104,8 +105,15 @@ def organize_research_task(
     for ext, rel_p in file_paths.items():
         if not rel_p:
             continue
-        base_name = os.path.basename(rel_p)
+        unquoted_p = urllib.parse.unquote(rel_p)
+        base_name = os.path.basename(unquoted_p)
         src_path = os.path.join(outputs_dir, base_name)
+        if not os.path.exists(src_path):
+            raw_base = os.path.basename(rel_p)
+            raw_src = os.path.join(outputs_dir, raw_base)
+            if os.path.exists(raw_src):
+                src_path = raw_src
+
         if os.path.exists(src_path):
             target_name = f"report.{ext}" if ext in ["pdf", "docx", "md"] else f"trace.{ext}"
             dest_path = os.path.join(task_dir, target_name)

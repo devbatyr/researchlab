@@ -97,6 +97,7 @@ waiting_queue: List[int] = []
 active_tasks: Dict[int, asyncio.Task] = {}
 active_run_info: Dict[int, Dict[str, Any]] = {}
 user_configs: Dict[int, Dict[str, Any]] = {}
+is_shutting_down: bool = False
 
 
 # Auth Middleware (Outer)
@@ -310,7 +311,10 @@ async def cmd_status(message: Message):
                 else:
                     gptr_status = f"⚠️ HTTP {resp.status}"
         except Exception as e:
-            gptr_status = f"❌ {escape(clip(str(e), 200))}"
+            if any(not t.done() for t in active_tasks.values() if hasattr(t, "done")):
+                gptr_status = "⏳ Занято генерацией (активная задача)"
+            else:
+                gptr_status = f"❌ {escape(clip(str(e), 200))}"
 
     docs_count = len([f for f in os.listdir(MY_DOCS_DIR) if os.path.isfile(os.path.join(MY_DOCS_DIR, f))])
     outputs_count = len([f for f in os.listdir(OUTPUTS_DIR) if os.path.isfile(os.path.join(OUTPUTS_DIR, f))])
@@ -537,51 +541,70 @@ async def cb_cancel_config(callback: CallbackQuery, state: FSMContext):
 @dp.callback_query(F.data == "start_research")
 async def cb_start_research(callback: CallbackQuery, state: FSMContext, bot: Bot):
     user_id = callback.from_user.id
+    if user_id in active_tasks and not active_tasks[user_id].done():
+        await callback.answer("⚠️ У вас уже запущено исследование! Дождитесь его окончания или отмените через /cancel.", show_alert=True)
+        return
+
     cfg = user_configs.get(user_id)
     if not cfg or not cfg.get("query"):
         await callback.answer("Ошибка: тема не найдена. Отправьте тему заново.", show_alert=True)
         return
 
-    await state.set_state(ResearchFlow.running)
-    query = cfg["query"]
-    profile_id = cfg.get("profile", DEFAULT_PROFILE_ID)
-    profile = get_profile(profile_id)
-    report_type = cfg.get("report_type", "detailed_report")
-    type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
-    tone = cfg.get("tone", "Analytical")
-    report_source = cfg.get("report_source", "web")
+    # Immediately remove inline keyboard to prevent any further clicks
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception as e:
+        logger.debug(f"Could not clear reply markup: {e}")
 
-    status_msg = await callback.message.edit_text(
-        f"🚀 <b>Исследование запущено!</b>\n"
-        f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n"
-        f"🎯 <b>Профиль:</b> {escape(profile['title'])}\n"
-        f"📊 <b>Режим:</b> {type_label} | 🎭 <b>Тон:</b> {tone}\n\n"
-        f"⏳ <i>Инициализация мультиагентного ядра...</i>",
-        parse_mode="HTML"
-    )
-    await callback.answer()
+    # Set placeholder future to block concurrent clicks during text edit / task setup
+    placeholder = asyncio.Future()
+    active_tasks[user_id] = placeholder
 
-    task = asyncio.create_task(
-        run_research_ws(
-            user_id=user_id,
-            bot=bot,
-            chat_id=callback.message.chat.id,
-            status_msg_id=status_msg.message_id,
-            query=query,
-            profile_id=profile_id,
-            report_type=report_type,
-            tone=tone,
-            report_source=report_source,
-            state=state
+    try:
+        await state.set_state(ResearchFlow.running)
+        query = cfg["query"]
+        profile_id = cfg.get("profile", DEFAULT_PROFILE_ID)
+        profile = get_profile(profile_id)
+        report_type = cfg.get("report_type", "detailed_report")
+        type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
+        tone = cfg.get("tone", "Analytical")
+        report_source = cfg.get("report_source", "web")
+
+        status_msg = await callback.message.edit_text(
+            f"🚀 <b>Исследование запущено!</b>\n"
+            f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n"
+            f"🎯 <b>Профиль:</b> {escape(profile['title'])}\n"
+            f"📊 <b>Режим:</b> {type_label} | 🎭 <b>Тон:</b> {tone}\n\n"
+            f"⏳ <i>Инициализация мультиагентного ядра...</i>",
+            parse_mode="HTML"
         )
-    )
-    active_tasks[user_id] = task
-    active_run_info[user_id] = {
-        "task": task,
-        "chat_id": callback.message.chat.id,
-        "status_msg_id": status_msg.message_id,
-        "query": query
-    }
+        await callback.answer()
+
+        task = asyncio.create_task(
+            run_research_ws(
+                user_id=user_id,
+                bot=bot,
+                chat_id=callback.message.chat.id,
+                status_msg_id=status_msg.message_id,
+                query=query,
+                profile_id=profile_id,
+                report_type=report_type,
+                tone=tone,
+                report_source=report_source,
+                state=state
+            )
+        )
+        active_tasks[user_id] = task
+        active_run_info[user_id] = {
+            "task": task,
+            "chat_id": callback.message.chat.id,
+            "status_msg_id": status_msg.message_id,
+            "query": query
+        }
+    except Exception:
+        active_tasks.pop(user_id, None)
+        active_run_info.pop(user_id, None)
+        raise
 
 
 async def run_research_ws(
@@ -643,6 +666,20 @@ async def run_research_ws(
         async with RUN_SEMAPHORE:
             if user_id in waiting_queue:
                 waiting_queue.remove(user_id)
+                try:
+                    await bot.edit_message_text(
+                        chat_id=chat_id,
+                        message_id=status_msg_id,
+                        text=(
+                            f"🚀 <b>Исследование начато!</b>\n"
+                            f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n"
+                            f"🎯 <b>Профиль:</b> {escape(profile['title'])}\n\n"
+                            f"⏳ <i>Подключение к ядру...</i>"
+                        ),
+                        parse_mode="HTML"
+                    )
+                except Exception as e:
+                    logger.debug(f"Failed to edit queue release status: {e}")
 
             async with asyncio.timeout(RUN_TOTAL_TIMEOUT_S):
                 async with websockets.connect(
@@ -687,7 +724,10 @@ async def run_research_ws(
                                     f"🎯 <b>Профиль:</b> {escape(profile['title'])}\n"
                                     f"🔄 <b>Текущий шаг:</b>\n{escape(clipped_output)}"
                                 )
-                                if new_text != last_status_text and (now - last_edit_time >= 4.0):
+                                is_milestone = any(k in output.lower() for k in [
+                                    "starting", "planning", "writing", "subtopic", "generating"
+                                ])
+                                if new_text != last_status_text and (is_milestone or (now - last_edit_time >= 4.0)):
                                     try:
                                         await bot.edit_message_text(
                                             chat_id=chat_id,
@@ -721,6 +761,20 @@ async def run_research_ws(
                 except Exception as e:
                     logger.error(f"Error organizing research output: {e}")
 
+                if not organized_files or "md" not in organized_files:
+                    await bot.edit_message_text(
+                        chat_id=chat_id,
+                        message_id=status_msg_id,
+                        text=(
+                            f"❌ <b>Ошибка сохранения файлов отчёта на сервере</b>\n"
+                            f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n\n"
+                            f"Не удалось переместить файлы отчёта в директорию <code>outputs/</code>. "
+                            f"Проверьте дисковое пространство и права доступа."
+                        ),
+                        parse_mode="HTML"
+                    )
+                    return
+
                 # Read Markdown report from organized file
                 report_md_path = organized_files.get("md")
                 report_md_content = ""
@@ -733,6 +787,19 @@ async def run_research_ws(
                     except Exception as e:
                         logger.error(f"Failed to read report.md: {e}")
 
+                if not report_md_content:
+                    await bot.edit_message_text(
+                        chat_id=chat_id,
+                        message_id=status_msg_id,
+                        text=(
+                            f"❌ <b>Не удалось прочитать сгенерированный файл отчёта</b>\n"
+                            f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n\n"
+                            f"Файл <code>{escape(os.path.basename(report_md_path or 'report.md'))}</code> пуст или недоступен для чтения."
+                        ),
+                        parse_mode="HTML"
+                    )
+                    return
+
                 # Validation of result
                 report_len = len(report_md_content.strip())
                 if report_len < MIN_REPORT_CHARS:
@@ -741,8 +808,8 @@ async def run_research_ws(
                         message_id=status_msg_id,
                         text=(
                             f"❌ <b>Модель вернула пустой/неполный отчёт</b>\n"
-                            f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n"
-                            f"Размер отчёта: {report_len} символов (минимум: {MIN_REPORT_CHARS})."
+                            f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n\n"
+                            f"Размер отчёта: {report_len} символов (минимально допустимо: {MIN_REPORT_CHARS})."
                         ),
                         parse_mode="HTML"
                     )
@@ -777,11 +844,6 @@ async def run_research_ws(
                 sent_any = False
                 for ext in ["pdf", "docx", "md"]:
                     file_to_send = organized_files.get(ext)
-                    if not file_to_send and file_paths.get(ext):
-                        candidate = os.path.join(OUTPUTS_DIR, os.path.basename(file_paths[ext]))
-                        if os.path.exists(candidate):
-                            file_to_send = candidate
-
                     if file_to_send and os.path.exists(file_to_send):
                         try:
                             doc = FSInputFile(file_to_send)
@@ -802,15 +864,16 @@ async def run_research_ws(
 
     except asyncio.CancelledError:
         logger.info(f"Research task for user {user_id} was cancelled.")
-        try:
-            await bot.edit_message_text(
-                chat_id=chat_id,
-                message_id=status_msg_id,
-                text=f"🛑 <b>Исследование остановлено</b>\n📌 <b>Тема:</b> <i>«{escape(query)}»</i>",
-                parse_mode="HTML"
-            )
-        except Exception:
-            pass
+        if not is_shutting_down:
+            try:
+                await bot.edit_message_text(
+                    chat_id=chat_id,
+                    message_id=status_msg_id,
+                    text=f"🛑 <b>Исследование остановлено</b>\n📌 <b>Тема:</b> <i>«{escape(query)}»</i>",
+                    parse_mode="HTML"
+                )
+            except Exception:
+                pass
     except (BackendError, BackendDisconnected, TimeoutError, asyncio.TimeoutError) as e:
         err_msg = clip(str(e), 500)
         logger.error(f"Research error for user {user_id}: {type(e).__name__}: {e}")
@@ -850,11 +913,15 @@ async def run_research_ws(
 
 
 async def on_shutdown(bot: Bot):
+    global is_shutting_down
+    is_shutting_down = True
     logger.info("Bot is shutting down. Gracefully interrupting active runs...")
+    tasks_to_wait = []
     for user_id, info in list(active_run_info.items()):
         task = info.get("task")
         if task and not task.done():
             task.cancel()
+            tasks_to_wait.append(task)
         chat_id = info.get("chat_id")
         status_msg_id = info.get("status_msg_id")
         if chat_id and status_msg_id:
@@ -867,6 +934,9 @@ async def on_shutdown(bot: Bot):
                 )
             except Exception:
                 pass
+
+    if tasks_to_wait:
+        await asyncio.wait(tasks_to_wait, timeout=5.0)
 
 
 async def main():

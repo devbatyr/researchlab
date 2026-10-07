@@ -45,8 +45,7 @@ spec:
               mountPath: /usr/src/app/my-docs
           {{- if .Values.gptResearcher.livenessProbe.enabled }}
           livenessProbe:
-            httpGet:
-              path: {{ .Values.gptResearcher.livenessProbe.path }}
+            tcpSocket:
               port: 8000
             initialDelaySeconds: {{ .Values.gptResearcher.livenessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.gptResearcher.livenessProbe.periodSeconds }}
