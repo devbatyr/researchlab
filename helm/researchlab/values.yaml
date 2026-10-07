@@ -8,7 +8,7 @@ fullnameOverride: ""
 # Image Registry Configuration
 image:
   registry: "localhost:5000"
-  pullPolicy: Always
+  pullPolicy: IfNotPresent
 
 # ------------------------------------------------------------------------------
 # GPT-Researcher Engine
@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "latest"
+    tag: "0.1.0"
   replicaCount: 1
   command:
     - uvicorn
@@ -42,15 +42,17 @@ gptResearcher:
       memory: 4Gi
   livenessProbe:
     enabled: true
-    initialDelaySeconds: 20
-    periodSeconds: 20
-    timeoutSeconds: 5
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    timeoutSeconds: 15
+    failureThreshold: 10
     path: /docs
   readinessProbe:
     enabled: true
-    initialDelaySeconds: 10
-    periodSeconds: 10
-    timeoutSeconds: 3
+    initialDelaySeconds: 15
+    periodSeconds: 15
+    timeoutSeconds: 10
+    failureThreshold: 6
     path: /docs
 
 # ------------------------------------------------------------------------------
@@ -60,7 +62,7 @@ telegramBot:
   enabled: true
   image:
     repository: "researchlab/telegram-bot"
-    tag: "latest"
+    tag: "0.1.0"
   replicaCount: 1
   resources:
     requests:
@@ -127,6 +129,12 @@ config:
   docPath: "./my-docs"
   loggingLevel: "INFO"
   telegramAllowedUserIds: "212469653"
+  promptContextShare: "0.65"
+  charsPerToken: "3.0"
+  runIdleTimeoutS: "1800"
+  runTotalTimeoutS: "14400"
+  maxConcurrentRuns: "1"
+  minReportChars: "500"
 
 # ------------------------------------------------------------------------------
 # Sensitive Secrets (Secret) - Override via values-local.yaml or --set

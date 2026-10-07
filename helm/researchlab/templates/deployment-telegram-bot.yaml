@@ -8,6 +8,8 @@ metadata:
     app.kubernetes.io/component: telegram-bot
 spec:
   replicas: {{ .Values.telegramBot.replicaCount }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "researchlab.selectorLabels" . | nindent 6 }}
@@ -18,6 +20,7 @@ spec:
         {{- include "researchlab.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: telegram-bot
     spec:
+      terminationGracePeriodSeconds: 30
       securityContext:
         fsGroup: 1000
       containers:
@@ -32,6 +35,8 @@ spec:
           env:
             - name: GPTR_WS_URL
               value: "ws://{{ include "researchlab.fullname" . }}-gpt-researcher:{{ .Values.gptResearcher.service.port }}/ws"
+            - name: GPTR_HTTP_URL
+              value: "http://{{ include "researchlab.fullname" . }}-gpt-researcher:{{ .Values.gptResearcher.service.port }}"
             - name: OUTPUTS_DIR
               value: "/app/outputs"
             - name: MY_DOCS_DIR

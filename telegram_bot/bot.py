@@ -2,18 +2,25 @@ import os
 import sys
 import json
 import time
+import uuid
+import re
 import asyncio
 import logging
 import traceback
-from typing import Dict, Any, Optional
+from html import escape
+from typing import Dict, Any, Optional, List
 
-import aiofiles
 import aiohttp
 import websockets
 from organizer import organize_research_task
-from profiles import get_profile, get_all_profiles, DEFAULT_PROFILE_ID, RESEARCH_PROFILES, detect_language
-from aiogram import Bot, Dispatcher, F, types
-
+from profiles import (
+    get_profile,
+    get_all_profiles,
+    DEFAULT_PROFILE_ID,
+    detect_language
+)
+from aiogram import Bot, Dispatcher, F, BaseMiddleware
+from aiogram.exceptions import TelegramRetryAfter
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -23,7 +30,8 @@ from aiogram.types import (
     InlineKeyboardButton,
     FSInputFile,
     CallbackQuery,
-    Message
+    Message,
+    TelegramObject
 )
 
 logging.basicConfig(
@@ -31,6 +39,22 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger("researchlab-bot")
+
+# Custom Exceptions for validation
+class BackendError(Exception):
+    pass
+
+
+class BackendDisconnected(Exception):
+    pass
+
+
+# Helper to truncate text to n chars
+def clip(text: str, n: int) -> str:
+    if not text:
+        return ""
+    return text[:n] if len(text) > n else text
+
 
 # Environment configuration
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
@@ -42,23 +66,58 @@ ALLOWED_USER_IDS = (
 )
 
 GPTR_WS_URL = os.getenv("GPTR_WS_URL", "ws://researchlab-gpt-researcher:8000/ws")
+GPTR_HTTP_URL = os.getenv("GPTR_HTTP_URL", "http://researchlab-gpt-researcher:8000")
 OUTPUTS_DIR = os.getenv("OUTPUTS_DIR", "/app/outputs")
 MY_DOCS_DIR = os.getenv("MY_DOCS_DIR", "/app/my-docs")
+
+RUN_IDLE_TIMEOUT_S = float(os.getenv("RUN_IDLE_TIMEOUT_S", "1800"))
+RUN_TOTAL_TIMEOUT_S = float(os.getenv("RUN_TOTAL_TIMEOUT_S", "14400"))
+MAX_CONCURRENT_RUNS = int(os.getenv("MAX_CONCURRENT_RUNS", "1"))
+MIN_REPORT_CHARS = int(os.getenv("MIN_REPORT_CHARS", "500"))
+
+ALLOWED_DOC_EXTENSIONS = {".pdf", ".md", ".txt", ".docx", ".csv"}
+MAX_DOC_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
 
 os.makedirs(OUTPUTS_DIR, exist_ok=True)
 os.makedirs(MY_DOCS_DIR, exist_ok=True)
 
-if not BOT_TOKEN:
-    logger.error("TELEGRAM_BOT_TOKEN is not configured! Please provide it in .env.")
+if not ALLOWED_USER_IDS:
+    logger.warning("TELEGRAM_ALLOWED_USER_IDS is empty! Access will be DENIED for all users.")
 
 # FSM States
 class ResearchFlow(StatesGroup):
     configuring = State()
     running = State()
 
-# In-memory store for active research tasks per user
+
+# Concurrency control & run tracking
+RUN_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_RUNS)
+waiting_queue: List[int] = []
+
 active_tasks: Dict[int, asyncio.Task] = {}
+active_run_info: Dict[int, Dict[str, Any]] = {}
 user_configs: Dict[int, Dict[str, Any]] = {}
+
+
+# Auth Middleware (Outer)
+class AuthMiddleware(BaseMiddleware):
+    async def __call__(self, handler, event: TelegramObject, data: dict):
+        user = getattr(event, "from_user", None)
+        user_id = user.id if user else None
+
+        if not user_id or not ALLOWED_USER_IDS or user_id not in ALLOWED_USER_IDS:
+            if isinstance(event, Message):
+                await event.reply(
+                    f"⛔ Доступ ограничен.\nВаш Telegram ID: <code>{user_id or 'unknown'}</code>\n"
+                    f"Добавьте его в <code>TELEGRAM_ALLOWED_USER_IDS</code> в .env",
+                    parse_mode="HTML"
+                )
+            elif isinstance(event, CallbackQuery):
+                await event.answer("⛔ Доступ ограничен.", show_alert=True)
+            return
+
+        return await handler(event, data)
+
 
 # Keyboard generators
 def get_profiles_keyboard(current_profile_id: str) -> InlineKeyboardMarkup:
@@ -153,28 +212,13 @@ def get_config_keyboard(user_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=kb)
 
 
-
-# Security check
-def is_authorized(user_id: int) -> bool:
-    if not ALLOWED_USER_IDS:
-        return True  # If empty, allow anyone (or default open)
-    return user_id in ALLOWED_USER_IDS
-
-
 dp = Dispatcher(storage=MemoryStorage())
+dp.message.outer_middleware(AuthMiddleware())
+dp.callback_query.outer_middleware(AuthMiddleware())
 
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    user_id = message.from_user.id
-    if not is_authorized(user_id):
-        await message.reply(
-            f"⛔ Доступ ограничен.\nВаш Telegram ID: <code>{user_id}</code>\n"
-            f"Добавьте его в <code>TELEGRAM_ALLOWED_USER_IDS</code> в файле .env",
-            parse_mode="HTML"
-        )
-        return
-
     await message.reply(
         "🔬 <b>Local Autonomous Research Lab Bot</b>\n\n"
         "Я автономный научный ассистент на базе <b>DeepSeek-R1 (14B)</b>, <b>Qwen 2.5/3.5</b> и <b>Tavily Search API</b>.\n\n"
@@ -194,28 +238,23 @@ async def cmd_start(message: Message):
 @dp.message(Command("profile"))
 async def cmd_profile(message: Message):
     user_id = message.from_user.id
-    if not is_authorized(user_id):
-        return
     cfg = user_configs.setdefault(user_id, {})
     current_profile_id = cfg.get("profile", DEFAULT_PROFILE_ID)
     profile = get_profile(current_profile_id)
 
-    focus_text = "\n".join(f"• {f}" for f in profile["focus_areas"])
+    focus_text = "\n".join(f"• {escape(f)}" for f in profile["focus_areas"])
     text = (
-        f"🎯 <b>Текущий профиль: {profile['title']}</b>\n"
-        f"<i>{profile['name']}</i>\n\n"
-        f"<b>Описание:</b> {profile['short_desc']}\n\n"
+        f"🎯 <b>Текущий профиль: {escape(profile['title'])}</b>\n"
+        f"<i>{escape(profile['name'])}</i>\n\n"
+        f"<b>Описание:</b> {escape(profile['short_desc'])}\n\n"
         f"<b>Фокус анализа:</b>\n{focus_text}\n\n"
         f"<i>Выберите профиль для будущих исследований:</i>"
     )
     await message.reply(text, reply_markup=get_profiles_keyboard(current_profile_id), parse_mode="HTML")
 
 
-
 @dp.message(Command("help"))
 async def cmd_help(message: Message):
-    if not is_authorized(message.from_user.id):
-        return
     await message.reply(
         "💡 <b>Подсказки для наилучшего качества отчетов:</b>\n\n"
         "• <b>Тема:</b> формулируйте конкретные вопросы (например: <i>«Архитектура DeepSeek-V3 vs LLaMA 3.1: сравнение MLA и RoPE»</i>).\n"
@@ -228,22 +267,17 @@ async def cmd_help(message: Message):
 
 @dp.message(Command("status"))
 async def cmd_status(message: Message):
-    user_id = message.from_user.id
-    if not is_authorized(user_id):
-        return
-
     status_msg = await message.reply("⏳ Опрашиваю компоненты исследовательской лаборатории...", parse_mode="HTML")
 
     ollama_url = os.getenv("OLLAMA_BASE_URL", "http://192.168.1.20:11434")
-    searxng_url = os.getenv("SEARX_URL", "http://searxng:8080")
-    gptr_url = "http://researchlab-gpt-researcher:8000"
-    retriever = os.getenv("RETRIEVER", "tavily").lower()
-    tavily_key = os.getenv("TAVILY_API_KEY", "")
+    fast_model = os.getenv("FAST_LLM_MODEL", "qwen3.5:9b")
+    smart_model = os.getenv("SMART_LLM_MODEL", "deepseek-r1:14b")
+    embed_model = os.getenv("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text")
+    tavily_key = os.getenv("TAVILY_API_KEY", "").strip()
 
     ollama_status = "❌ Недоступен"
     models_status = []
     search_status = "❌ Недоступен"
-    search_title = "Tavily API" if (retriever == "tavily" or tavily_key) else "SearXNG"
     gptr_status = "❌ Недоступен"
 
     timeout = aiohttp.ClientTimeout(total=5)
@@ -255,51 +289,28 @@ async def cmd_status(message: Message):
                     ollama_status = "✅ Онлайн"
                     data = await resp.json()
                     model_names = [m.get("name", "") for m in data.get("models", [])]
-                    for target in ["deepseek-r1:14b", "qwen3.5:9b", "nomic-embed-text"]:
+                    for target in [smart_model, fast_model, embed_model]:
                         found = any(m.startswith(target) for m in model_names)
-                        models_status.append(f"• <code>{target}</code>: {'✅ Готов' if found else '⚠️ Не найдена'}")
+                        status_str = "✅ Готов" if found else "⚠️ Не найдена"
+                        models_status.append(f"• <code>{escape(target)}</code>: {status_str}")
         except Exception as e:
-            ollama_status = f"❌ Ошибка: {e}"
+            ollama_status = f"❌ Ошибка: {escape(clip(str(e), 200))}"
 
-        # Check Search Engine (Tavily or SearXNG)
-        if retriever == "tavily" or tavily_key:
-            if not tavily_key:
-                search_status = "⚠️ Ключ TAVILY_API_KEY не задан"
-            else:
-                try:
-                    payload = json.dumps({"api_key": tavily_key, "query": "test", "max_results": 1})
-                    headers = {"Content-Type": "application/json"}
-                    async with session.post("https://api.tavily.com/search", data=payload, headers=headers) as resp:
-                        if resp.status == 200:
-                            search_status = "✅ Онлайн (Tavily Search API)"
-                        else:
-                            search_status = f"⚠️ HTTP {resp.status}"
-                except Exception as e:
-                    search_status = f"❌ {e}"
+        # Check Tavily without search query
+        if tavily_key:
+            search_status = "✅ Ключ TAVILY_API_KEY сконфигурирован"
         else:
-            try:
-                async with session.get(f"{searxng_url}/search?q=test&format=json") as resp:
-                    if resp.status == 200:
-                        search_status = "✅ Онлайн (JSON поиск работает)"
-                    else:
-                        search_status = f"⚠️ HTTP {resp.status}"
-            except Exception:
-                try:
-                    async with session.get(f"{searxng_url}/") as resp:
-                        if resp.status == 200:
-                            search_status = "✅ Онлайн"
-                except Exception as e:
-                    search_status = f"❌ {e}"
+            search_status = "⚠️ Ключ TAVILY_API_KEY не задан"
 
         # Check GPT-Researcher
         try:
-            async with session.get(f"{gptr_url}/") as resp:
+            async with session.get(f"{GPTR_HTTP_URL}/docs") as resp:
                 if resp.status == 200:
                     gptr_status = "✅ Онлайн"
                 else:
                     gptr_status = f"⚠️ HTTP {resp.status}"
         except Exception as e:
-            gptr_status = f"❌ {e}"
+            gptr_status = f"❌ {escape(clip(str(e), 200))}"
 
     docs_count = len([f for f in os.listdir(MY_DOCS_DIR) if os.path.isfile(os.path.join(MY_DOCS_DIR, f))])
     outputs_count = len([f for f in os.listdir(OUTPUTS_DIR) if os.path.isfile(os.path.join(OUTPUTS_DIR, f))])
@@ -310,7 +321,7 @@ async def cmd_status(message: Message):
         f"🔬 <b>Статус Local Autonomous Research Lab:</b>\n\n"
         f"🧠 <b>GPU-сервер Ollama:</b> {ollama_status}\n"
         f"{models_block}\n\n"
-        f"🔎 <b>Поисковый движок ({search_title}):</b> {search_status}\n"
+        f"🔎 <b>Поисковый движок (Tavily API):</b> {search_status}\n"
         f"🌐 <b>GPT-Researcher Ядро:</b> {gptr_status}\n\n"
         f"📁 <b>Документов в my-docs/:</b> {docs_count}\n"
         f"📄 <b>Сохраненных отчетов в outputs/:</b> {outputs_count}"
@@ -322,13 +333,15 @@ async def cmd_status(message: Message):
 @dp.message(Command("cancel"))
 async def cmd_cancel(message: Message, state: FSMContext):
     user_id = message.from_user.id
-    if not is_authorized(user_id):
-        return
-
     task = active_tasks.get(user_id)
     if task and not task.done():
         task.cancel()
+        try:
+            await asyncio.wait({task}, timeout=10)
+        except Exception:
+            pass
         active_tasks.pop(user_id, None)
+        active_run_info.pop(user_id, None)
         await state.clear()
         await message.reply("🛑 Исследование успешно остановлено.")
     else:
@@ -338,38 +351,55 @@ async def cmd_cancel(message: Message, state: FSMContext):
 
 @dp.message(F.document)
 async def handle_document(message: Message, bot: Bot):
-    user_id = message.from_user.id
-    if not is_authorized(user_id):
+    doc = message.document
+    raw_name = doc.file_name or f"doc_{int(time.time())}.txt"
+    filename = os.path.basename(raw_name)
+
+    base, ext = os.path.splitext(filename)
+    ext = ext.lower()
+
+    if ext not in ALLOWED_DOC_EXTENSIONS:
+        allowed_list = ", ".join(sorted(ALLOWED_DOC_EXTENSIONS))
+        await message.reply(
+            f"❌ Неподдерживаемый формат файла (<code>{escape(ext)}</code>).\n"
+            f"Разрешены: {allowed_list}",
+            parse_mode="HTML"
+        )
         return
 
-    doc = message.document
-    filename = doc.file_name or f"doc_{int(time.time())}"
-    dest_path = os.path.join(MY_DOCS_DIR, filename)
+    if (doc.file_size or 0) > MAX_DOC_SIZE_BYTES:
+        await message.reply("❌ Размер файла превышает допустимый лимит 20 MB.", parse_mode="HTML")
+        return
 
-    status_msg = await message.reply(f"⏳ Скачиваю <code>{filename}</code> в базу знаний...", parse_mode="HTML")
+    clean_base = re.sub(r"[^\w.\- ]", "_", base).strip()
+    if not clean_base:
+        clean_base = "doc"
+
+    candidate_name = f"{clean_base}{ext}"
+    dest_path = os.path.join(MY_DOCS_DIR, candidate_name)
+    idx = 1
+    while os.path.exists(dest_path):
+        candidate_name = f"{clean_base}_{idx}{ext}"
+        dest_path = os.path.join(MY_DOCS_DIR, candidate_name)
+        idx += 1
+
+    status_msg = await message.reply(f"⏳ Скачиваю <code>{escape(candidate_name)}</code> в базу знаний...", parse_mode="HTML")
     try:
         file = await bot.get_file(doc.file_id)
         await bot.download_file(file.file_path, dest_path)
         await status_msg.edit_text(
-            f"✅ Файл <b>{filename}</b> сохранен в локальную базу знаний <code>my-docs/</code>!\n\n"
+            f"✅ Файл <b>{escape(candidate_name)}</b> сохранен в локальную базу знаний <code>my-docs/</code>!\n\n"
             f"Теперь вы можете отправить тему для исследования и выбрать источник <b>«My Docs (RAG) 📁»</b>.",
             parse_mode="HTML"
         )
     except Exception as e:
         logger.error(f"Failed to download doc: {e}")
-        await status_msg.edit_text(f"❌ Ошибка при сохранении файла: {e}")
+        await status_msg.edit_text(f"❌ Ошибка при сохранении файла: {escape(clip(str(e), 500))}")
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
 async def handle_query(message: Message, state: FSMContext):
     user_id = message.from_user.id
-    if not is_authorized(user_id):
-        await message.reply(
-            f"⛔ Доступ ограничен.\nВаш Telegram ID: <code>{user_id}</code>\n"
-            f"Добавьте его в <code>TELEGRAM_ALLOWED_USER_IDS</code> в .env",
-            parse_mode="HTML"
-        )
-        return
 
     if user_id in active_tasks and not active_tasks[user_id].done():
         await message.reply("⚠️ У вас уже запущено исследование! Дождитесь окончания или отмените его командой /cancel.")
@@ -392,8 +422,8 @@ async def handle_query(message: Message, state: FSMContext):
     await state.set_state(ResearchFlow.configuring)
     profile = get_profile(prev_profile)
     await message.reply(
-        f"🎯 <b>Тема исследования:</b>\n<i>«{query}»</i>\n\n"
-        f"Профиль: <b>{profile['title']}</b>\n"
+        f"🎯 <b>Тема исследования:</b>\n<i>«{escape(query)}»</i>\n\n"
+        f"Профиль: <b>{escape(profile['title'])}</b>\n"
         f"Настройте параметры ниже и нажмите <b>«Начать исследование»</b>:",
         reply_markup=get_config_keyboard(user_id),
         parse_mode="HTML"
@@ -430,15 +460,15 @@ async def cb_set_profile(callback: CallbackQuery):
 
     if query:
         text = (
-            f"🎯 <b>Тема исследования:</b>\n<i>«{query}»</i>\n\n"
-            f"Выбран профиль: <b>{profile['title']}</b>\n"
+            f"🎯 <b>Тема исследования:</b>\n<i>«{escape(query)}»</i>\n\n"
+            f"Выбран профиль: <b>{escape(profile['title'])}</b>\n"
             f"Настройте параметры ниже и нажмите <b>«Начать исследование»</b>:"
         )
         await callback.message.edit_text(text, reply_markup=get_config_keyboard(user_id), parse_mode="HTML")
     else:
         text = (
-            f"✅ Профиль по умолчанию изменен на: <b>{profile['title']}</b>\n\n"
-            f"<i>{profile['short_desc']}</i>\n\n"
+            f"✅ Профиль по умолчанию изменен на: <b>{escape(profile['title'])}</b>\n\n"
+            f"<i>{escape(profile['short_desc'])}</i>\n\n"
             "Отправьте мне любую тему для запуска исследования."
         )
         await callback.message.edit_text(text, parse_mode="HTML")
@@ -452,8 +482,8 @@ async def cb_back_to_config(callback: CallbackQuery):
     query = cfg.get("query", "Исследование")
     profile = get_profile(cfg.get("profile", DEFAULT_PROFILE_ID))
     text = (
-        f"🎯 <b>Тема исследования:</b>\n<i>«{query}»</i>\n\n"
-        f"Профиль: <b>{profile['title']}</b>\n"
+        f"🎯 <b>Тема исследования:</b>\n<i>«{escape(query)}»</i>\n\n"
+        f"Профиль: <b>{escape(profile['title'])}</b>\n"
         f"Настройте параметры ниже и нажмите <b>«Начать исследование»</b>:"
     )
     await callback.message.edit_text(text, reply_markup=get_config_keyboard(user_id), parse_mode="HTML")
@@ -523,15 +553,14 @@ async def cb_start_research(callback: CallbackQuery, state: FSMContext, bot: Bot
 
     status_msg = await callback.message.edit_text(
         f"🚀 <b>Исследование запущено!</b>\n"
-        f"📌 <b>Тема:</b> <i>«{query}»</i>\n"
-        f"🎯 <b>Профиль:</b> {profile['title']}\n"
+        f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n"
+        f"🎯 <b>Профиль:</b> {escape(profile['title'])}\n"
         f"📊 <b>Режим:</b> {type_label} | 🎭 <b>Тон:</b> {tone}\n\n"
         f"⏳ <i>Инициализация мультиагентного ядра...</i>",
         parse_mode="HTML"
     )
     await callback.answer()
 
-    # Launch background task
     task = asyncio.create_task(
         run_research_ws(
             user_id=user_id,
@@ -547,7 +576,12 @@ async def cb_start_research(callback: CallbackQuery, state: FSMContext, bot: Bot
         )
     )
     active_tasks[user_id] = task
-
+    active_run_info[user_id] = {
+        "task": task,
+        "chat_id": callback.message.chat.id,
+        "status_msg_id": status_msg.message_id,
+        "query": query
+    }
 
 
 async def run_research_ws(
@@ -565,9 +599,27 @@ async def run_research_ws(
     lang = detect_language(query)
     profile = get_profile(profile_id, language=lang)
     last_edit_time = 0.0
-    current_status = "Подключение к ядру исследования..."
-    collected_report = ""
+    last_status_text = ""
     file_paths: Dict[str, str] = {}
+    path_received = False
+
+    # Check semaphore / queue
+    if RUN_SEMAPHORE.locked():
+        waiting_queue.append(user_id)
+        queue_pos = len(waiting_queue)
+        try:
+            await bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=status_msg_id,
+                text=(
+                    f"⏳ <b>В очереди</b> (перед вами: {queue_pos - 1})\n"
+                    f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n\n"
+                    f"Ожидание освобождения ресурсов GPU..."
+                ),
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            logger.debug(f"Failed to edit queue status: {e}")
 
     start_payload = {
         "task": query,
@@ -588,88 +640,131 @@ async def run_research_ws(
     }
 
     try:
-        async with websockets.connect(
-            GPTR_WS_URL,
-            max_size=50 * 1024 * 1024,
-            ping_interval=None,
-            close_timeout=120
-        ) as ws:
-            # Send start command
-            await ws.send(f"start {json.dumps(start_payload)}")
+        async with RUN_SEMAPHORE:
+            if user_id in waiting_queue:
+                waiting_queue.remove(user_id)
 
-            async for message in ws:
-                now = time.time()
-                try:
-                    data = json.loads(message)
-                except Exception:
-                    continue
+            async with asyncio.timeout(RUN_TOTAL_TIMEOUT_S):
+                async with websockets.connect(
+                    GPTR_WS_URL,
+                    max_size=50 * 1024 * 1024,
+                    ping_interval=None,
+                    close_timeout=120
+                ) as ws:
+                    await ws.send(f"start {json.dumps(start_payload)}")
 
-                msg_type = data.get("type")
+                    while True:
+                        try:
+                            message = await asyncio.wait_for(ws.recv(), timeout=RUN_IDLE_TIMEOUT_S)
+                        except asyncio.TimeoutError:
+                            raise BackendError(
+                                f"Превышен idle-таймаут ожидания данных от ядра ({int(RUN_IDLE_TIMEOUT_S)} с)"
+                            )
+                        except websockets.exceptions.ConnectionClosed as cc:
+                            raise BackendDisconnected(
+                                f"Соединение с ядром закрыто (код: {cc.code}, причина: {cc.reason or 'не указана'})"
+                            )
 
-                if msg_type == "logs":
-                    output = data.get("output", "")
-                    if output:
-                        current_status = output
-                        # Throttle message edits to prevent Telegram rate limit (429)
-                        if now - last_edit_time > 3.0:
-                            last_edit_time = now
-                            try:
-                                await bot.edit_message_text(
-                                    chat_id=chat_id,
-                                    message_id=status_msg_id,
-                                    text=(
-                                        f"🔬 <b>Идет исследование:</b>\n"
-                                        f"<i>«{query}»</i>\n\n"
-                                        f"🎯 <b>Профиль:</b> {profile['title']}\n"
-                                        f"🔄 <b>Текущий шаг:</b>\n{current_status}"
-                                    ),
-                                    parse_mode="HTML"
+                        now = time.time()
+                        try:
+                            data = json.loads(message)
+                        except Exception:
+                            continue
+
+                        msg_type = data.get("type")
+
+                        if msg_type == "error":
+                            error_out = data.get("output", "Неизвестная ошибка бэкенда")
+                            raise BackendError(str(error_out))
+
+                        elif msg_type == "logs":
+                            output = data.get("output", "")
+                            if output:
+                                clipped_output = clip(output, 3500)
+                                new_text = (
+                                    f"🔬 <b>Идет исследование:</b>\n"
+                                    f"<i>«{escape(query)}»</i>\n\n"
+                                    f"🎯 <b>Профиль:</b> {escape(profile['title'])}\n"
+                                    f"🔄 <b>Текущий шаг:</b>\n{escape(clipped_output)}"
                                 )
-                            except Exception:
-                                pass
+                                if new_text != last_status_text and (now - last_edit_time >= 4.0):
+                                    try:
+                                        await bot.edit_message_text(
+                                            chat_id=chat_id,
+                                            message_id=status_msg_id,
+                                            text=new_text,
+                                            parse_mode="HTML"
+                                        )
+                                        last_status_text = new_text
+                                        last_edit_time = now
+                                    except TelegramRetryAfter as e:
+                                        logger.warning(f"Telegram retry-after: wait {e.retry_after}s")
+                                        await asyncio.sleep(e.retry_after)
+                                    except Exception as e:
+                                        logger.debug(f"Status edit failed: {e}")
 
-                elif msg_type == "report":
-                    collected_report = data.get("output", "")
+                        elif msg_type == "path":
+                            file_paths = data.get("output", {})
+                            path_received = True
+                            break
 
-                elif msg_type == "path":
-                    # Finished, file paths received
-                    file_paths = data.get("output", {})
-                    break
+                if not path_received or not file_paths:
+                    raise BackendDisconnected("Соединение завершено без получения файлов отчета (сообщение 'path' не получено)")
 
-        # Research finished!
-        await bot.edit_message_text(
-            chat_id=chat_id,
-            message_id=status_msg_id,
-            text=(
-                f"✅ <b>Исследование завершено!</b>\n"
-                f"📌 <b>Тема:</b> <i>«{query}»</i>\n"
-                f"🎯 <b>Профиль:</b> {profile['title']}\n\n"
-                f"📄 Структурирую файлы и выгружаю отчет..."
-            ),
-            parse_mode="HTML"
-        )
+                # Organize generated files
+                run_id = uuid.uuid4().hex[:6]
+                organized_files = {}
+                try:
+                    organized_files = await asyncio.to_thread(
+                        organize_research_task, query, file_paths, OUTPUTS_DIR, run_id
+                    )
+                except Exception as e:
+                    logger.error(f"Error organizing research output: {e}")
 
+                # Read Markdown report from organized file
+                report_md_path = organized_files.get("md")
+                report_md_content = ""
+                if report_md_path and os.path.exists(report_md_path):
+                    try:
+                        def _read():
+                            with open(report_md_path, "r", encoding="utf-8") as f:
+                                return f.read()
+                        report_md_content = await asyncio.to_thread(_read)
+                    except Exception as e:
+                        logger.error(f"Failed to read report.md: {e}")
 
-        # Organize generated files into outputs/YYYY-MM-DD/HH-MM_<Topic>/
-        organized_files = {}
-        try:
-            organized_files = organize_research_task(query, file_paths, OUTPUTS_DIR)
-        except Exception as e:
-            logger.error(f"Error organizing research output: {e}")
+                # Validation of result
+                report_len = len(report_md_content.strip())
+                if report_len < MIN_REPORT_CHARS:
+                    await bot.edit_message_text(
+                        chat_id=chat_id,
+                        message_id=status_msg_id,
+                        text=(
+                            f"❌ <b>Модель вернула пустой/неполный отчёт</b>\n"
+                            f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n"
+                            f"Размер отчёта: {report_len} символов (минимум: {MIN_REPORT_CHARS})."
+                        ),
+                        parse_mode="HTML"
+                    )
+                    return
 
-        # Send report summary if available
-        if collected_report:
-            preview = collected_report[:3500]
-            if len(collected_report) > 3500:
-                preview += "\n\n<i>[Полный текст отчета прикреплен в файлах ниже...]</i>"
-            try:
-                await bot.send_message(
+                # Success!
+                await bot.edit_message_text(
                     chat_id=chat_id,
-                    text=f"📋 <b>Выжимка отчета:</b>\n\n{preview}",
-                    parse_mode="Markdown"
+                    message_id=status_msg_id,
+                    text=(
+                        f"✅ <b>Исследование завершено!</b>\n"
+                        f"📌 <b>Тема:</b> <i>«{escape(query)}»</i>\n"
+                        f"🎯 <b>Профиль:</b> {escape(profile['title'])}\n\n"
+                        f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю файлы..."
+                    ),
+                    parse_mode="HTML"
                 )
-            except Exception:
-                # If markdown parsing fails due to unescaped chars, send plain text
+
+                # Send report preview (plain text)
+                preview = clip(report_md_content.strip(), 3500)
+                if report_len > 3500:
+                    preview += "\n\n[Полный текст отчета прикреплен в файлах ниже...]"
                 try:
                     await bot.send_message(
                         chat_id=chat_id,
@@ -678,59 +773,110 @@ async def run_research_ws(
                 except Exception as e:
                     logger.warning(f"Could not send preview text: {e}")
 
-        # Send PDF, DOCX, Markdown files
-        sent_any = False
-        for ext in ["pdf", "docx", "md"]:
-            file_to_send = organized_files.get(ext)
+                # Send PDF, DOCX, Markdown files
+                sent_any = False
+                for ext in ["pdf", "docx", "md"]:
+                    file_to_send = organized_files.get(ext)
+                    if not file_to_send and file_paths.get(ext):
+                        candidate = os.path.join(OUTPUTS_DIR, os.path.basename(file_paths[ext]))
+                        if os.path.exists(candidate):
+                            file_to_send = candidate
 
-            if not file_to_send and file_paths.get(ext):
-                candidate = os.path.join(OUTPUTS_DIR, os.path.basename(file_paths[ext]))
-                if os.path.exists(candidate):
-                    file_to_send = candidate
+                    if file_to_send and os.path.exists(file_to_send):
+                        try:
+                            doc = FSInputFile(file_to_send)
+                            await bot.send_document(
+                                chat_id=chat_id,
+                                document=doc,
+                                caption=f"📎 Отчет ({ext.upper()}): {os.path.basename(file_to_send)}"
+                            )
+                            sent_any = True
+                        except Exception as e:
+                            logger.error(f"Error sending {ext} file: {e}")
 
-            if file_to_send and os.path.exists(file_to_send):
-                try:
-                    doc = FSInputFile(file_to_send)
-                    await bot.send_document(
+                if not sent_any:
+                    await bot.send_message(
                         chat_id=chat_id,
-                        document=doc,
-                        caption=f"📎 Отчет ({ext.upper()}): {os.path.basename(file_to_send)}"
+                        text="⚠️ Файлы отчета сгенерированы на сервере, но не удалось отправить их в Telegram. Проверьте папку outputs/."
                     )
-                    sent_any = True
-                except Exception as e:
-                    logger.error(f"Error sending {ext} file: {e}")
-
-        if not sent_any:
-            await bot.send_message(
-                chat_id=chat_id,
-                text="⚠️ Файлы отчета сгенерированы на сервере, но не удалось отправить их в Telegram. Проверьте папку outputs/."
-            )
 
     except asyncio.CancelledError:
         logger.info(f"Research task for user {user_id} was cancelled.")
-    except Exception as e:
-        logger.error(f"Error during research ws: {e}\n{traceback.format_exc()}")
         try:
             await bot.edit_message_text(
                 chat_id=chat_id,
                 message_id=status_msg_id,
-                text=f"❌ <b>Произошла ошибка при исследовании:</b>\n<code>{str(e)}</code>",
+                text=f"🛑 <b>Исследование остановлено</b>\n📌 <b>Тема:</b> <i>«{escape(query)}»</i>",
+                parse_mode="HTML"
+            )
+        except Exception:
+            pass
+    except (BackendError, BackendDisconnected, TimeoutError, asyncio.TimeoutError) as e:
+        err_msg = clip(str(e), 500)
+        logger.error(f"Research error for user {user_id}: {type(e).__name__}: {e}")
+        try:
+            await bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=status_msg_id,
+                text=(
+                    f"❌ <b>Произошла ошибка ({escape(type(e).__name__)}):</b>\n"
+                    f"<code>{escape(err_msg)}</code>"
+                ),
+                parse_mode="HTML"
+            )
+        except Exception:
+            pass
+    except Exception as e:
+        logger.error(f"Unexpected error during research ws: {e}\n{traceback.format_exc()}")
+        err_msg = clip(str(e), 500)
+        try:
+            await bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=status_msg_id,
+                text=(
+                    f"❌ <b>Непредвиденная ошибка ({escape(type(e).__name__)}):</b>\n"
+                    f"<code>{escape(err_msg)}</code>"
+                ),
                 parse_mode="HTML"
             )
         except Exception:
             pass
     finally:
+        if user_id in waiting_queue:
+            waiting_queue.remove(user_id)
         active_tasks.pop(user_id, None)
+        active_run_info.pop(user_id, None)
         await state.clear()
+
+
+async def on_shutdown(bot: Bot):
+    logger.info("Bot is shutting down. Gracefully interrupting active runs...")
+    for user_id, info in list(active_run_info.items()):
+        task = info.get("task")
+        if task and not task.done():
+            task.cancel()
+        chat_id = info.get("chat_id")
+        status_msg_id = info.get("status_msg_id")
+        if chat_id and status_msg_id:
+            try:
+                await bot.edit_message_text(
+                    chat_id=chat_id,
+                    message_id=status_msg_id,
+                    text="⚠️ <b>Бот перезапускается, прогон прерван.</b>",
+                    parse_mode="HTML"
+                )
+            except Exception:
+                pass
 
 
 async def main():
     if not BOT_TOKEN:
-        logger.error("Cannot start bot: TELEGRAM_BOT_TOKEN is missing!")
-        while True:
-            await asyncio.sleep(60)
+        logger.critical("Cannot start bot: TELEGRAM_BOT_TOKEN is missing!")
+        sys.exit(1)
 
     bot = Bot(token=BOT_TOKEN)
+    dp.shutdown.register(on_shutdown)
+
     logger.info("Starting Telegram Bot long-polling...")
     await dp.start_polling(bot)
 

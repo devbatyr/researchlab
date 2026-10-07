@@ -29,6 +29,7 @@ services:
       - .env
     environment:
       - GPTR_WS_URL=ws://researchlab-gpt-researcher:8000/ws
+      - GPTR_HTTP_URL=http://researchlab-gpt-researcher:8000
       - OUTPUTS_DIR=/app/outputs
       - MY_DOCS_DIR=/app/my-docs
     volumes:
@@ -41,4 +42,4 @@ services:
 
 networks:
   researchlab-net:
-    external: true
+    name: researchlab-net

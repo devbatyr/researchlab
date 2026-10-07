@@ -29,3 +29,9 @@ data:
   DOC_PATH: {{ .Values.config.docPath | quote }}
   LOGGING_LEVEL: {{ .Values.config.loggingLevel | quote }}
   TELEGRAM_ALLOWED_USER_IDS: {{ .Values.config.telegramAllowedUserIds | quote }}
+  PROMPT_CONTEXT_SHARE: {{ .Values.config.promptContextShare | default "0.65" | quote }}
+  CHARS_PER_TOKEN: {{ .Values.config.charsPerToken | default "3.0" | quote }}
+  RUN_IDLE_TIMEOUT_S: {{ .Values.config.runIdleTimeoutS | default "1800" | quote }}
+  RUN_TOTAL_TIMEOUT_S: {{ .Values.config.runTotalTimeoutS | default "14400" | quote }}
+  MAX_CONCURRENT_RUNS: {{ .Values.config.maxConcurrentRuns | default "1" | quote }}
+  MIN_REPORT_CHARS: {{ .Values.config.minReportChars | default "500" | quote }}

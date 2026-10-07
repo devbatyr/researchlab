@@ -9,7 +9,9 @@ NC='\033[0m'
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [ -f "$DIR/.env" ]; then
-    export $(grep -v '^#' "$DIR/.env" | xargs)
+    set -a
+    . "$DIR/.env"
+    set +a
 fi
 
 echo -e "${BLUE}=== 🔬 Local Autonomous Research Lab: Diagnostics ===${NC}\n"
@@ -32,49 +34,29 @@ if curl -s -m 5 "${OLLAMA_HOST}/api/tags" > /dev/null; then
         fi
     }
 
-    check_model "deepseek-r1:14b"
-    check_model "qwen3.5:9b"
-    check_model "nomic-embed-text"
+    check_model "${SMART_LLM_MODEL:-deepseek-r1:14b}"
+    check_model "${FAST_LLM_MODEL:-qwen3.5:9b}"
+    check_model "${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}"
 else
     echo -e "  ${RED}✗ Cannot reach Ollama at ${OLLAMA_HOST}${NC}"
 fi
 
 echo ""
 
-# 2. Check Search Engine (Tavily or SearXNG)
-RETRIEVER="${RETRIEVER:-tavily}"
-if [ "$RETRIEVER" = "tavily" ] || [ -n "$TAVILY_API_KEY" ]; then
-    echo -e "[2/4] Checking Search Engine (Tavily API)..."
-    if [ -z "$TAVILY_API_KEY" ]; then
-        echo -e "  ${YELLOW}⚠ TAVILY_API_KEY is not set in .env${NC}"
-    else
-        TAVILY_RESP=$(curl -s -m 10 -X POST "https://api.tavily.com/search" \
-            -H "Content-Type: application/json" \
-            -d "{\"api_key\": \"${TAVILY_API_KEY}\", \"query\": \"test\", \"max_results\": 1}" 2>/dev/null || true)
-        if echo "$TAVILY_RESP" | grep -q "\"results\""; then
-            echo -e "  ${GREEN}✓ Tavily API is accessible and API key is valid!${NC}"
-        else
-            echo -e "  ${RED}✗ Tavily API request failed or invalid key: ${TAVILY_RESP}${NC}"
-        fi
-    fi
+# 2. Check Search Engine (Tavily API)
+echo -e "[2/4] Checking Search Engine (Tavily API)..."
+if [ -z "$TAVILY_API_KEY" ]; then
+    echo -e "  ${YELLOW}⚠ TAVILY_API_KEY is not set in .env${NC}"
 else
-    SEARX_PORT="${SEARXNG_PORT:-8080}"
-    echo -e "[2/4] Checking SearXNG at http://localhost:${SEARX_PORT}..."
-
-    if curl -s -m 10 "http://localhost:${SEARX_PORT}/search?q=test&format=json" > /tmp/searx_test.json 2>/dev/null; then
-        if grep -q "results" /tmp/searx_test.json; then
-            echo -e "  ${GREEN}✓ SearXNG is running and JSON search is functional!${NC}"
-        else
-            echo -e "  ${YELLOW}⚠ SearXNG responded but JSON output was not parsed properly.${NC}"
-        fi
-        rm -f /tmp/searx_test.json
-    elif curl -s -m 3 "http://localhost:${SEARX_PORT}/" > /dev/null 2>&1; then
-        echo -e "  ${GREEN}✓ SearXNG is responding on port ${SEARX_PORT}.${NC}"
+    TAVILY_RESP=$(curl -s -m 10 -X POST "https://api.tavily.com/search" \
+        -H "Content-Type: application/json" \
+        -d "{\"api_key\": \"${TAVILY_API_KEY}\", \"query\": \"test\", \"max_results\": 1}" 2>/dev/null || true)
+    if echo "$TAVILY_RESP" | grep -q "\"results\""; then
+        echo -e "  ${GREEN}✓ Tavily API is accessible and API key is valid!${NC}"
     else
-        echo -e "  ${YELLOW}SearXNG container is not currently responding on port ${SEARX_PORT} (start stack first).${NC}"
+        echo -e "  ${RED}✗ Tavily API request failed or invalid key: ${TAVILY_RESP}${NC}"
     fi
 fi
-
 
 echo ""
 

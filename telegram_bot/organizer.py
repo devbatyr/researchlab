@@ -1,15 +1,20 @@
 import os
 import re
-import time
 import shutil
+import uuid
+import logging
 from datetime import datetime
-from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Optional
+
+logger = logging.getLogger("researchlab-organizer")
 
 
-def update_catalog(outputs_dir: str):
+def update_catalog(outputs_dir: str) -> None:
     catalog_path = os.path.join(outputs_dir, "CATALOG.md")
     entries = []
+
+    if not os.path.exists(outputs_dir):
+        return
 
     # Scan YYYY-MM-DD directories
     for date_entry in sorted(os.listdir(outputs_dir), reverse=True):
@@ -27,7 +32,13 @@ def update_catalog(outputs_dir: str):
             m = re.match(r"^(\d{2}-\d{2})_(.*)$", task_entry)
             if m:
                 time_prefix = m.group(1).replace("-", ":")
-                readable_topic = m.group(2).replace("_", " ")
+                raw_name = m.group(2)
+                # Strip trailing 6-char hex run_id if present
+                run_id_match = re.search(r"_[0-9a-fA-F]{6}$", raw_name)
+                if run_id_match:
+                    readable_topic = raw_name[:run_id_match.start()].replace("_", " ")
+                else:
+                    readable_topic = raw_name.replace("_", " ")
 
             files = os.listdir(task_path)
             has_pdf = "report.pdf" in files
@@ -65,7 +76,12 @@ def update_catalog(outputs_dir: str):
         f.write("\n")
 
 
-def organize_research_task(query: str, file_paths: Dict[str, str], outputs_dir: str) -> Dict[str, str]:
+def organize_research_task(
+    query: str,
+    file_paths: Dict[str, str],
+    outputs_dir: str,
+    run_id: Optional[str] = None
+) -> Dict[str, str]:
     now = datetime.now()
     date_str = now.strftime("%Y-%m-%d")
     time_str = now.strftime("%H-%M")
@@ -76,7 +92,10 @@ def organize_research_task(query: str, file_paths: Dict[str, str], outputs_dir: 
     short_topic = "_".join(words[:6]) if words else "Research"
     short_topic = short_topic[:50]
 
-    task_dir = os.path.join(outputs_dir, date_str, f"{time_str}_{short_topic}")
+    # Generate 6-char run id if not provided
+    rid = (run_id[:6] if run_id else uuid.uuid4().hex[:6])
+
+    task_dir = os.path.join(outputs_dir, date_str, f"{time_str}_{short_topic}_{rid}")
     os.makedirs(task_dir, exist_ok=True)
 
     organized_files: Dict[str, str] = {}
@@ -90,27 +109,18 @@ def organize_research_task(query: str, file_paths: Dict[str, str], outputs_dir: 
         if os.path.exists(src_path):
             target_name = f"report.{ext}" if ext in ["pdf", "docx", "md"] else f"trace.{ext}"
             dest_path = os.path.join(task_dir, target_name)
-            shutil.move(src_path, dest_path)
-            organized_files[ext] = dest_path
+            if os.path.exists(dest_path):
+                logger.error(f"Destination file already exists: {dest_path}. Skipping to avoid overwrite.")
+            else:
+                shutil.move(src_path, dest_path)
+                organized_files[ext] = dest_path
 
-    # 2. Check for any remaining recently generated files in outputs_dir root
-    for fname in os.listdir(outputs_dir):
-        fpath = os.path.join(outputs_dir, fname)
-        if not os.path.isfile(fpath) or fname.startswith(".") or fname == "CATALOG.md":
-            continue
-        if time.time() - os.path.getmtime(fpath) < 300:
-            ext = os.path.splitext(fname)[1].lower().lstrip(".")
-            if ext in ["pdf", "docx", "md", "json"]:
-                target_name = f"report.{ext}" if ext in ["pdf", "docx", "md"] else f"trace.{ext}"
-                dest_path = os.path.join(task_dir, target_name)
-                if not os.path.exists(dest_path):
-                    shutil.move(fpath, dest_path)
-                    organized_files[ext] = dest_path
+    # Step 2 (scanning recent files by mtime) removed intentionally to prevent race conditions (D4)
 
     # 3. Rebuild CATALOG.md
     try:
         update_catalog(outputs_dir)
     except Exception as e:
-        print(f"Error updating catalog: {e}")
+        logger.error(f"Error updating catalog: {e}")
 
     return organized_files

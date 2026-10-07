@@ -7,6 +7,8 @@ metadata:
     app.kubernetes.io/component: gpt-researcher
 spec:
   replicas: {{ .Values.gptResearcher.replicaCount }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "researchlab.selectorLabels" . | nindent 6 }}
@@ -49,6 +51,7 @@ spec:
             initialDelaySeconds: {{ .Values.gptResearcher.livenessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.gptResearcher.livenessProbe.periodSeconds }}
             timeoutSeconds: {{ .Values.gptResearcher.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.gptResearcher.livenessProbe.failureThreshold | default 10 }}
           {{- end }}
           {{- if .Values.gptResearcher.readinessProbe.enabled }}
           readinessProbe:
@@ -58,6 +61,7 @@ spec:
             initialDelaySeconds: {{ .Values.gptResearcher.readinessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.gptResearcher.readinessProbe.periodSeconds }}
             timeoutSeconds: {{ .Values.gptResearcher.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.gptResearcher.readinessProbe.failureThreshold | default 6 }}
           {{- end }}
           resources:
             {{- toYaml .Values.gptResearcher.resources | nindent 12 }}
