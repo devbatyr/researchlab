@@ -4,10 +4,11 @@ WORKDIR /app
 
 ENV PYTHONUNBUFFERED=1
 
-COPY requirements.txt .
+COPY requirements.txt pyproject.toml ./
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY app ./app
+COPY tests ./tests
 COPY bot.py organizer.py profiles.py ./
 
-
-CMD ["python", "bot.py"]
+CMD ["python", "-m", "app"]

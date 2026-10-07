@@ -1,0 +1,156 @@
+from dataclasses import dataclass, field
+from enum import Enum, IntEnum
+from typing import Any, Dict, Optional, Tuple
+
+
+class Stage(IntEnum):
+    IDLE = 0
+    QUEUED = 1
+    PLANNING = 2
+    COLLECTING = 3
+    SYNTHESIS = 4
+    COMPLETED = 5
+    FAILED = 6
+    CANCELLED = 7
+
+
+class RunStatus(str, Enum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+@dataclass
+class ResearchRequest:
+    user_id: int
+    chat_id: int
+    status_msg_id: int
+    query: str
+    profile_id: str = "systems"
+    report_type: str = "detailed_report"
+    tone: str = "Analytical"
+    report_source: str = "web"
+
+    def to_gptr_payload(self, profile: Dict[str, Any], language: str) -> Dict[str, Any]:
+        return {
+            "task": self.query,
+            "report_type": self.report_type,
+            "report_source": self.report_source,
+            "source_urls": [],
+            "document_urls": [],
+            "tone": self.tone,
+            "query_domains": [],
+            "headers": {
+                "profile_id": profile.get("id", self.profile_id),
+                "language": language,
+                "agent_name": profile.get("agent_name", ""),
+                "agent_role_prompt": profile.get("role_prompt", ""),
+                "subquery_guidance": profile.get("subquery_guidance", ""),
+                "report_instructions": profile.get("report_instructions", ""),
+            },
+        }
+
+
+@dataclass(frozen=True)
+class ProgressSnapshot:
+    stage: Stage = Stage.IDLE
+    last_log: str = ""
+    subqueries_total: int = 0
+    subqueries_done: int = 0
+    sources: Tuple[str, ...] = ()
+    subtopics_total: int = 0
+    subtopics_done: int = 0
+
+    def with_stage(self, stage: Stage) -> "ProgressSnapshot":
+        return ProgressSnapshot(
+            stage=stage,
+            last_log=self.last_log,
+            subqueries_total=self.subqueries_total,
+            subqueries_done=self.subqueries_done,
+            sources=self.sources,
+            subtopics_total=self.subtopics_total,
+            subtopics_done=self.subtopics_done,
+        )
+
+    def with_subqueries(self, total: int) -> "ProgressSnapshot":
+        return ProgressSnapshot(
+            stage=self.stage,
+            last_log=self.last_log,
+            subqueries_total=total,
+            subqueries_done=0,
+            sources=self.sources,
+            subtopics_total=self.subtopics_total,
+            subtopics_done=self.subtopics_done,
+        )
+
+    def next_subquery(self) -> "ProgressSnapshot":
+        return ProgressSnapshot(
+            stage=self.stage,
+            last_log=self.last_log,
+            subqueries_total=self.subqueries_total,
+            subqueries_done=self.subqueries_done + 1,
+            sources=self.sources,
+            subtopics_total=self.subtopics_total,
+            subtopics_done=self.subtopics_done,
+        )
+
+    def add_source(self, url: Optional[str]) -> "ProgressSnapshot":
+        if not url or url in self.sources:
+            return self
+        return ProgressSnapshot(
+            stage=self.stage,
+            last_log=self.last_log,
+            subqueries_total=self.subqueries_total,
+            subqueries_done=self.subqueries_done,
+            sources=(*self.sources, url),
+            subtopics_total=self.subtopics_total,
+            subtopics_done=self.subtopics_done,
+        )
+
+    def with_subtopics(self, count_or_list: Any) -> "ProgressSnapshot":
+        total = len(count_or_list) if isinstance(count_or_list, (list, tuple)) else int(count_or_list or 0)
+        return ProgressSnapshot(
+            stage=self.stage,
+            last_log=self.last_log,
+            subqueries_total=self.subqueries_total,
+            subqueries_done=self.subqueries_done,
+            sources=self.sources,
+            subtopics_total=total,
+            subtopics_done=0,
+        )
+
+    def next_section(self, section_name: str = "") -> "ProgressSnapshot":
+        return ProgressSnapshot(
+            stage=self.stage,
+            last_log=section_name or self.last_log,
+            subqueries_total=self.subqueries_total,
+            subqueries_done=self.subqueries_done,
+            sources=self.sources,
+            subtopics_total=self.subtopics_total,
+            subtopics_done=self.subtopics_done + 1,
+        )
+
+    def with_last_log(self, text: str) -> "ProgressSnapshot":
+        return ProgressSnapshot(
+            stage=self.stage,
+            last_log=text,
+            subqueries_total=self.subqueries_total,
+            subqueries_done=self.subqueries_done,
+            sources=self.sources,
+            subtopics_total=self.subtopics_total,
+            subtopics_done=self.subtopics_done,
+        )
+
+
+@dataclass(frozen=True)
+class RunResult:
+    success: bool
+    status: RunStatus
+    error_message: Optional[str] = None
+    error_type: Optional[str] = None
+    report_content: str = ""
+    organized_files: Dict[str, str] = field(default_factory=dict)
+    raw_paths: Dict[str, str] = field(default_factory=dict)
+    duration_s: float = 0.0
