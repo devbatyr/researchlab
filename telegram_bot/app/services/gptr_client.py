@@ -62,8 +62,9 @@ class GPTRClient:
                             f"Превышен idle-таймаут ожидания данных от ядра ({int(self.idle_timeout_s)} с)"
                         )
                     except websockets.exceptions.ConnectionClosed as cc:
-                        close_code = getattr(getattr(cc, "rcvd", None), "code", getattr(cc, "code", "unknown"))
-                        close_reason = getattr(getattr(cc, "rcvd", None), "reason", getattr(cc, "reason", "не указана"))
+                        rcvd = getattr(cc, "rcvd", None)
+                        close_code = rcvd.code if rcvd else "unknown"
+                        close_reason = rcvd.reason if rcvd else "не указана"
                         raise BackendDisconnected(
                             f"Соединение с ядром закрыто (код: {close_code}, причина: {close_reason or 'не указана'})"
                         )
@@ -88,7 +89,7 @@ class GPTRClient:
                         try:
                             await on_event(data)
                         except Exception as e:
-                            logger.debug(f"Error in on_event callback: {e}")
+                            logger.warning(f"Error in on_event callback: {e}")
 
         if not path_received or not file_paths:
             raise BackendDisconnected(

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-docker run --rm researchlab-telegram-bot:latest pytest -v "$@"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+
+docker build --target test -t researchlab-telegram-bot:test "$ROOT_DIR/telegram_bot" > /dev/null
+docker run --rm researchlab-telegram-bot:test pytest -v "$@"

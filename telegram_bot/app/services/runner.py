@@ -30,6 +30,14 @@ class ResearchRunner:
         task = self.active_tasks.get(user_id)
         return task is not None and not task.done()
 
+    def try_reserve(self, user_id: int) -> bool:
+        task = self.active_tasks.get(user_id)
+        if task is not None and not task.done():
+            return False
+        future: asyncio.Future = asyncio.Future()
+        self.active_tasks[user_id] = future  # type: ignore[assignment]
+        return True
+
     def get_queue_position(self, user_id: int) -> Optional[int]:
         if user_id in self.waiting_queue:
             return self.waiting_queue.index(user_id) + 1
@@ -180,7 +188,8 @@ class ResearchRunner:
                 duration_s=time.time() - start_time
             )
         finally:
-            self.remove_task(user_id)
+            if user_id in self.waiting_queue:
+                self.waiting_queue.remove(user_id)
 
     async def shutdown(self) -> None:
         self.is_shutting_down = True

@@ -24,21 +24,8 @@ def apply_event(snap: ProgressSnapshot, ev: Dict[str, Any]) -> ProgressSnapshot:
 
     # Update stage if recognized
     stage = STAGE_BY_CONTENT.get(content)
-    if stage and stage > snap.stage and not snap.subtopics_total:
+    if stage and stage > snap.stage:
         snap = snap.with_stage(stage)
-
-    # If stage not found in content, check output for common markers
-    if not stage and output:
-        low = output.lower()
-        if "planning" in low or "starting the research" in low:
-            if snap.stage < Stage.PLANNING:
-                snap = snap.with_stage(Stage.PLANNING)
-        elif "scraping" in low or "running research for" in low or "getting relevant content" in low:
-            if snap.stage < Stage.COLLECTING:
-                snap = snap.with_stage(Stage.COLLECTING)
-        elif "writing" in low or "report written" in low:
-            if snap.stage < Stage.SYNTHESIS:
-                snap = snap.with_stage(Stage.SYNTHESIS)
 
     if content == "subqueries":
         meta = ev.get("metadata") or []

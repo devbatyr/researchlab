@@ -2,14 +2,6 @@ from ..domain.models import ProgressSnapshot, Stage
 from ..services.delivery import clip, escape_html
 
 
-def is_milestone_log(text: str) -> bool:
-    """Check if log text represents a major milestone requiring immediate UI update."""
-    if not text:
-        return False
-    low = text.lower()
-    return any(k in low for k in ["starting", "planning", "writing", "subtopic", "generating"])
-
-
 def format_progress_message(query: str, profile_title: str, snapshot: ProgressSnapshot) -> str:
     clipped_output = clip(snapshot.last_log, 3500)
     stage_header = "🔬 <b>Идет исследование:</b>"

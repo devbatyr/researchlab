@@ -1,4 +1,5 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
 from ..domain.profiles import get_all_profiles
 
 REPORT_TYPE_LABELS = {

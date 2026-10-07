@@ -2,6 +2,8 @@ import asyncio
 import logging
 import os
 import time
+from typing import Optional
+
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
@@ -13,7 +15,7 @@ from ...domain.profiles import get_profile
 from ...services.delivery import clip, escape_html, prepare_preview
 from ...services.runner import ResearchRunner
 from ..keyboards import REPORT_TYPE_LABELS, get_config_keyboard
-from ..progress_view import format_progress_message, is_milestone_log
+from ..progress_view import format_progress_message
 from ..states import ResearchFlow
 
 logger = logging.getLogger("researchlab-handlers-research")
@@ -64,13 +66,10 @@ async def cb_start_research(
     user_configs: dict
 ):
     user_id = callback.from_user.id
-    if runner.is_running(user_id):
-        await callback.answer("⚠️ У вас уже запущено исследование! Дождитесь его окончания или отмените через /cancel.", show_alert=True)
-        return
 
-    cfg = user_configs.get(user_id)
-    if not cfg or not cfg.get("query"):
-        await callback.answer("Ошибка: тема не найдена. Отправьте тему заново.", show_alert=True)
+    # Atomic slot reservation before any await to prevent race condition on double tap (S1)
+    if not runner.try_reserve(user_id):
+        await callback.answer("⚠️ У вас уже запущено исследование! Дождитесь его окончания или отмените через /cancel.", show_alert=True)
         return
 
     # Immediately remove inline keyboard
@@ -79,8 +78,11 @@ async def cb_start_research(
     except Exception as e:
         logger.debug(f"Could not clear reply markup: {e}")
 
-    # Set placeholder in runner to block concurrent clicks
-    runner.register_placeholder(user_id)
+    cfg = user_configs.get(user_id)
+    if not cfg or not cfg.get("query"):
+        runner.remove_task(user_id)
+        await callback.answer("Ошибка: тема не найдена. Отправьте тему заново.", show_alert=True)
+        return
 
     try:
         await state.set_state(ResearchFlow.running)
@@ -140,6 +142,7 @@ async def execute_research_flow(
 ) -> None:
     last_edit_time = 0.0
     last_status_text = ""
+    last_stage: Optional[Stage] = None
 
     async def on_queue_update(queue_pos: int) -> None:
         try:
@@ -157,12 +160,15 @@ async def execute_research_flow(
             logger.debug(f"Failed to edit queue status: {e}")
 
     async def on_progress(snapshot: ProgressSnapshot) -> None:
-        nonlocal last_edit_time, last_status_text
+        nonlocal last_edit_time, last_status_text, last_stage
         now = time.time()
         new_text = format_progress_message(req.query, profile["title"], snapshot)
 
-        milestone = is_milestone_log(snapshot.last_log)
-        if new_text != last_status_text and (milestone or (now - last_edit_time >= settings.status_edit_min_interval_s)):
+        # Bypass throttling on stage transitions (S2)
+        stage_changed = (last_stage is None or snapshot.stage != last_stage)
+        time_elapsed = (now - last_edit_time >= settings.status_edit_min_interval_s)
+
+        if new_text != last_status_text and (stage_changed or time_elapsed):
             try:
                 await bot.edit_message_text(
                     chat_id=req.chat_id,
@@ -172,6 +178,7 @@ async def execute_research_flow(
                 )
                 last_status_text = new_text
                 last_edit_time = now
+                last_stage = snapshot.stage
             except TelegramRetryAfter as e:
                 logger.warning(f"Telegram retry-after: wait {e.retry_after}s")
                 await asyncio.sleep(e.retry_after)
@@ -186,7 +193,17 @@ async def execute_research_flow(
         )
 
         if result.status == RunStatus.CANCELLED:
-            if not runner.is_shutting_down:
+            if runner.is_shutting_down:
+                try:
+                    await bot.edit_message_text(
+                        chat_id=req.chat_id,
+                        message_id=req.status_msg_id,
+                        text=f"⚠️ <b>Бот перезапускается, прогон прерван.</b>\n📌 <b>Тема:</b> <i>«{escape_html(req.query)}»</i>",
+                        parse_mode="HTML"
+                    )
+                except Exception as e:
+                    logger.debug(f"Failed to edit shutdown status: {e}")
+            else:
                 try:
                     await bot.edit_message_text(
                         chat_id=req.chat_id,
@@ -214,17 +231,20 @@ async def execute_research_flow(
 
         # Success!
         report_len = len(result.report_content.strip())
-        await bot.edit_message_text(
-            chat_id=req.chat_id,
-            message_id=req.status_msg_id,
-            text=(
-                f"✅ <b>Исследование завершено!</b>\n"
-                f"📌 <b>Тема:</b> <i>«{escape_html(req.query)}»</i>\n"
-                f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n\n"
-                f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю файлы..."
-            ),
-            parse_mode="HTML"
-        )
+        try:
+            await bot.edit_message_text(
+                chat_id=req.chat_id,
+                message_id=req.status_msg_id,
+                text=(
+                    f"✅ <b>Исследование завершено!</b>\n"
+                    f"📌 <b>Тема:</b> <i>«{escape_html(req.query)}»</i>\n"
+                    f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n\n"
+                    f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю файлы..."
+                ),
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            logger.warning(f"Could not edit completion message: {e}")
 
         # Send preview text
         preview = prepare_preview(result.report_content, max_chars=settings.preview_max_chars)
@@ -259,4 +279,5 @@ async def execute_research_flow(
             )
 
     finally:
+        runner.remove_task(req.user_id)
         await state.clear()

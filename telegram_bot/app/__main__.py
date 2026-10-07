@@ -2,13 +2,14 @@ import asyncio
 import logging
 import os
 import sys
+
 from aiogram import Bot, Dispatcher
 
+from .bot.handlers import get_main_router
+from .bot.middlewares.auth import AuthMiddleware
 from .config import get_settings
 from .services.gptr_client import GPTRClient
 from .services.runner import ResearchRunner
-from .bot.middlewares.auth import AuthMiddleware
-from .bot.handlers import get_main_router
 
 logger = logging.getLogger("researchlab-app")
 

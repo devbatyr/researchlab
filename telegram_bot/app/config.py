@@ -1,7 +1,8 @@
 from functools import lru_cache
-from typing import Optional, Set
+from typing import Annotated, Optional, Set
+
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -12,8 +13,8 @@ class Settings(BaseSettings):
     )
 
     # Telegram
-    telegram_bot_token: str = Field(default="", min_length=1)
-    telegram_allowed_user_ids: Set[int] = Field(default_factory=set)
+    telegram_bot_token: str = Field(default="")
+    telegram_allowed_user_ids: Annotated[Set[int], NoDecode] = Field(default_factory=set)
 
     # Backends
     gptr_ws_url: str = "ws://researchlab-gpt-researcher:8000/ws"
@@ -45,7 +46,9 @@ class Settings(BaseSettings):
     status_edit_min_interval_s: float = 4.0
     preview_max_chars: int = 3500
     upload_max_mb: int = 20
-    upload_allowed_ext: Set[str] = {".pdf", ".md", ".txt", ".docx", ".csv"}
+    upload_allowed_ext: Annotated[Set[str], NoDecode] = Field(
+        default_factory=lambda: {".pdf", ".md", ".txt", ".docx", ".csv"}
+    )
 
     # Database (State storage for Stage 3)
     database_url: Optional[str] = None

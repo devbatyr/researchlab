@@ -3,12 +3,12 @@
 all: lint test
 
 test:
-	docker run --rm researchlab-telegram-bot:latest pytest -v
+	docker build --target test -t researchlab-telegram-bot:test telegram_bot
+	docker run --rm researchlab-telegram-bot:test pytest -v
 
 lint:
-	docker run --rm -v $(PWD)/telegram_bot:/app -w /app python:3.11-slim sh -c \
-		"pip install --no-cache-dir mypy ruff pydantic pydantic-settings websockets aiohttp > /dev/null && \
-		ruff check app && mypy app/domain app/services"
+	docker build --target test -t researchlab-telegram-bot:test telegram_bot
+	docker run --rm researchlab-telegram-bot:test sh -c "ruff check app && mypy app/domain app/services"
 
 build:
 	docker compose build telegram-bot

@@ -1,0 +1,663 @@
+{
+  "timestamp": "2026-10-07T16:27:39.885645",
+  "events": [
+    {
+      "timestamp": "2026-10-07T16:27:40.037715",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "starting_research",
+        "output": "\ud83d\udd0d Starting the research task for '\u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:27:40.038201",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "agent_generated",
+        "output": "Systems & Data Infrastructure Researcher",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:27:40.039659",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "planning_research",
+        "output": "\ud83c\udf10 Browsing the web to learn more about the task: \u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:27:43.533323",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "planning_research",
+        "output": "\ud83e\udd14 Planning the research strategy and subtasks...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:35.576926",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "subqueries",
+        "output": "\ud83d\uddc2\ufe0f I will conduct my research based on the following queries: ['Linux kernel ring buffer memory barriers lockless SPSC', 'smp_load_acquire smp_store_release ring buffer Linux kernel', 'lockless single-producer single-consumer ring buffer Linux kernel', 'Linux kernel ring buffer design memory barriers lockless operations', '\u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer']...",
+        "metadata": [
+          "Linux kernel ring buffer memory barriers lockless SPSC",
+          "smp_load_acquire smp_store_release ring buffer Linux kernel",
+          "lockless single-producer single-consumer ring buffer Linux kernel",
+          "Linux kernel ring buffer design memory barriers lockless operations",
+          "\u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:35.577629",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'Linux kernel ring buffer memory barriers lockless SPSC'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:35.586551",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'smp_load_acquire smp_store_release ring buffer Linux kernel'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:35.589474",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'lockless single-producer single-consumer ring buffer Linux kernel'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:35.591705",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'Linux kernel ring buffer design memory barriers lockless operations'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:35.594702",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for '\u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:36.399588",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.kernel.org/doc/html/v6.1/core-api/circular-buffers.html\n",
+        "metadata": "https://www.kernel.org/doc/html/v6.1/core-api/circular-buffers.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:36.401559",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.linuxjournal.com/content/lock-free-multi-producer-multi-consumer-queue-ring-buffer\n",
+        "metadata": "https://www.linuxjournal.com/content/lock-free-multi-producer-multi-consumer-queue-ring-buffer"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:36.410263",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://pmbanugo.me/blog/building-lock-free-spsc-queue\n",
+        "metadata": "https://pmbanugo.me/blog/building-lock-free-spsc-queue"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:36.412907",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://book-of-gehn.github.io/articles/2020/03/22/Lock-Free-Queue-Part-I.html\n",
+        "metadata": "https://book-of-gehn.github.io/articles/2020/03/22/Lock-Free-Queue-Part-I.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:36.416727",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://stackoverflow.com/questions/54268248/lock-free-single-producer-single-consumer-circular-buffer\n",
+        "metadata": "https://stackoverflow.com/questions/54268248/lock-free-single-producer-single-consumer-circular-buffer"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:36.418992",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:36.422190",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 5 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.488827",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://docs.kernel.org/trace/ring-buffer-design.html\n",
+        "metadata": "https://docs.kernel.org/trace/ring-buffer-design.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.491133",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://codereview.stackexchange.com/questions/256023/single-producer-single-consumer-lockless-ring-buffer-implementation\n",
+        "metadata": "https://codereview.stackexchange.com/questions/256023/single-producer-single-consumer-lockless-ring-buffer-implementation"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.499934",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html\n",
+        "metadata": "https://doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.502628",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.505396",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 3 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.523531",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://0xkiire.com/lock-free-spsc-ring-buffer\n",
+        "metadata": "https://0xkiire.com/lock-free-spsc-ring-buffer"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.525878",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://news.ycombinator.com/item?id=39550124\n",
+        "metadata": "https://news.ycombinator.com/item?id=39550124"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.528943",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://rigtorp.se/ringbuffer\n",
+        "metadata": "https://rigtorp.se/ringbuffer"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.531557",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.533192",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 3 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.562508",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://lwn.net/Articles/576486\n",
+        "metadata": "https://lwn.net/Articles/576486"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.563478",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://dri.freedesktop.org/docs/drm/userspace-api/perf_ring_buffer.html\n",
+        "metadata": "https://dri.freedesktop.org/docs/drm/userspace-api/perf_ring_buffer.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.564855",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.deep-kondah.com/deep-dive-into-ebpf-ring-buffers\n",
+        "metadata": "https://www.deep-kondah.com/deep-dive-into-ebpf-ring-buffers"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.565909",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://github.com/torvalds/linux/blob/master/Documentation/memory-barriers.txt\n",
+        "metadata": "https://github.com/torvalds/linux/blob/master/Documentation/memory-barriers.txt"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.566975",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:37.568395",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 4 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.937422",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://kmdreko.github.io/posts/20191003/a-simple-lock-free-ring-buffer\n",
+        "metadata": "https://kmdreko.github.io/posts/20191003/a-simple-lock-free-ring-buffer"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.941018",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.youtube.com/watch?v=G811I0P4SuY\n",
+        "metadata": "https://www.youtube.com/watch?v=G811I0P4SuY"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.949669",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://lwn.net/Articles/976836\n",
+        "metadata": "https://lwn.net/Articles/976836"
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.954058",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.962620",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 3 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.968092",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 4 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.969400",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 12 total images",
+        "metadata": [
+          "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/02/Capture-d--cran-2025-02-09---17.34.44.png",
+          "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/02/Capture-d--cran-2025-02-09---17.18.52.png",
+          "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/03/Capture-d--cran-2025-03-11---19.42.27.png",
+          "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/03/Capture-d--cran-2025-03-02---12.18.19.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.970551",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:39.971821",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: smp_load_acquire smp_store_release ring buffer Linux kernel...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.914034",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 2 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.923982",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 0 new images from 0 total images",
+        "metadata": []
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.925177",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.926444",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: Linux kernel ring buffer memory barriers lockless SPSC...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.936066",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 4 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.937455",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 10 total images",
+        "metadata": [
+          "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-data.png",
+          "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-full.png",
+          "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-empty.png",
+          "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-sp-sc.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.939097",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.940547",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: \u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.967551",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 2 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.969077",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 11 total images",
+        "metadata": [
+          "https://doc.dpdk.org/guides-21.02/_images/ring1.svg",
+          "https://doc.dpdk.org/guides-21.02/_images/ring-enqueue1.svg",
+          "https://doc.dpdk.org/guides-21.02/_images/ring-enqueue2.svg",
+          "https://doc.dpdk.org/guides-21.02/_images/ring-enqueue3.svg"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.971140",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:42.972837",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: lockless single-producer single-consumer ring buffer Linux kernel...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:43.126242",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 3 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:43.131652",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 6 total images",
+        "metadata": [
+          "https://static.lwn.net/images/logo/barepenguin-70.webp",
+          "https://static.lwn.net/images/lcorner-ss.png",
+          "https://kmdreko.github.io/posts/20191003/sample.png",
+          "https://kmdreko.github.io/posts/20191003/detail1.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:43.145264",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:43.153381",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: Linux kernel ring buffer design memory barriers lockless operations...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:52.226958",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "research_step_finalized",
+        "output": "Finalized research step.\n\ud83d\udcb8 Total Research Costs: $0.0165714",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:28:52.247573",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "writing_report",
+        "output": "\u270d\ufe0f Writing report for '\u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-07T16:37:15.713281",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "report_written",
+        "output": "\ud83d\udcdd Report written for '\u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b memory barrier \u0438 lockless single-producer single-consumer'",
+        "metadata": null
+      }
+    }
+  ],
+  "content": {
+    "query": "",
+    "sources": [],
+    "context": [],
+    "report": "",
+    "costs": 0.0,
+    "type": "report",
+    "content": "selected_images",
+    "output": "\u042d\u0442\u043e\u0442 \u043e\u0442\u0447\u0435\u0442 \u043f\u043e\u0434\u0440\u043e\u0431\u043d\u043e \u043e\u0445\u0432\u0430\u0442\u044b\u0432\u0430\u0435\u0442 \u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0443 \u043a\u043e\u043b\u044c\u0446\u0435\u0432\u043e\u0433\u043e \u0431\u0443\u0444\u0435\u0440\u0430 \u0432 \u044f\u0434\u0440\u0435 Linux, \u0444\u0438\u043b\u043e\u0441\u043e\u0444\u0438\u044f \u043f\u0430\u043c\u044f\u0442\u0438 \u0438 lockless SPSC, \u0447\u0442\u043e \u0434\u0435\u043b\u0430\u0435\u0442 \u0435\u0433\u043e \u043f\u043e\u043b\u0435\u0437\u043d\u044b\u043c \u0434\u043b\u044f \u043f\u043e\u043d\u0438\u043c\u0430\u043d\u0438\u044f \u0432\u044b\u0441\u043e\u043a\u043e\u043f\u0440\u043e\u0438\u0437\u0432\u043e\u0434\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0445 \u0441\u0438\u0441\u0442\u0435\u043c.",
+    "metadata": [
+      "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/02/Capture-d--cran-2025-02-09---17.34.44.png",
+      "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/02/Capture-d--cran-2025-02-09---17.18.52.png",
+      "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/03/Capture-d--cran-2025-03-11---19.42.27.png",
+      "https://storage.ghost.io/c/99/71/99717573-0514-4837-901e-a4a0f7c53b98/content/images/2025/03/Capture-d--cran-2025-03-02---12.18.19.png",
+      "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-data.png",
+      "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-full.png",
+      "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-empty.png",
+      "https://book-of-gehn.github.io/img/threading/lock-free/queue/queue-sp-sc.png",
+      "https://doc.dpdk.org/guides-21.02/_images/ring1.svg",
+      "https://doc.dpdk.org/guides-21.02/_images/ring-enqueue1.svg"
+    ]
+  }
+}

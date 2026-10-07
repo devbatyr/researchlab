@@ -190,6 +190,15 @@ docker compose down
 
 > **Важно:** Не запускайте `docker-compose` одновременно с Kubernetes, чтобы избежать дублирования Telegram-бота и конфликтов портов.
 
+### Консольный запуск исследования (CLI)
+
+Для запуска исследований из терминала без участия Telegram-бота используйте `scripts/cli_research.py`. При работе с кластером k3s обращение к ядру GPT-Researcher выполняется напрямую через NodePort `30880`:
+
+```bash
+# Запуск через NodePort кластера k3s (без Telegram)
+GPTR_WS_URL=ws://192.168.1.21:30880/ws ./scripts/cli_research.py "Архитектура io_uring в ядре Linux" systems detailed_report
+```
+
 ---
 
 ## ⚙️ Конфигурация (`values.yaml` / `.env`)

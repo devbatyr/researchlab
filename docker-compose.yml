@@ -22,6 +22,7 @@ services:
     build:
       context: ./telegram_bot
       dockerfile: Dockerfile
+      target: prod
     image: researchlab-telegram-bot:latest
     container_name: researchlab-telegram-bot
     restart: unless-stopped

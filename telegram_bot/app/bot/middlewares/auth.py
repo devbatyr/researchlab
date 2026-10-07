@@ -1,7 +1,9 @@
 import logging
 from typing import Any, Callable, Dict
+
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject
+
 from ...config import Settings
 
 logger = logging.getLogger("researchlab-auth-middleware")

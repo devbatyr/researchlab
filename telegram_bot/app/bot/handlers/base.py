@@ -1,4 +1,5 @@
 import logging
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -6,7 +7,7 @@ from aiogram.types import Message
 
 from ...config import Settings
 from ...domain.profiles import get_profile
-from ...services.delivery import clip, escape_html
+from ...services.delivery import escape_html
 from ...services.health import check_health
 from ...services.runner import ResearchRunner
 from ..keyboards import get_profiles_keyboard
@@ -35,7 +36,7 @@ async def cmd_help(message: Message):
     await message.reply(HELP_MESSAGE, parse_mode="HTML")
 
 
-@router.message(Command("profiles"))
+@router.message(Command("profile", "profiles"))
 async def cmd_profiles(message: Message, settings: Settings, user_configs: dict):
     user_id = message.from_user.id
     cfg = user_configs.setdefault(user_id, {})

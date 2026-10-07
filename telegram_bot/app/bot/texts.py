@@ -1,5 +1,3 @@
-from ..services.delivery import escape_html
-
 START_MESSAGE = (
     "🔬 <b>Local Autonomous Research Lab</b>\n\n"
     "Я — автономная исследовательская система на базе мультиагентного ядра и локальных LLM (Ollama).\n\n"
@@ -10,7 +8,7 @@ START_MESSAGE = (
     "2. Сконфигурируйте параметры (режим, тон, источники) и выберите профиль.\n"
     "3. Нажмите <b>«🚀 Начать исследование»</b>.\n\n"
     "Команды:\n"
-    "/profiles — выбор профиля эксперта\n"
+    "/profile, /profiles — выбор профиля эксперта\n"
     "/status — статус бэкенда (Ollama, GPTR, Tavily)\n"
     "/help — подсказки и рекомендации\n"
     "/cancel — остановить текущее исследование"

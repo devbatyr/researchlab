@@ -1,5 +1,11 @@
+import json
+from pathlib import Path
+import pytest
+
 from app.domain.models import ProgressSnapshot, Stage
 from app.services.progress import apply_event
+
+FIXTURES_DIR = Path(__file__).parent / "fixtures" / "traces"
 
 
 def test_progress_snapshot_state_transitions():
@@ -32,3 +38,35 @@ def test_progress_snapshot_state_transitions():
     snap = apply_event(snap, ev5)
     assert snap.stage == Stage.SYNTHESIS
     assert snap.subtopics_done == 1
+
+
+@pytest.mark.parametrize("trace_filename, expected_subqueries, min_sources", [
+    ("trace_summary.json", 5, 10),
+    ("trace_detailed.json", 4, 30),
+    ("trace_empty.json", 5, 10),
+])
+def test_progress_real_traces(trace_filename: str, expected_subqueries: int, min_sources: int):
+    trace_path = FIXTURES_DIR / trace_filename
+    assert trace_path.exists(), f"Fixture file not found: {trace_path}"
+
+    with open(trace_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    events = data.get("events", [])
+    assert len(events) > 0
+
+    snap = ProgressSnapshot()
+    for ev_wrapper in events:
+        ev = ev_wrapper.get("data") if isinstance(ev_wrapper, dict) and "data" in ev_wrapper else ev_wrapper
+        if isinstance(ev, dict):
+            snap = apply_event(snap, ev)
+
+    # All real traces must successfully progress to synthesis stage
+    assert snap.stage == Stage.SYNTHESIS
+    # Subqueries counter verification
+    assert snap.subqueries_total == expected_subqueries
+    assert snap.subqueries_done == expected_subqueries
+    # Sources collection verification
+    assert len(snap.sources) >= min_sources
+    # Last log must not be empty
+    assert len(snap.last_log) > 0
