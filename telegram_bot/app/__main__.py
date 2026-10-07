@@ -47,9 +47,33 @@ async def main() -> None:
     bot = Bot(token=settings.telegram_bot_token)
     dp = Dispatcher()
 
+    store = None
+    if settings.database_url:
+        try:
+            from .services.store import StoreService
+            store = StoreService(settings.database_url)
+            interrupted = await store.mark_interrupted()
+            if interrupted:
+                logger.warning("Found and marked %d interrupted runs from previous bot run.", len(interrupted))
+                for irun in interrupted:
+                    if irun.status_msg_id and irun.chat_id:
+                        try:
+                            await bot.edit_message_text(
+                                chat_id=irun.chat_id,
+                                message_id=irun.status_msg_id,
+                                text="⚠️ <b>Бот перезапускался, прогон прерван.</b>",
+                                parse_mode="HTML"
+                            )
+                        except Exception as e:
+                            logger.debug("Could not edit status message for interrupted run %s: %e", irun.run_id, e)
+        except Exception as e:
+            logger.error("Failed to initialize database store: %s", e, exc_info=True)
+            store = None
+
     # Context dependencies
     dp["settings"] = settings
     dp["runner"] = runner
+    dp["store"] = store
     dp["user_configs"] = {}
 
     # Middlewares
@@ -63,6 +87,8 @@ async def main() -> None:
     async def on_shutdown(bot: Bot) -> None:
         logger.info("Bot is shutting down. Gracefully interrupting active runs...")
         await runner.shutdown()
+        if store:
+            await store.close()
 
     dp.shutdown.register(on_shutdown)
 

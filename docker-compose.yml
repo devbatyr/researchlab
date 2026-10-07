@@ -1,4 +1,25 @@
 services:
+  postgres:
+    image: localhost:5000/researchlab/postgres:16-alpine
+    container_name: researchlab-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=researchlab
+      - POSTGRES_USER=researchlab
+      - POSTGRES_PASSWORD=researchlab
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres-data:/var/lib/postgresql/data:rw
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U researchlab -d researchlab"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - researchlab-net
+
   gpt-researcher:
     build:
       context: .
@@ -33,13 +54,20 @@ services:
       - GPTR_HTTP_URL=http://researchlab-gpt-researcher:8000
       - OUTPUTS_DIR=/app/outputs
       - MY_DOCS_DIR=/app/my-docs
+      - DATABASE_URL=postgresql+asyncpg://researchlab:researchlab@postgres:5432/researchlab
     volumes:
       - ./outputs:/app/outputs:rw
       - ./my-docs:/app/my-docs:rw
     depends_on:
-      - gpt-researcher
+      gpt-researcher:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     networks:
       - researchlab-net
+
+volumes:
+  postgres-data:
 
 networks:
   researchlab-net:

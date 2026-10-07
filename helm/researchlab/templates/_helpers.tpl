@@ -47,3 +47,21 @@ Selector labels
 app.kubernetes.io/name: {{ include "researchlab.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Postgres fullname
+*/}}
+{{- define "researchlab.postgresFullname" -}}
+{{- printf "%s-postgres" (include "researchlab.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
+Database Secret Name
+*/}}
+{{- define "researchlab.databaseSecretName" -}}
+{{- if and .Values.postgres .Values.postgres.enabled }}
+{{- printf "%s-postgres-secret" (include "researchlab.fullname" .) }}
+{{- else }}
+{{- default (printf "%s-postgres-secret" (include "researchlab.fullname" .)) (and .Values.postgres .Values.postgres.external .Values.postgres.external.secretName) }}
+{{- end }}
+{{- end }}

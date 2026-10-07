@@ -1,6 +1,6 @@
 [project]
 name = "researchlab-bot"
-version = "0.2.0"
+version = "0.3.0"
 description = "Telegram Bot and Autonomous Research Runner for Local Autonomous Research Lab"
 requires-python = ">=3.11"
 dependencies = [
@@ -8,6 +8,9 @@ dependencies = [
     "websockets==13.1",
     "pydantic-settings==2.7.1",
     "aiohttp==3.10.11",
+    "sqlalchemy[asyncio]>=2.0.35",
+    "asyncpg>=0.29.0",
+    "alembic>=1.13.3",
 ]
 
 [project.optional-dependencies]

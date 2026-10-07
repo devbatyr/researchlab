@@ -1,0 +1,65 @@
+{{- if and .Values.postgres .Values.postgres.enabled (default dict .Values.postgres.backup).enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "researchlab.postgresFullname" . }}-backup
+  labels:
+    {{- include "researchlab.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-backup
+spec:
+  schedule: {{ .Values.postgres.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "researchlab.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: postgres-backup
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            fsGroup: 1000
+          containers:
+            - name: backup
+              image: "{{ .Values.image.registry }}/{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  mkdir -p /backups/backups
+                  export PGPASSWORD="$POSTGRES_PASSWORD"
+                  BACKUP_FILE="/backups/backups/researchlab_$(date +%Y%m%d_%H%M%S).dump"
+                  echo "Creating PostgreSQL backup at ${BACKUP_FILE}..."
+                  pg_dump -h {{ include "researchlab.postgresFullname" . }} -p 5432 -U {{ .Values.postgres.user }} -d {{ .Values.postgres.database }} -Fc -f "${BACKUP_FILE}"
+                  echo "Backup successfully created."
+                  cd /backups/backups
+                  COUNT=$(ls -1t researchlab_*.dump 2>/dev/null | wc -l || true)
+                  if [ "$COUNT" -gt {{ .Values.postgres.backup.keep }} ]; then
+                    echo "Cleaning up old backups (keeping latest {{ .Values.postgres.backup.keep }})..."
+                    ls -1t researchlab_*.dump | tail -n +{{ add .Values.postgres.backup.keep 1 }} | xargs -r rm -f
+                  fi
+              env:
+                - name: POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "researchlab.databaseSecretName" . }}
+                      key: POSTGRES_PASSWORD
+              volumeMounts:
+                - name: outputs
+                  mountPath: /backups
+          volumes:
+            - name: outputs
+              {{- if eq .Values.persistence.type "hostPath" }}
+              hostPath:
+                path: {{ .Values.persistence.hostPath.outputs }}
+                type: DirectoryOrCreate
+              {{- else }}
+              persistentVolumeClaim:
+                claimName: {{ include "researchlab.fullname" . }}-outputs
+              {{- end }}
+{{- end }}

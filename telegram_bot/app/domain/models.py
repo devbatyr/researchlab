@@ -1,6 +1,14 @@
+import base64
+import os
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum, IntEnum
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+
+def generate_run_id() -> str:
+    """Generate 8-character base32 run ID from 5 random bytes."""
+    return base64.b32encode(os.urandom(5)).decode("ascii").lower()
 
 
 class Stage(IntEnum):
@@ -15,11 +23,44 @@ class Stage(IntEnum):
 
 
 class RunStatus(str, Enum):
+    DRAFT = "draft"
     QUEUED = "queued"
     RUNNING = "running"
     COMPLETED = "completed"
+    OK = "ok"
+    DEGRADED = "degraded"
     FAILED = "failed"
     CANCELLED = "cancelled"
+    INTERRUPTED = "interrupted"
+
+
+@dataclass
+class UserPrefs:
+    user_id: int
+    profile: str
+    tone: str
+    report_type: str
+    source: str
+    updated_at: Optional[datetime] = None
+
+
+@dataclass
+class RunRecord:
+    run_id: str
+    user_id: int
+    chat_id: int
+    status_msg_id: Optional[int]
+    request: Dict[str, Any]
+    status: str
+    stage: Optional[int] = None
+    created_at: Optional[datetime] = None
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    sources: Optional[List[str]] = None
+    report_chars: Optional[int] = None
+    artifacts: Optional[Dict[str, Any]] = None
+    quality: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
 
 
 @dataclass
@@ -32,6 +73,7 @@ class ResearchRequest:
     report_type: str = "detailed_report"
     tone: str = "Analytical"
     report_source: str = "web"
+    run_id: Optional[str] = None
 
     def to_gptr_payload(self, profile: Dict[str, Any], language: str) -> Dict[str, Any]:
         return {

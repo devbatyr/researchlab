@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY bot.py organizer.py profiles.py ./
+COPY alembic.ini ./alembic.ini
+COPY migrations ./migrations
 
 # Test / Lint stage (includes pytest, mypy, ruff, test fixtures)
 FROM base AS test

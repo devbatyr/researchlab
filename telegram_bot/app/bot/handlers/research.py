@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import time
+from datetime import datetime, timezone
 from typing import Optional
 
 from aiogram import Bot, F, Router
@@ -10,10 +11,11 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from ...config import Settings
-from ...domain.models import ProgressSnapshot, ResearchRequest, RunStatus, Stage
+from ...domain.models import ProgressSnapshot, ResearchRequest, RunRecord, RunStatus, Stage, generate_run_id
 from ...domain.profiles import get_profile
 from ...services.delivery import clip, escape_html, prepare_preview
 from ...services.runner import ResearchRunner
+from ...services.store import StoreService
 from ..keyboards import REPORT_TYPE_LABELS, get_config_keyboard
 from ..progress_view import format_progress_message
 from ..states import ResearchFlow
@@ -23,7 +25,14 @@ router = Router()
 
 
 @router.message(F.text & ~F.text.startswith("/"))
-async def handle_query(message: Message, state: FSMContext, settings: Settings, runner: ResearchRunner, user_configs: dict):
+async def handle_query(
+    message: Message,
+    state: FSMContext,
+    settings: Settings,
+    runner: ResearchRunner,
+    user_configs: dict,
+    store: Optional[StoreService] = None,
+):
     user_id = message.from_user.id
 
     if runner.is_running(user_id):
@@ -31,11 +40,18 @@ async def handle_query(message: Message, state: FSMContext, settings: Settings, 
         return
 
     query = message.text.strip()
-    prev_cfg = user_configs.get(user_id, {})
-    prev_profile = prev_cfg.get("profile", settings.default_research_profile)
-    prev_report_type = prev_cfg.get("report_type", "detailed_report")
-    prev_tone = prev_cfg.get("tone", "Analytical")
-    prev_source = prev_cfg.get("report_source", "web")
+    saved_prefs = await store.get_user_prefs(user_id) if store else None
+    if saved_prefs:
+        prev_profile = saved_prefs.profile
+        prev_report_type = saved_prefs.report_type
+        prev_tone = saved_prefs.tone
+        prev_source = saved_prefs.source
+    else:
+        prev_cfg = user_configs.get(user_id, {})
+        prev_profile = prev_cfg.get("profile", settings.default_research_profile)
+        prev_report_type = prev_cfg.get("report_type", "detailed_report")
+        prev_tone = prev_cfg.get("tone", "Analytical")
+        prev_source = prev_cfg.get("report_source", "web")
 
     user_configs[user_id] = {
         "query": query,
@@ -63,7 +79,8 @@ async def cb_start_research(
     bot: Bot,
     settings: Settings,
     runner: ResearchRunner,
-    user_configs: dict
+    user_configs: dict,
+    store: Optional[StoreService] = None,
 ):
     user_id = callback.from_user.id
 
@@ -93,6 +110,7 @@ async def cb_start_research(
         type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
         tone = cfg.get("tone", "Analytical")
         report_source = cfg.get("report_source", "web")
+        run_id = generate_run_id()
 
         status_msg = await callback.message.edit_text(
             f"🚀 <b>Исследование запущено!</b>\n"
@@ -112,8 +130,41 @@ async def cb_start_research(
             profile_id=profile_id,
             report_type=report_type,
             tone=tone,
-            report_source=report_source
+            report_source=report_source,
+            run_id=run_id,
         )
+
+        if store:
+            now = datetime.now(timezone.utc)
+            try:
+                await store.create_run(
+                    RunRecord(
+                        run_id=run_id,
+                        user_id=user_id,
+                        chat_id=callback.message.chat.id,
+                        status_msg_id=status_msg.message_id,
+                        request={
+                            "query": query,
+                            "profile_id": profile_id,
+                            "report_type": report_type,
+                            "tone": tone,
+                            "report_source": report_source,
+                        },
+                        status=RunStatus.RUNNING.value,
+                        stage=Stage.PLANNING.value,
+                        created_at=now,
+                        started_at=now,
+                    )
+                )
+                await store.save_user_prefs(
+                    user_id=user_id,
+                    profile=profile_id,
+                    tone=tone,
+                    report_type=report_type,
+                    source=report_source,
+                )
+            except Exception as e:
+                logger.error("Failed to record run or prefs to store: %s", e)
 
         task = asyncio.create_task(
             execute_research_flow(
@@ -122,7 +173,8 @@ async def cb_start_research(
                 runner=runner,
                 req=req,
                 profile=profile,
-                state=state
+                state=state,
+                store=store,
             )
         )
         runner.set_task(user_id, task)
@@ -138,11 +190,13 @@ async def execute_research_flow(
     runner: ResearchRunner,
     req: ResearchRequest,
     profile: dict,
-    state: FSMContext
+    state: FSMContext,
+    store: Optional[StoreService] = None,
 ) -> None:
     last_edit_time = 0.0
     last_status_text = ""
     last_stage: Optional[Stage] = None
+    last_snapshot = ProgressSnapshot(stage=Stage.IDLE)
 
     async def on_queue_update(queue_pos: int) -> None:
         try:
@@ -160,13 +214,24 @@ async def execute_research_flow(
             logger.debug(f"Failed to edit queue status: {e}")
 
     async def on_progress(snapshot: ProgressSnapshot) -> None:
-        nonlocal last_edit_time, last_status_text, last_stage
+        nonlocal last_edit_time, last_status_text, last_stage, last_snapshot
         now = time.time()
+        last_snapshot = snapshot
         new_text = format_progress_message(req.query, profile["title"], snapshot)
 
         # Bypass throttling on stage transitions (S2)
         stage_changed = (last_stage is None or snapshot.stage != last_stage)
         time_elapsed = (now - last_edit_time >= settings.status_edit_min_interval_s)
+
+        if stage_changed and store and req.run_id:
+            try:
+                await store.update_run(
+                    req.run_id,
+                    stage=snapshot.stage.value,
+                    sources=list(snapshot.sources),
+                )
+            except Exception as e:
+                logger.debug("Failed to update run progress in store: %s", e)
 
         if new_text != last_status_text and (stage_changed or time_elapsed):
             try:
@@ -194,6 +259,18 @@ async def execute_research_flow(
 
         if result.status == RunStatus.CANCELLED:
             if runner.is_shutting_down:
+                if store and req.run_id:
+                    try:
+                        await store.update_run(
+                            req.run_id,
+                            status="interrupted",
+                            stage=Stage.CANCELLED.value,
+                            finished_at=datetime.now(timezone.utc),
+                            error="⚠️ Бот перезапускался, прогон прерван",
+                            sources=list(last_snapshot.sources),
+                        )
+                    except Exception as e:
+                        logger.warning("Could not update cancelled run in store: %s", e)
                 try:
                     await bot.edit_message_text(
                         chat_id=req.chat_id,
@@ -204,6 +281,18 @@ async def execute_research_flow(
                 except Exception as e:
                     logger.debug(f"Failed to edit shutdown status: {e}")
             else:
+                if store and req.run_id:
+                    try:
+                        await store.update_run(
+                            req.run_id,
+                            status=RunStatus.CANCELLED.value,
+                            stage=Stage.CANCELLED.value,
+                            finished_at=datetime.now(timezone.utc),
+                            error="Исследование остановлено",
+                            sources=list(last_snapshot.sources),
+                        )
+                    except Exception as e:
+                        logger.warning("Could not update cancelled run in store: %s", e)
                 try:
                     await bot.edit_message_text(
                         chat_id=req.chat_id,
@@ -216,6 +305,20 @@ async def execute_research_flow(
             return
 
         if not result.success:
+            if store and req.run_id:
+                try:
+                    await store.update_run(
+                        req.run_id,
+                        status=RunStatus.FAILED.value,
+                        stage=Stage.FAILED.value,
+                        finished_at=datetime.now(timezone.utc),
+                        error=result.error_message,
+                        sources=list(last_snapshot.sources),
+                        artifacts=result.organized_files if result.organized_files else None,
+                    )
+                except Exception as e:
+                    logger.warning("Could not update failed run in store: %s", e)
+
             err_title = escape_html(result.error_type or "Ошибка")
             err_body = escape_html(clip(result.error_message or "Неизвестная ошибка", 500))
             try:
@@ -231,6 +334,21 @@ async def execute_research_flow(
 
         # Success!
         report_len = len(result.report_content.strip())
+        if store and req.run_id:
+            try:
+                await store.update_run(
+                    req.run_id,
+                    status=RunStatus.COMPLETED.value,
+                    stage=Stage.COMPLETED.value,
+                    finished_at=datetime.now(timezone.utc),
+                    report_chars=report_len,
+                    sources=list(last_snapshot.sources),
+                    artifacts=result.organized_files,
+                    quality={"passed": True},
+                )
+            except Exception as e:
+                logger.warning("Could not update completed run in store: %s", e)
+
         try:
             await bot.edit_message_text(
                 chat_id=req.chat_id,

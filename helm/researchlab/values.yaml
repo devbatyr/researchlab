@@ -62,7 +62,7 @@ telegramBot:
   enabled: true
   image:
     repository: "researchlab/telegram-bot"
-    tag: "0.2.0"
+    tag: "0.3.0"
   replicaCount: 1
   resources:
     requests:
@@ -71,6 +71,34 @@ telegramBot:
     limits:
       cpu: 1000m
       memory: 1Gi
+
+# ------------------------------------------------------------------------------
+# PostgreSQL (State & Run Storage)
+# ------------------------------------------------------------------------------
+postgres:
+  enabled: true
+  image:
+    repository: "researchlab/postgres"
+    tag: "16-alpine"
+  database: "researchlab"
+  user: "researchlab"
+  storage:
+    size: "5Gi"
+    storageClassName: "local-path"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1000m"
+      memory: 512Mi
+  backup:
+    enabled: true
+    schedule: "0 4 * * *"
+    keep: 7
+  external:
+    secretName: ""
+    url: ""
 
 # ------------------------------------------------------------------------------
 # Persistence Storage (Outputs & My-Docs)
