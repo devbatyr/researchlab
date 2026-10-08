@@ -118,3 +118,16 @@ def test_all_combinations_build_without_gaps_or_contradictions(profile_id: str, 
         else:
             assert "date" in report_inst.lower()
             assert "range" in report_inst.lower()
+
+
+def test_distinct_tone_directives_per_profile():
+    for pid in PROFILES:
+        guidances = set()
+        instructions = set()
+        for tone in TONES:
+            p = get_profile(pid, language="russian", tone=tone)
+            guidances.add(p["subquery_guidance"])
+            instructions.add(p["report_instructions"])
+        # All 4 tones must produce distinct search guidance and report instructions
+        assert len(guidances) == len(TONES), f"Profile {pid} has duplicated subquery guidance across tones"
+        assert len(instructions) == len(TONES), f"Profile {pid} has duplicated report instructions across tones"
