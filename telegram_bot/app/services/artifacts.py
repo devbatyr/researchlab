@@ -36,24 +36,18 @@ def update_catalog(outputs_dir: str) -> None:
                 time_prefix = m.group(1).replace("-", ":")
                 raw_name = m.group(2)
                 # Strip trailing run_id if present (6-char hex from older runs or 8-char base32)
-                run_id_match = re.search(r"_(?:[0-9a-fA-F]{6}|[a-zA-Z0-9]{8})$", raw_name)
+                run_id_match = re.search(r"_(?:[0-9a-fA-F]{6}|[a-z2-7]{8})$", raw_name)
                 if run_id_match:
                     readable_topic = raw_name[:run_id_match.start()].replace("_", " ")
                 else:
                     readable_topic = raw_name.replace("_", " ")
 
             files = os.listdir(task_path)
-            has_pdf = "report.pdf" in files
-            has_docx = "report.docx" in files
             has_md = "report.md" in files
             has_json = "trace.json" in files
 
             formats = []
             rel_folder = f"{date_entry}/{task_entry}"
-            if has_pdf:
-                formats.append(f"[PDF]({rel_folder}/report.pdf)")
-            if has_docx:
-                formats.append(f"[DOCX]({rel_folder}/report.docx)")
             if has_md:
                 formats.append(f"[MD]({rel_folder}/report.md)")
             if has_json:

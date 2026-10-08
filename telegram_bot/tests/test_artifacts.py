@@ -41,6 +41,9 @@ def test_organize_research_task_moves_files(tmp_path: Path):
     assert catalog_path.exists()
     content = catalog_path.read_text(encoding="utf-8")
     assert "Тестовый отчёт по системам" in content or "Тестовый" in content
+    assert "[MD]" in content
+    assert "[PDF]" not in content
+    assert "[DOCX]" not in content
 
 
 def test_organize_research_task_unquotes_filenames(tmp_path: Path):
@@ -75,7 +78,7 @@ def test_organize_research_task_base32_run_id(tmp_path: Path):
     md_file = outputs_dir / "task_456_QUIC.md"
     md_file.write_text("# Report", encoding="utf-8")
 
-    run_id = "a1b2c3d4"
+    run_id = "a2b3c4d5"
     organized = organize_research_task(
         query="Исследование протокола QUIC",
         file_paths={"md": f"outputs/{md_file.name}"},

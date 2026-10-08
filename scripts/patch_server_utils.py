@@ -316,4 +316,15 @@ prompts_new = """\"IMPORTANT!\":
 {format_instructions}"""
 apply(prompts_path, "patch_8_prompts_anti_topology", prompts_old, prompts_new, add_marker=False)
 
+# 9. Patch server_utils.py to generate only Markdown (.md) report
+su_old_9 = """async def generate_report_files(report: str, filename: str) -> Dict[str, str]:
+    pdf_path = await write_md_to_pdf(report, filename)
+    docx_path = await write_md_to_word(report, filename)
+    md_path = await write_text_to_md(report, filename)
+    return {"pdf": pdf_path, "docx": docx_path, "md": md_path}"""
+su_new_9 = """async def generate_report_files(report: str, filename: str) -> Dict[str, str]:
+    md_path = await write_text_to_md(report, filename)
+    return {"md": md_path}"""
+apply(su_path, "patch_9_markdown_only", su_old_9, su_new_9)
+
 print("All patches successfully processed.")

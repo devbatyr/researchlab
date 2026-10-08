@@ -74,7 +74,8 @@ spec:
     - metadata:
         name: data
         labels:
-          {{- include "researchlab.labels" . | nindent 10 }}
+          app.kubernetes.io/name: {{ include "researchlab.name" . }}
+          app.kubernetes.io/instance: {{ .Release.Name }}
           app.kubernetes.io/component: postgres
       spec:
         accessModes: [ "ReadWriteOnce" ]

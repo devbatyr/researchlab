@@ -15,9 +15,19 @@ def clip(text: Optional[str], max_chars: int) -> str:
     return s[:max_chars - 3] + "..."
 
 
+def strip_yaml_frontmatter(text: str) -> str:
+    """Strip YAML frontmatter delimited by --- from the beginning of markdown."""
+    stripped = (text or "").strip()
+    if stripped.startswith("---"):
+        end_idx = stripped.find("---", 3)
+        if end_idx != -1:
+            return stripped[end_idx + 3:].strip()
+    return stripped
+
+
 def prepare_preview(report_md: str, max_chars: int = 3500) -> str:
     """Prepare a plain-text preview snippet from the report content."""
-    stripped = (report_md or "").strip()
-    if len(stripped) <= max_chars:
-        return stripped
-    return stripped[:max_chars - 50] + "\n\n[Полный текст отчёта прикреплён в файлах ниже...]"
+    body = strip_yaml_frontmatter(report_md)
+    if len(body) <= max_chars:
+        return body
+    return body[:max_chars - 50] + "\n\n[Полный текст отчёта прикреплён в файле ниже...]"

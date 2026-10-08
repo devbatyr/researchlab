@@ -315,6 +315,11 @@ async def execute_research_flow(
         if not result.success:
             if store and req.run_id:
                 try:
+                    rel_artifacts = {
+                        ext: os.path.relpath(p, settings.outputs_dir)
+                        for ext, p in result.organized_files.items()
+                    } if result.organized_files else None
+
                     await store.update_run(
                         req.run_id,
                         status=RunStatus.FAILED.value,
@@ -322,7 +327,7 @@ async def execute_research_flow(
                         finished_at=datetime.now(timezone.utc),
                         error=result.error_message,
                         sources=list(last_snapshot.sources),
-                        artifacts=result.organized_files if result.organized_files else None,
+                        artifacts=rel_artifacts,
                     )
                 except Exception as e:
                     logger.warning("Could not update failed run in store: %s", e)
@@ -342,6 +347,11 @@ async def execute_research_flow(
 
         # Success!
         report_len = len(result.report_content.strip())
+        rel_artifacts = {
+            ext: os.path.relpath(p, settings.outputs_dir)
+            for ext, p in result.organized_files.items()
+        } if result.organized_files else None
+
         if store and req.run_id:
             try:
                 await store.update_run(
@@ -351,7 +361,7 @@ async def execute_research_flow(
                     finished_at=datetime.now(timezone.utc),
                     report_chars=report_len,
                     sources=list(last_snapshot.sources),
-                    artifacts=result.organized_files,
+                    artifacts=rel_artifacts,
                     quality={"passed": True},
                 )
             except Exception as e:
@@ -365,7 +375,7 @@ async def execute_research_flow(
                     f"✅ <b>Исследование завершено!</b>\n"
                     f"📌 <b>Тема:</b> <i>«{escape_html(req.query)}»</i>\n"
                     f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n\n"
-                    f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю файлы..."
+                    f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю файл..."
                 ),
                 parse_mode="HTML"
             )
@@ -382,26 +392,26 @@ async def execute_research_flow(
         except Exception as e:
             logger.warning(f"Could not send preview text: {e}")
 
-        # Send files
-        sent_any = False
-        for ext in ["pdf", "docx", "md"]:
-            file_to_send = result.organized_files.get(ext)
-            if file_to_send and os.path.exists(file_to_send):
-                try:
-                    doc = FSInputFile(file_to_send)
-                    await bot.send_document(
-                        chat_id=req.chat_id,
-                        document=doc,
-                        caption=f"📎 Отчет ({ext.upper()}): {os.path.basename(file_to_send)}"
-                    )
-                    sent_any = True
-                except Exception as e:
-                    logger.error(f"Error sending {ext} file: {e}")
-
-        if not sent_any:
+        # Send Markdown report file
+        md_file = result.organized_files.get("md") if result.organized_files else None
+        if md_file and os.path.exists(md_file):
+            try:
+                doc = FSInputFile(md_file)
+                await bot.send_document(
+                    chat_id=req.chat_id,
+                    document=doc,
+                    caption=f"📎 Отчёт: {os.path.basename(md_file)}"
+                )
+            except Exception as e:
+                logger.error(f"Error sending md file: {e}")
+                await bot.send_message(
+                    chat_id=req.chat_id,
+                    text="⚠️ Файл отчета сгенерирован на сервере, но не удалось отправить его в Telegram. Проверьте папку outputs/."
+                )
+        else:
             await bot.send_message(
                 chat_id=req.chat_id,
-                text="⚠️ Файлы отчета сгенерированы на сервере, но не удалось отправить их в Telegram. Проверьте папку outputs/."
+                text="⚠️ Файл отчета сгенерирован на сервере, но не удалось отправить его в Telegram. Проверьте папку outputs/."
             )
 
     finally:

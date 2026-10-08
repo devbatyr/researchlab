@@ -58,11 +58,11 @@ flowchart TB
 
 | Компонент | Ответственность | Примечание as-is |
 |---|---|---|
-| `handlers/research.py` | Приём темы, конфигуратор, `try_reserve` от двойного нажатия, запуск фоновой задачи, обновление статуса (троттлинг 4 с, сразу — при смене этапа), запись прогона в БД, отправка превью и файлов | Отправляет PDF, DOCX и MD — решено оставить только MD |
-| `services/runner.py` | Семафор (1 прогон), очередь, отмена, сбор `RunResult` | Сам генерирует `run_id` для каталога — не совпадает с `run_id` в БД |
+| `handlers/research.py` | Приём темы, конфигуратор, `try_reserve` от двойного нажатия, запуск фоновой задачи, обновление статуса (троттлинг 4 с, сразу — при смене этапа), запись прогона в БД, отправка превью и Markdown-файла | Отправляет только Markdown (`report.md`), пути в `runs.artifacts` относительные |
+| `services/runner.py` | Семафор (1 прогон), очередь, отмена, добавление YAML-метаданных в заголовок отчёта, сбор `RunResult` | Единый `run_id` (base32) для БД и `outputs/` |
 | `services/gptr_client.py` | Протокол WebSocket; `BackendError` / `BackendDisconnected` / `BackendStalled` | idle 1800 с, total 14400 с |
 | `services/progress.py` | Чистая функция: этап только растёт; счётчики подзапросов, источников, разделов | Счётчики считаются, но в статусе пока не показываются |
-| `services/artifacts.py` | `outputs/task_*.ext` → `outputs/YYYY-MM-DD/HH-MM_<тема>_<id>/report.ext`, пересборка `CATALOG.md` | — |
+| `services/artifacts.py` | `outputs/task_*.ext` → `outputs/YYYY-MM-DD/HH-MM_<тема>_<id>/report.ext`, пересборка `CATALOG.md` | `CATALOG.md` содержит только MD и JSON ссылки |
 | `services/store.py` | Настройки пользователя, CRUD прогонов, `mark_interrupted`, медианы длительности | Миграции — Alembic (`migrations/`) |
 | `bot.py`, `organizer.py`, `profiles.py` в корне `telegram_bot/` | Обёртки для обратной совместимости | Приложение их не использует |
 
@@ -81,7 +81,7 @@ flowchart TB
     retr["retrievers/tavily"]
     scr["scraper bs"]
     mem["memory + context compression<br/>nomic-embed-text"]
-    files["write_md_to_pdf / word / md"]
+    files["write_text_to_md<br/>(патч 9: только .md)"]
 
     ws -->|"headers → GPTResearcher"| agent --> conductor
     conductor --> qp --> llm
@@ -105,6 +105,7 @@ flowchart TB
 | 6 | `skills/writer.py` | `headers` и роль передаются в генерацию отчёта |
 | 7a–c | `actions/report_generation.py` | Директивы профиля в конец промпта (не режутся); бюджет контекста `num_ctx × 0.5 × 3.0` символов; язык |
 | 8 | `prompts.py` | Запрет подтем про топологию и интеграцию в detailed-режиме |
+| 9 | `backend/server/server_utils.py` | Генерация только Markdown (`.md`): убраны `write_md_to_pdf` и `write_md_to_word`, возвращает `{"md": ...}` |
 
 ### Модели Ollama
 

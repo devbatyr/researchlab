@@ -44,19 +44,19 @@ sequenceDiagram
     end
     G->>O: написание отчёта (SMART) + директивы профиля (патч 7)
     G-->>R: logs: writing_report … report_written
-    G->>FS: task_<ts>_<тема>.md / .pdf / .docx / .json
-    G-->>R: path {md, pdf, docx, json}
+    G->>FS: task_<ts>_<тема>.md / .json
+    G-->>R: path {md, json}
 
     R-->>B: on_progress(snapshot) на каждое событие
     B->>TG: edit статуса (≤ раз в 4 с, сразу при смене этапа)
     B->>DB: update_run(stage, sources) при смене этапа
 
     R->>FS: перенос в YYYY-MM-DD/HH-MM_<тема>_<id>/, CATALOG.md
-    R->>FS: чтение report.md
+    R->>FS: чтение report.md, добавление YAML-метаданных в начало файла
     R->>R: check_report_quality (≥ 500 символов)
     R-->>B: RunResult(completed)
-    B->>DB: update_run(completed, report_chars, artifacts, sources)
-    B->>TG: «✅ Завершено», превью ≤ 3500, файлы MD/PDF/DOCX
+    B->>DB: update_run(completed, report_chars, artifacts (относительные), sources)
+    B->>TG: «✅ Завершено», превью ≤ 3500 (без YAML), файл report.md
     TG->>U: отчёт
 ```
 

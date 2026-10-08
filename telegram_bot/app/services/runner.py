@@ -1,7 +1,9 @@
 import asyncio
+import json
 import logging
 import os
 import time
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
@@ -14,6 +16,39 @@ from .progress import apply_event
 from .quality import check_report_quality
 
 logger = logging.getLogger("researchlab-runner")
+
+
+def format_yaml_metadata(
+    query: str,
+    profile: str,
+    tone: str,
+    language: str,
+    report_type: str,
+    date: str,
+    models: Dict[str, str],
+    sources_count: int,
+    duration_seconds: int,
+) -> str:
+    """Generate YAML frontmatter for report.md."""
+    lines = [
+        "---",
+        f"query: {json.dumps(query, ensure_ascii=False)}",
+        f"profile: {json.dumps(profile, ensure_ascii=False)}",
+        f"tone: {json.dumps(tone, ensure_ascii=False)}",
+        f"language: {json.dumps(language, ensure_ascii=False)}",
+        f"report_type: {json.dumps(report_type, ensure_ascii=False)}",
+        f"date: {json.dumps(date, ensure_ascii=False)}",
+        "models:",
+    ]
+    for k, v in models.items():
+        lines.append(f"  {k}: {json.dumps(v, ensure_ascii=False)}")
+    lines.extend([
+        f"sources_count: {sources_count}",
+        f"duration_seconds: {duration_seconds}",
+        "---",
+        "",
+    ])
+    return "\n".join(lines)
 
 
 class ResearchRunner:
@@ -135,6 +170,33 @@ class ResearchRunner:
                         with open(report_md_path, "r", encoding="utf-8") as f:
                             return f.read()
                     report_md_content = await asyncio.to_thread(_read)
+
+                    # Prepend YAML frontmatter if not already present
+                    if not report_md_content.strip().startswith("---"):
+                        duration = int(time.time() - start_time)
+                        models_dict = {
+                            "smart": self.settings.smart_llm_model,
+                            "fast": self.settings.fast_llm_model,
+                            "strategic": self.settings.strategic_llm_model,
+                            "embedding": self.settings.ollama_embedding_model,
+                        }
+                        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        frontmatter = format_yaml_metadata(
+                            query=req.query,
+                            profile=req.profile_id,
+                            tone=req.tone,
+                            language=lang,
+                            report_type=req.report_type,
+                            date=now_iso,
+                            models=models_dict,
+                            sources_count=len(snapshot.sources),
+                            duration_seconds=duration,
+                        )
+                        report_md_content = f"{frontmatter}\n{report_md_content}"
+                        def _write():
+                            with open(report_md_path, "w", encoding="utf-8") as f:
+                                f.write(report_md_content)
+                        await asyncio.to_thread(_write)
 
                 # Validate quality
                 ok, err = check_report_quality(report_md_content, min_chars=self.settings.min_report_chars)

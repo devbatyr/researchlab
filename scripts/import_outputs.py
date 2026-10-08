@@ -119,7 +119,11 @@ async def import_outputs(outputs_dir: str, database_url: str, default_user_id: i
                 continue
 
             rel_folder = f"{date_entry}/{task_entry}"
-            run_id = hashlib.sha256(rel_folder.encode()).hexdigest()[:8]
+            m_suffix = re.search(r"_([a-z2-7]{8})$", task_entry)
+            if m_suffix:
+                run_id = m_suffix.group(1)
+            else:
+                run_id = hashlib.sha256(rel_folder.encode()).hexdigest()[:8]
 
             existing = await store.get_run(run_id)
             if existing:
@@ -150,7 +154,7 @@ async def import_outputs(outputs_dir: str, database_url: str, default_user_id: i
                 # Infer from folder name
                 m = re.match(r"^(\d{2}-\d{2})_(.*)$", task_entry)
                 raw_name = m.group(2) if m else task_entry
-                run_id_match = re.search(r"_[0-9a-fA-F]{6}$", raw_name)
+                run_id_match = re.search(r"_(?:[0-9a-fA-F]{6}|[a-z2-7]{8})$", raw_name)
                 readable = raw_name[:run_id_match.start()] if run_id_match else raw_name
                 query = readable.replace("_", " ")
 
@@ -166,9 +170,9 @@ async def import_outputs(outputs_dir: str, database_url: str, default_user_id: i
             for ext in ["md", "pdf", "docx"]:
                 fn = f"report.{ext}"
                 if fn in files:
-                    artifacts[ext] = os.path.join(task_path, fn)
+                    artifacts[ext] = f"{rel_folder}/{fn}"
             if "trace.json" in files:
-                artifacts["json"] = os.path.join(task_path, "trace.json")
+                artifacts["json"] = f"{rel_folder}/trace.json"
 
             created_at = started_at or datetime.now(timezone.utc)
 

@@ -51,7 +51,7 @@ flowchart TB
 
 | Что | Значение |
 |---|---|
-| Образы | Собираются на `voyager`, пушатся в `localhost:5000/researchlab/*`. `pullPolicy: Always`; версия — тегом (`telegram-bot:0.3.0`, `gpt-researcher:0.1.0`) |
+| Образы | Собираются на `voyager`, пушатся в `localhost:5000/researchlab/*`. `pullPolicy: Always`; версия — тегом (`telegram-bot:0.4.0`, `gpt-researcher:0.2.0`) |
 | Хранилище отчётов | `hostPath` — папка `outputs/` прямо в этом репозитории на `voyager`. Отчёты видны в рабочей копии без копирования |
 | База | PVC `local-path` 5 Gi (данные на диске `voyager`) |
 | Доступ снаружи кластера | Только NodePort `30880` к ядру (веб-интерфейс GPT-Researcher и `/ws` для CLI). Бот входящих портов не имеет |
@@ -70,7 +70,7 @@ docker build -t localhost:5000/researchlab/gpt-researcher:<версия> . && do
 helm upgrade --install researchlab ./helm/researchlab -n researchlab --create-namespace
 
 # состояние и логи
-kubectl -n researchlab get pods,svc,cronjob
+kubectl -n researchlab get pods,svc
 kubectl -n researchlab logs deploy/researchlab-telegram-bot -f
 kubectl -n researchlab logs deploy/researchlab-gpt-researcher -f
 
