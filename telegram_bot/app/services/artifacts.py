@@ -3,9 +3,10 @@ import os
 import re
 import shutil
 import urllib.parse
-import uuid
 from datetime import datetime
 from typing import Dict, Optional
+
+from ..domain.models import generate_run_id
 
 logger = logging.getLogger("researchlab-artifacts")
 
@@ -34,8 +35,8 @@ def update_catalog(outputs_dir: str) -> None:
             if m:
                 time_prefix = m.group(1).replace("-", ":")
                 raw_name = m.group(2)
-                # Strip trailing 6-char hex run_id if present
-                run_id_match = re.search(r"_[0-9a-fA-F]{6}$", raw_name)
+                # Strip trailing run_id if present (6-char hex from older runs or 8-char base32)
+                run_id_match = re.search(r"_(?:[0-9a-fA-F]{6}|[a-zA-Z0-9]{8})$", raw_name)
                 if run_id_match:
                     readable_topic = raw_name[:run_id_match.start()].replace("_", " ")
                 else:
@@ -93,8 +94,8 @@ def organize_research_task(
     short_topic = "_".join(words[:6]) if words else "Research"
     short_topic = short_topic[:50]
 
-    # Generate 6-char run id if not provided
-    rid = (run_id[:6] if run_id else uuid.uuid4().hex[:6])
+    # Use provided run_id or generate 8-char base32
+    rid = (run_id if run_id else generate_run_id())
 
     task_dir = os.path.join(outputs_dir, date_str, f"{time_str}_{short_topic}_{rid}")
     os.makedirs(task_dir, exist_ok=True)

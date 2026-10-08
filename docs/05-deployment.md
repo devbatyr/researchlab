@@ -19,7 +19,6 @@ flowchart TB
                     dbot["Deployment telegram-bot ×1<br/>strategy Recreate<br/>init: wait-for-postgres, migrate<br/>100m/256Mi → 1/1Gi"]
                     dgptr["Deployment gpt-researcher ×1<br/>strategy Recreate<br/>liveness tcp:8000, readiness /docs<br/>200m/512Mi → 2/4Gi"]
                     sspg["StatefulSet postgres ×1<br/>100m/256Mi → 1/512Mi"]
-                    cj["CronJob postgres-backup<br/>0 4 * * *"]
                     svcg["Service gpt-researcher<br/>NodePort 8000 → 30880"]
                     svcp["Service postgres<br/>ClusterIP :5432"]
                     cm["ConfigMap researchlab-config"]
@@ -38,12 +37,11 @@ flowchart TB
     registry -. "образы" .-> dbot & dgptr & sspg
     dbot --> svcg --> dgptr
     dbot --> svcp --> sspg
-    cj --> svcp
     sspg --- pvc
-    dbot & dgptr & cj --- hp1
+    dbot & dgptr --- hp1
     dbot & dgptr --- hp2
     cm & sec -.-> dbot & dgptr
-    secpg -.-> dbot & sspg & cj
+    secpg -.-> dbot & sspg
     dgptr --> ollama
     dbot -- "/status" --> ollama
     dbot & dgptr --> internet
@@ -56,7 +54,6 @@ flowchart TB
 | Образы | Собираются на `voyager`, пушатся в `localhost:5000/researchlab/*`. `pullPolicy: Always`; версия — тегом (`telegram-bot:0.3.0`, `gpt-researcher:0.1.0`) |
 | Хранилище отчётов | `hostPath` — папка `outputs/` прямо в этом репозитории на `voyager`. Отчёты видны в рабочей копии без копирования |
 | База | PVC `local-path` 5 Gi (данные на диске `voyager`) |
-| Бэкап | Каждый день в 04:00 → `outputs/backups/researchlab_YYYYMMDD_HHMMSS.dump`, хранится 7 штук |
 | Доступ снаружи кластера | Только NodePort `30880` к ядру (веб-интерфейс GPT-Researcher и `/ws` для CLI). Бот входящих портов не имеет |
 | Стратегия обновления | `Recreate` у бота (иначе два пода одновременно опрашивают Telegram → конфликт) и у ядра |
 | Пароль БД | Генерируется при первой установке, при `helm upgrade` сохраняется через `lookup` |

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import os
 import subprocess
 import pytest
+from sqlalchemy import delete, func
 
 from app.domain.models import RunRecord, RunStatus, Stage, UserPrefs, generate_run_id
 from app.services.store import RunORM, StoreService, UserPrefsORM, normalize_db_url
@@ -90,6 +91,36 @@ class TestPostgresIntegration:
         env["DATABASE_URL"] = TEST_DB_URL
         res = subprocess.run(["alembic", "upgrade", "head"], env=env, capture_output=True, text=True)
         assert res.returncode == 0, f"Alembic upgrade failed:\n{res.stderr}\n{res.stdout}"
+
+    @pytest.fixture(autouse=True)
+    async def cleanup_test_data(self):
+        await self._cleanup()
+        try:
+            yield
+        finally:
+            await self._cleanup()
+
+    @staticmethod
+    async def _cleanup():
+        store = StoreService(TEST_DB_URL)
+        try:
+            async with store.session_factory() as session:
+                await session.execute(
+                    delete(RunORM).where(
+                        ((RunORM.user_id >= 999000) & (RunORM.user_id <= 999999))
+                        | (func.jsonb_extract_path_text(RunORM.request, "report_type").like("test_type_%"))
+                    )
+                )
+                await session.execute(
+                    delete(UserPrefsORM).where(
+                        (UserPrefsORM.user_id >= 999000) & (UserPrefsORM.user_id <= 999999)
+                    )
+                )
+                await session.commit()
+        except Exception:
+            pass
+        finally:
+            await store.close()
 
     @pytest.mark.asyncio
     async def test_user_prefs_crud(self):
@@ -237,11 +268,27 @@ class TestPostgresIntegration:
                 )
             )
 
-            interrupted = await store.mark_interrupted()
+            id_other = f"o_{generate_run_id()}"[:10]
+            await store.create_run(
+                RunRecord(
+                    run_id=id_other,
+                    user_id=999000,
+                    chat_id=999000,
+                    status_msg_id=2000,
+                    request={"query": "Other user run", "report_type": "detailed_report"},
+                    status=RunStatus.RUNNING.value,
+                    stage=Stage.COLLECTING.value,
+                    created_at=now,
+                    started_at=now,
+                )
+            )
+
+            interrupted = await store.mark_interrupted(user_id=test_uid)
             interrupted_ids = [r.run_id for r in interrupted]
             assert id_queued in interrupted_ids
             assert id_running in interrupted_ids
             assert id_done not in interrupted_ids
+            assert id_other not in interrupted_ids
 
             r_q = await store.get_run(id_queued)
             assert r_q.status == "interrupted"
@@ -249,6 +296,9 @@ class TestPostgresIntegration:
 
             r_d = await store.get_run(id_done)
             assert r_d.status == RunStatus.COMPLETED.value
+
+            r_o = await store.get_run(id_other)
+            assert r_o.status == RunStatus.RUNNING.value
         finally:
             await store.close()
 

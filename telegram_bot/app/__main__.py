@@ -65,7 +65,7 @@ async def main() -> None:
                                 parse_mode="HTML"
                             )
                         except Exception as e:
-                            logger.debug("Could not edit status message for interrupted run %s: %e", irun.run_id, e)
+                            logger.debug("Could not edit status message for interrupted run %s: %s", irun.run_id, e)
         except Exception as e:
             logger.error("Failed to initialize database store: %s", e, exc_info=True)
             store = None

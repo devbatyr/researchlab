@@ -66,3 +66,32 @@ def test_organize_research_task_unquotes_filenames(tmp_path: Path):
     assert "md" in organized
     assert os.path.exists(organized["md"])
     assert not os.path.exists(md_file)
+
+
+def test_organize_research_task_base32_run_id(tmp_path: Path):
+    outputs_dir = tmp_path / "outputs"
+    outputs_dir.mkdir()
+
+    md_file = outputs_dir / "task_456_QUIC.md"
+    md_file.write_text("# Report", encoding="utf-8")
+
+    run_id = "a1b2c3d4"
+    organized = organize_research_task(
+        query="Исследование протокола QUIC",
+        file_paths={"md": f"outputs/{md_file.name}"},
+        outputs_dir=str(outputs_dir),
+        run_id=run_id,
+    )
+
+    task_dir = os.path.dirname(organized["md"])
+    assert task_dir.endswith(f"_{run_id}")
+
+    catalog_path = outputs_dir / "CATALOG.md"
+    assert catalog_path.exists()
+    content = catalog_path.read_text(encoding="utf-8")
+    for line in content.splitlines():
+        if line.startswith("|") and "Исследование протокола QUIC" in line:
+            parts = [p.strip() for p in line.split("|")]
+            topic_col = parts[2]
+            assert run_id not in topic_col
+            assert "Исследование протокола QUIC" in topic_col

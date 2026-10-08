@@ -2,12 +2,11 @@ import asyncio
 import logging
 import os
 import time
-import uuid
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
 from ..domain.language import detect_language
-from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunStatus, Stage
+from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunStatus, Stage, generate_run_id
 from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
 from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
@@ -109,7 +108,7 @@ class ResearchRunner:
                 file_paths = await self.gptr_client.run(payload=payload, on_event=handle_event)
 
                 # Organize files
-                run_id = uuid.uuid4().hex[:6]
+                run_id = req.run_id or generate_run_id()
                 organized_files = await asyncio.to_thread(
                     organize_research_task,
                     req.query,

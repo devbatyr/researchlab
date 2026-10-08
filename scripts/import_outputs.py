@@ -23,9 +23,11 @@ if os.path.isdir(_tg_bot):
 else:
     sys.path.insert(0, _parent)
 
+from sqlalchemy import delete
+
 from app.config import get_settings
 from app.domain.models import RunRecord
-from app.services.store import StoreService
+from app.services.store import RunORM, StoreService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("import-outputs")
@@ -36,6 +38,7 @@ def parse_trace(trace_path: str) -> Dict[str, Any]:
     start_ts: Optional[datetime] = None
     finish_ts: Optional[datetime] = None
     query: Optional[str] = None
+    has_subtopics: bool = False
 
     try:
         with open(trace_path, "r", encoding="utf-8") as f:
@@ -63,15 +66,25 @@ def parse_trace(trace_path: str) -> Dict[str, Any]:
             ev_data = ev.get("data", {})
             if isinstance(ev_data, dict):
                 ev_type = ev_data.get("type")
-                if ev_type == "added_source_url":
-                    url = ev_data.get("content") or ev_data.get("metadata")
+                ev_content = ev_data.get("content")
+                if ev_content == "subtopics_generated":
+                    has_subtopics = True
+                if ev_content == "added_source_url":
+                    url = ev_data.get("metadata")
+                    if not url and isinstance(ev_data.get("output"), str):
+                        m_url = re.search(r"https?://[^\s\n]+", ev_data.get("output", ""))
+                        if m_url:
+                            url = m_url.group(0)
+                    if not url and isinstance(ev_data.get("content"), str) and ev_data.get("content").startswith("http"):
+                        url = ev_data.get("content")
                     if isinstance(url, str) and url.startswith("http") and url not in sources:
                         sources.append(url)
-                elif ev_type == "logs" and ev_data.get("content") == "starting_research":
-                    out = ev_data.get("output", "")
-                    m = re.search(r"Starting the research task for '([^']+)'", out)
-                    if m:
-                        query = m.group(1)
+                elif ev_type == "logs" and ev_content == "starting_research":
+                    if query is None:
+                        out = ev_data.get("output", "")
+                        m = re.search(r"Starting the research task for '([^']+)'", out)
+                        if m:
+                            query = m.group(1)
     except Exception as e:
         logger.warning(f"Could not parse trace at {trace_path}: {e}")
 
@@ -80,10 +93,11 @@ def parse_trace(trace_path: str) -> Dict[str, Any]:
         "started_at": start_ts,
         "finished_at": finish_ts,
         "query": query,
+        "has_subtopics": has_subtopics,
     }
 
 
-async def import_outputs(outputs_dir: str, database_url: str, default_user_id: int) -> None:
+async def import_outputs(outputs_dir: str, database_url: str, default_user_id: int, force: bool = False) -> None:
     store = StoreService(database_url)
     logger.info(f"Scanning outputs in {outputs_dir}...")
 
@@ -109,8 +123,13 @@ async def import_outputs(outputs_dir: str, database_url: str, default_user_id: i
 
             existing = await store.get_run(run_id)
             if existing:
-                skipped += 1
-                continue
+                if not force:
+                    skipped += 1
+                    continue
+                else:
+                    async with store.session_factory() as session:
+                        await session.execute(delete(RunORM).where(RunORM.run_id == run_id))
+                        await session.commit()
 
             # Check files
             files = os.listdir(task_path)
@@ -135,6 +154,7 @@ async def import_outputs(outputs_dir: str, database_url: str, default_user_id: i
                 readable = raw_name[:run_id_match.start()] if run_id_match else raw_name
                 query = readable.replace("_", " ")
 
+            report_type = "detailed_report" if trace_info.get("has_subtopics") else "research_report"
             started_at = trace_info.get("started_at")
             finished_at = trace_info.get("finished_at")
             sources = trace_info.get("sources", [])
@@ -160,7 +180,7 @@ async def import_outputs(outputs_dir: str, database_url: str, default_user_id: i
                 request={
                     "query": query,
                     "profile_id": "systems",
-                    "report_type": "detailed_report",
+                    "report_type": report_type,
                     "tone": "Analytical",
                     "report_source": "web",
                 },
@@ -178,9 +198,9 @@ async def import_outputs(outputs_dir: str, database_url: str, default_user_id: i
 
             await store.create_run(run_record)
             imported += 1
-            logger.info(f"Imported run {run_id} ({date_entry}/{task_entry}): {len(sources)} sources, {report_chars} chars")
+            logger.info(f"Imported run {run_id} ({date_entry}/{task_entry}): [{report_type}] {len(sources)} sources, {report_chars} chars")
 
-    logger.info(f"Import complete! Added: {imported}, Skipped (already exist): {skipped}")
+    logger.info(f"Import complete! Added/Updated: {imported}, Skipped (already exist): {skipped}")
 
     medians = await store.get_duration_medians()
     logger.info(f"Calculated duration medians: {medians}")
@@ -193,13 +213,14 @@ def main() -> None:
     parser.add_argument("--outputs-dir", default=settings.outputs_dir or "./outputs", help="Path to outputs directory")
     parser.add_argument("--db-url", default=settings.database_url or os.environ.get("DATABASE_URL"), help="PostgreSQL connection URL")
     parser.add_argument("--user-id", type=int, default=next(iter(settings.telegram_allowed_user_ids), 212469653), help="Default Telegram user ID")
+    parser.add_argument("--force", action="store_true", help="Overwrite existing runs in the database")
     args = parser.parse_args()
 
     if not args.db_url:
         logger.error("No database URL provided! Pass --db-url or set DATABASE_URL in environment.")
         sys.exit(1)
 
-    asyncio.run(import_outputs(args.outputs_dir, args.db_url, args.user_id))
+    asyncio.run(import_outputs(args.outputs_dir, args.db_url, args.user_id, force=args.force))
 
 
 if __name__ == "__main__":

@@ -238,11 +238,13 @@ class StoreService:
             res = await session.execute(stmt)
             return [obj.to_domain() for obj in res.scalars().all()]
 
-    async def mark_interrupted(self) -> List[RunRecord]:
+    async def mark_interrupted(self, user_id: Optional[int] = None) -> List[RunRecord]:
         now = datetime.now(timezone.utc)
         async with self.session_factory() as session:
             # First find which ones are queued or running
             stmt_find = select(RunORM).where(RunORM.status.in_(["queued", "running"]))
+            if user_id is not None:
+                stmt_find = stmt_find.where(RunORM.user_id == user_id)
             res = await session.execute(stmt_find)
             runs_to_interrupt = res.scalars().all()
             if not runs_to_interrupt:

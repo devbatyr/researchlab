@@ -40,7 +40,12 @@ async def handle_query(
         return
 
     query = message.text.strip()
-    saved_prefs = await store.get_user_prefs(user_id) if store else None
+    saved_prefs = None
+    if store:
+        try:
+            saved_prefs = await store.get_user_prefs(user_id)
+        except Exception as e:
+            logger.warning("Failed to fetch user prefs from store, falling back to memory: %s", e)
     if saved_prefs:
         prev_profile = saved_prefs.profile
         prev_report_type = saved_prefs.report_type
@@ -196,6 +201,7 @@ async def execute_research_flow(
     last_edit_time = 0.0
     last_status_text = ""
     last_stage: Optional[Stage] = None
+    last_db_stage: Optional[Stage] = None
     last_snapshot = ProgressSnapshot(stage=Stage.IDLE)
 
     async def on_queue_update(queue_pos: int) -> None:
@@ -214,24 +220,26 @@ async def execute_research_flow(
             logger.debug(f"Failed to edit queue status: {e}")
 
     async def on_progress(snapshot: ProgressSnapshot) -> None:
-        nonlocal last_edit_time, last_status_text, last_stage, last_snapshot
+        nonlocal last_edit_time, last_status_text, last_stage, last_db_stage, last_snapshot
         now = time.time()
         last_snapshot = snapshot
         new_text = format_progress_message(req.query, profile["title"], snapshot)
 
-        # Bypass throttling on stage transitions (S2)
-        stage_changed = (last_stage is None or snapshot.stage != last_stage)
-        time_elapsed = (now - last_edit_time >= settings.status_edit_min_interval_s)
-
-        if stage_changed and store and req.run_id:
+        # Update run in database when stage changes
+        if snapshot.stage != last_db_stage and store and req.run_id:
             try:
                 await store.update_run(
                     req.run_id,
                     stage=snapshot.stage.value,
                     sources=list(snapshot.sources),
                 )
+                last_db_stage = snapshot.stage
             except Exception as e:
                 logger.debug("Failed to update run progress in store: %s", e)
+
+        # Bypass throttling on stage transitions for Telegram message (S2)
+        stage_changed = (last_stage is None or snapshot.stage != last_stage)
+        time_elapsed = (now - last_edit_time >= settings.status_edit_min_interval_s)
 
         if new_text != last_status_text and (stage_changed or time_elapsed):
             try:

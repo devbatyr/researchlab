@@ -92,10 +92,6 @@ postgres:
     limits:
       cpu: "1000m"
       memory: 512Mi
-  backup:
-    enabled: true
-    schedule: "0 4 * * *"
-    keep: 7
   external:
     secretName: ""
     url: ""
