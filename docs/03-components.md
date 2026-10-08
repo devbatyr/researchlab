@@ -1,0 +1,116 @@
+# 3. Схема компонентов
+
+## 3.1 Контейнер `telegram-bot` (`telegram_bot/app/`)
+
+Правило слоёв: `bot/` знает про Telegram; `services/` и `domain/` — нет (aiogram не импортируют).
+
+```mermaid
+flowchart TB
+    tg["Telegram Bot API"]
+    gptr["gpt-researcher /ws"]
+    pg[("postgres")]
+    fs[("outputs/, my-docs/")]
+    ollama["Ollama"]
+
+    subgraph BOT["bot/ — слой Telegram"]
+        main["__main__.py<br/>сборка Bot, Dispatcher,<br/>старт и остановка"]
+        auth["middlewares/auth.py<br/>белый список ID"]
+        hbase["handlers/base.py<br/>/start /help /profile /status /cancel"]
+        hcfg["handlers/config.py<br/>кнопки профиля, режима,<br/>тона, источника"]
+        hres["handlers/research.py<br/>тема → конфигуратор → прогон,<br/>статус, доставка"]
+        hdoc["handlers/documents.py<br/>загрузка в my-docs"]
+        view["progress_view.py · keyboards.py<br/>texts.py · states.py"]
+    end
+
+    subgraph SVC["services/ — логика без Telegram"]
+        runner["runner.py<br/>ResearchRunner: семафор,<br/>отмена, жизненный цикл прогона"]
+        client["gptr_client.py<br/>WebSocket, idle/total тайм-ауты"]
+        progress["progress.py<br/>событие → ProgressSnapshot"]
+        artifacts["artifacts.py<br/>раскладка файлов, CATALOG.md"]
+        quality["quality.py<br/>длина отчёта"]
+        delivery["delivery.py<br/>escape, clip, превью"]
+        store["store.py<br/>StoreService: SQLAlchemy async"]
+        health["health.py<br/>проверки для /status"]
+    end
+
+    subgraph DOM["domain/ и config"]
+        models["models.py<br/>ResearchRequest, RunResult,<br/>ProgressSnapshot, RunRecord"]
+        profiles["profiles.py<br/>5 профилей, RU/EN-правила"]
+        lang["language.py"]
+        cfg["config.py<br/>Settings (pydantic-settings)"]
+    end
+
+    tg --> main --> auth --> hbase & hcfg & hres & hdoc
+    hres --> runner --> client --> gptr
+    runner --> progress & artifacts & quality
+    runner --> profiles & lang
+    hres --> delivery & view & store
+    hcfg --> store
+    hbase --> health --> ollama
+    health --> gptr
+    store --> pg
+    artifacts --> fs
+    hdoc --> fs
+    main --> store
+    SVC -.-> models
+    BOT -.-> cfg
+```
+
+| Компонент | Ответственность | Примечание as-is |
+|---|---|---|
+| `handlers/research.py` | Приём темы, конфигуратор, `try_reserve` от двойного нажатия, запуск фоновой задачи, обновление статуса (троттлинг 4 с, сразу — при смене этапа), запись прогона в БД, отправка превью и файлов | Отправляет PDF, DOCX и MD — решено оставить только MD |
+| `services/runner.py` | Семафор (1 прогон), очередь, отмена, сбор `RunResult` | Сам генерирует `run_id` для каталога — не совпадает с `run_id` в БД |
+| `services/gptr_client.py` | Протокол WebSocket; `BackendError` / `BackendDisconnected` / `BackendStalled` | idle 1800 с, total 14400 с |
+| `services/progress.py` | Чистая функция: этап только растёт; счётчики подзапросов, источников, разделов | Счётчики считаются, но в статусе пока не показываются |
+| `services/artifacts.py` | `outputs/task_*.ext` → `outputs/YYYY-MM-DD/HH-MM_<тема>_<id>/report.ext`, пересборка `CATALOG.md` | — |
+| `services/store.py` | Настройки пользователя, CRUD прогонов, `mark_interrupted`, медианы длительности | Миграции — Alembic (`migrations/`) |
+| `bot.py`, `organizer.py`, `profiles.py` в корне `telegram_bot/` | Обёртки для обратной совместимости | Приложение их не использует |
+
+## 3.2 Контейнер `gpt-researcher` (апстрим + патчи)
+
+```mermaid
+flowchart TB
+    ws["backend/server<br/>websocket_manager · server_utils"]
+    agent["gpt_researcher/agent.py<br/>GPTResearcher"]
+    conductor["skills/researcher.py<br/>ResearchConductor"]
+    qp["actions/query_processing.py<br/>генерация подзапросов"]
+    writer["skills/writer.py<br/>ReportGenerator"]
+    rg["actions/report_generation.py<br/>промпт отчёта"]
+    prompts["prompts.py<br/>шаблоны, в т.ч. подтемы"]
+    llm["llm_provider/generic/base.py<br/>ChatOllama"]
+    retr["retrievers/tavily"]
+    scr["scraper bs"]
+    mem["memory + context compression<br/>nomic-embed-text"]
+    files["write_md_to_pdf / word / md"]
+
+    ws -->|"headers → GPTResearcher"| agent --> conductor
+    conductor --> qp --> llm
+    conductor --> retr & scr & mem
+    agent --> writer --> rg --> llm
+    conductor -->|"detailed: подтемы"| prompts
+    ws --> files
+```
+
+### Патчи (`scripts/patch_server_utils.py`, применяются при сборке образа)
+
+Если якорь в апстриме не найден, сборка падает. Повторный запуск ничего не меняет (маркер `# researchlab-patch:<id>`).
+
+| # | Файл ядра | Что меняет |
+|---|---|---|
+| 1 | `backend/server/server_utils.py` | Имя файла ≤160 байт UTF-8 — кириллица не ломает ext4 |
+| 2 | `llm_provider/generic/base.py` | `num_ctx` для Ollama из `OLLAMA_NUM_CTX` (32768) |
+| 3 | `agent.py` | Роль и имя агента из `headers`; язык из `headers.language` |
+| 4 | `skills/researcher.py` | `subquery_guidance` профиля добавляется к роли при планировании |
+| 5a–e | `actions/query_processing.py` | Роль профиля — system-сообщением в генерации подзапросов (включая повторы) |
+| 6 | `skills/writer.py` | `headers` и роль передаются в генерацию отчёта |
+| 7a–c | `actions/report_generation.py` | Директивы профиля в конец промпта (не режутся); бюджет контекста `num_ctx × 0.5 × 3.0` символов; язык |
+| 8 | `prompts.py` | Запрет подтем про топологию и интеграцию в detailed-режиме |
+
+### Модели Ollama
+
+| Роль | Модель | Где используется |
+|---|---|---|
+| FAST | `qwen3.5:9b` | Суммаризация, вспомогательные шаги |
+| SMART | `deepseek-r1:14b` | Написание отчёта и разделов — самый долгий этап |
+| STRATEGIC | `deepseek-r1:14b` | Планирование подзапросов |
+| EMBEDDING | `nomic-embed-text` | Сжатие контекста, RAG по `my-docs` |
