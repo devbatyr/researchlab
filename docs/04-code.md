@@ -145,7 +145,7 @@ classDiagram
 | `services/artifacts.py` | `update_catalog(outputs_dir)` | Пересобирает `outputs/CATALOG.md` |
 | `services/quality.py` | `check_report_quality(text, min_chars)` | Пустой или короче 500 символов — ошибка |
 | `services/delivery.py` | `escape_html`, `clip`, `prepare_preview` | Безопасный HTML для Telegram, обрезка, превью |
-| `domain/profiles.py` | `get_profile(id, language)`, `get_all_profiles()` | Профиль с инструкциями на нужном языке |
+| `domain/profiles/` | `get_profile(id, language, tone)`, `get_all_profiles()`, `build_universal_rules(language, tone)` | Загрузка YAML-профилей, объединение базовых директив с директивами выбранного тона, генерация универсальных инженерных правил |
 | `domain/language.py` | `detect_language(text)` | Есть кириллица — `russian`, иначе `english` |
 
 ## 4.2 База данных (миграция `0001_initial_schema`)
@@ -182,13 +182,19 @@ erDiagram
 
 Индексы: `runs_user_created (user_id, created_at DESC)`; частичный `runs_status (status) WHERE status IN ('queued','running')`.
 
-## 4.3 Профиль (структура данных)
+## 4.3 Профиль и тональная матрица (структура данных)
 
-`RESEARCH_PROFILES` в `domain/profiles.py` — словарь, ключи: `systems`, `hardware`, `local_ai`, `due_diligence`, `general`.
+Конфигурации профилей хранятся в `domain/profiles/*.yaml` (`systems.yaml`, `hardware.yaml`, `local_ai.yaml`, `due_diligence.yaml`, `general.yaml`).
+Для обратной совместимости `RESEARCH_PROFILES` в `domain/profiles/__init__.py` предоставляет словарный интерфейс.
 
-| Поле | Куда уходит |
+Каждый профиль содержит:
+- `recommended_tone`: рекомендуемый тон (Systems → Analytical, Hardware → Objective, Local AI → Explanatory, Due Diligence → Critical, General → Analytical);
+- `tones`: матрица 4 тонов (Objective, Critical, Explanatory, Analytical) с полями `hint_ru/en`, `when_ru/en`, `search_directive_ru/en`, `report_directive_ru/en`.
+
+| Поле в результате `get_profile` | Куда уходит |
 |---|---|
-| `title`, `name`, `short_desc`, `focus_areas` | Только UI бота |
+| `title`, `name`, `short_desc`, `focus_areas`, `tone_info` | Только UI бота (кнопки, подсказки тона) |
 | `agent_name`, `role_prompt` | `headers` → патч 3 → роль агента в ядре |
-| `subquery_guidance` | `headers` → патчи 4, 5 → планирование подзапросов |
-| `report_instructions_ru` / `_en` (+ общие правила `UNIVERSAL_ENGINEERING_RULES_*`) | `headers.report_instructions` → патч 7 → конец промпта отчёта |
+| `subquery_guidance` (базовые директивы + директива тона `search_directive`) | `headers` → патчи 4, 5 → планирование подзапросов |
+| `report_instructions` (директива тона `report_directive` + универсальные правила) | `headers.report_instructions` → патч 7 → конец промпта отчёта |
+| Динамические универсальные правила | «Без ложного баланса» выключено для Objective; «Без определений» смягчено для Explanatory; формулы LaTeX разрешены во всех отчётах |

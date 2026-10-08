@@ -111,7 +111,7 @@ class ResearchRunner:
         user_id = req.user_id
         start_time = time.time()
         lang = detect_language(req.query)
-        profile = get_profile(req.profile_id, language=lang)
+        profile = get_profile(req.profile_id, language=lang, tone=req.tone)
         snapshot = ProgressSnapshot(stage=Stage.IDLE)
 
         # Check semaphore / queue

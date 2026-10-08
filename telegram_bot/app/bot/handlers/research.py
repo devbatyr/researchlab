@@ -110,10 +110,10 @@ async def cb_start_research(
         await state.set_state(ResearchFlow.running)
         query = cfg["query"]
         profile_id = cfg.get("profile", settings.default_research_profile)
-        profile = get_profile(profile_id)
+        tone = cfg.get("tone", "Analytical")
+        profile = get_profile(profile_id, tone=tone)
         report_type = cfg.get("report_type", "detailed_report")
         type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
-        tone = cfg.get("tone", "Analytical")
         report_source = cfg.get("report_source", "web")
         run_id = generate_run_id()
 
