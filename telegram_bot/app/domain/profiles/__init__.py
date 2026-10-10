@@ -10,7 +10,7 @@ from glob import glob
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import yaml
+import yaml  # type: ignore[import-untyped]
 
 logger = logging.getLogger("researchlab-profiles")
 
@@ -29,14 +29,23 @@ def _load_raw_profiles() -> Dict[str, Dict[str, Any]]:
 
     profiles: Dict[str, Dict[str, Any]] = {}
     yaml_files = glob(str(_PROFILES_DIR / "*.yaml"))
+    if not yaml_files:
+        raise RuntimeError(f"No profile YAML files found in {_PROFILES_DIR}")
+
     for yf in sorted(yaml_files):
         try:
             with open(yf, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f)
-                if isinstance(data, dict) and "id" in data:
-                    profiles[data["id"]] = data
+                if not isinstance(data, dict) or "id" not in data:
+                    raise RuntimeError(f"Invalid profile YAML structure in {yf}")
+                profiles[data["id"]] = data
         except Exception as e:
             logger.error(f"Failed to load profile YAML from {yf}: {e}")
+            raise RuntimeError(f"Failed to load profile YAML from {yf}: {e}") from e
+
+    for req_id in PROFILE_ORDER:
+        if req_id not in profiles:
+            raise RuntimeError(f"Required profile '{req_id}' is missing from {_PROFILES_DIR}")
 
     _RAW_PROFILES = profiles
     return _RAW_PROFILES
@@ -54,14 +63,7 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
             "1. СТРОГОЕ РАЗГРАНИЧЕНИЕ ИССЛЕДОВАНИЯ И ПРОЕКТИРОВАНИЯ (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):",
             "- Категорически ЗАПРЕЩЕНО самостоятельно синтезировать архитектурную топологию системы, рисовать схемы связей, строить матрицы взаимодействий узлов («Node A -> Protocol -> Node B») или советовать, как соединять компоненты между собой.",
             "- Запрещено придумывать клиент-серверные сценарии и сквозные пайплайны, если они явно не запрошены как объект исследования существующего канонического open-source решения.",
-            "- Твой фокус — СТРОГО на характеристиках и лимитах ИЗОЛИРОВАННЫХ компонентов:",
-            "  * Пределы пропускной способности (throughput ceiling) и точка насыщения (saturation threshold).",
-            "  * Профиль потребления памяти (heap vs off-heap, buffers, fragmentation) и аллокации CPU.",
-            "  * Модель многопоточности и асинхронности рантайма (thread-per-core, event loop, worker pool, cooperative scheduling).",
-            "  * Протокольные накладные расходы и ограничения форматов сериализации.",
-            "  * Лимиты буферизации, требования к размеру пачек (batch sizing) и задержке (linger/flush latency).",
-            "  * Поведение при перегрузке, профили деградации и механизмы backpressure.",
-            "  * Известные точки отказа (single points of failure, crash bugs, memory leaks) и эксплуатационные риски.",
+            "- Твой фокус — СТРОГО на характеристиках, лимитах и эксплуатационных рисках ИЗОЛИРОВАННЫХ компонентов.",
             "- ДВУХЗВЕННЫЙ КОНВЕЙЕР: Данный агент является ИСКЛЮЧИТЕЛЬНО исследователем фактов и каталогизатором ограничений. Проектированием целевой системы, топологий, C4-диаграмм и интеграционных паттернов занимается отдельный внешний Архитектурный Агент. Не подменяй архитектора и не додумывай архитектурную топологию!",
             "",
             "2. ЯЗЫК ОТЧЕТА:",
@@ -84,33 +86,30 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
 
         rules.extend([
             "4. ПРАВИЛО «ОТСУТСТВИЕ ДАННЫХ — ТОЖЕ ФАКТ» (EXPLICIT ABSENCE OF EVIDENCE):",
-            "Если в верифицированных источниках нет конкретных эмпирических цифр или бенчмарков под заданные параметры (например, точных замеров RAM на 50 000 подключений), СТРОГО ЗАПРЕЩЕНО делать предположения с потолка или лить воду.",
-            "Напиши прямо: «Публичные верифицированные бенчмарки на X соединений/нагрузку отсутствуют».",
-            "После этого проведи ДЕКОМПОЗИЦИЮ НА УРОВНЕ АРХИТЕКТУРЫ ОС И РАНТАЙМА (потоковая модель, лимиты ядра Linux, сокетные буферы, backpressure).",
+            "Если в верифицированных источниках нет конкретных эмпирических цифр или бенчмарков под заданные параметры, СТРОГО ЗАПРЕЩЕНО делать предположения с потолка или лить воду.",
+            "Напиши прямо: «Публичные верифицированные бенчмарки на X отсутствуют».",
+            "После этого проведи декомпозицию на уровне физических механизмов и ограничений компонента.",
             "",
-            "5. РАЗДЕЛЕНИЕ ОБЕРТКИ И КОРНЕВОГО ЯДРА (FFI VS CORE ATTRIBUTION):",
-            "При анализе библиотек-оберток (FFI / bindings) строго разграничивай проблемы и баги самого крейта/обертки и корневого C/C++ ядра. При цитировании issues/PR указывай точный репозиторий и корень проблемы.",
-            "",
-            "6. СООТВЕТСТВИЕ СПЕЦИФИКАЦИЯМ И СТАНДАРТАМ (SPECIFICATION PARITY):",
+            "5. СООТВЕТСТВИЕ СПЕЦИФИКАЦИЯМ И СТАНДАРТАМ (SPECIFICATION PARITY):",
             "Всегда сопоставляй полноту реализации официальных стандартов и RFC. Анализируй не только сам факт сборки, но и поддержку продвинутых фичей спецификации.",
             "",
         ])
 
         if is_exp:
             rules.extend([
-                "7. ОТСУТСТВИЕ ВОДЫ (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
-                "Базовые исторические справки уровня Википедии («Kafka — это распределенный брокер...») по-прежнему запрещены. Однако подробное, наглядное объяснение физических механизмов, низкоуровневых принципов работы, архитектурных диаграмм и математических моделей разрешено и приветствуется.",
+                "6. ОТСУТСТВИЕ ВОДЫ (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
+                "Базовые исторические справки уровня Википедии («Kafka — это распределенный брокер...») по-прежнему запрещены. Однако подробное, наглядное объяснение физических механизмов работы компонента, низкоуровневых принципов и математических моделей разрешено и приветствуется.",
                 "",
             ])
         else:
             rules.extend([
-                "7. ОТСУТСТВИЕ ВОДЫ И БАНАЛЬНЫХ ОПРЕДЕЛЕНИЙ (ZERO FLUFF & NO TRIVIAL DEFINITIONS):",
-                "Запрещены вводные исторические справки уровня Википедии («Kafka — это распределенный брокер, созданный в LinkedIn...»). Сразу переходи к техническому анализу, архитектурным схемам и метрикам.",
+                "6. ОТСУТСТВИЕ ВОДЫ И БАНАЛЬНЫХ ОПРЕДЕЛЕНИЙ (ZERO FLUFF & NO TRIVIAL DEFINITIONS):",
+                "Запрещены вводные исторические справки уровня Википедии («Kafka — это распределенный брокер, созданный в LinkedIn...»). Сразу переходи к техническому анализу и метрикам.",
                 "",
             ])
 
         rules.extend([
-            "8. ИСПОЛЬЗОВАНИЕ ФОРМУЛ LATEX:",
+            "7. ИСПОЛЬЗОВАНИЕ ФОРМУЛ LATEX:",
             "В отчёте разрешено и приветствуется использование стандартных формул в формате LaTeX ($formula$ для строчных и $$formula$$ для выключных формул).",
         ])
 
@@ -121,14 +120,7 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
             "1. STRICT SEPARATION OF RESEARCH AND DESIGN (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):",
             "- You are CATEGORICALLY FORBIDDEN from independently synthesizing system architecture topologies, drawing connection diagrams, constructing node interaction matrices (\"Node A -> Protocol -> Node B\"), or recommending how components should be linked together.",
             "- Never invent hypothetical client-server scenarios or end-to-end integration pipelines unless explicitly requested as an empirical study of an existing canonical open-source project.",
-            "- Your focus is STRICTLY on the characteristics and boundaries of ISOLATED components:",
-            "  * Throughput ceilings and saturation thresholds.",
-            "  * Memory consumption profiles (heap vs off-heap, buffers, fragmentation) and CPU allocation costs.",
-            "  * Threading and asynchronous runtime models (thread-per-core, event loops, worker pools, cooperative scheduling).",
-            "  * Protocol overhead and serialization format limits.",
-            "  * Buffering constraints, batch sizing requirements, and flush/linger latency trade-offs.",
-            "  * Behavior under saturation, degradation profiles, and backpressure mechanisms.",
-            "  * Proven single points of failure, crash bugs, memory leaks, and operational risks.",
+            "- Your focus is STRICTLY on the characteristics, boundaries, and operational risks of ISOLATED components.",
             "- TWO-STAGE PIPELINE: This agent acts EXCLUSIVELY as an empirical fact-checker and constraint cataloger. Designing target topologies, C4 diagrams, and integration patterns is the sole responsibility of a separate downstream Architecture Agent. Do not hallucinate system architectures or synthesize topologies!",
             "",
             "2. LANGUAGE:",
@@ -151,33 +143,30 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
 
         rules.extend([
             "4. EXPLICIT ABSENCE OF EVIDENCE:",
-            "If verified primary sources lack concrete empirical benchmarks for specified parameters (e.g. RAM usage at 50,000 persistent connections), DO NOT make up estimates or write vague fluff.",
-            "State explicitly: \"Public verified benchmarks for X connections/load are unavailable.\"",
-            "Follow up immediately with FIRST-PRINCIPLES DECOMPOSITION AT OS & RUNTIME LEVEL (threading model, Linux kernel limits, socket buffers, backpressure).",
+            "If verified primary sources lack concrete empirical benchmarks for specified parameters, DO NOT make up estimates or write vague fluff.",
+            "State explicitly: \"Public verified benchmarks for X are unavailable.\"",
+            "Follow up immediately with first-principles decomposition of physical mechanisms and component limits.",
             "",
-            "5. FFI VS CORE ATTRIBUTION:",
-            "When evaluating wrapper crates/bindings, strictly distinguish issues in the wrapper crate from bugs in the underlying C/C++ core library. When citing issues or PRs, indicate whether the root cause is in the native C runtime or the wrapper layer.",
-            "",
-            "6. SPECIFICATION PARITY:",
+            "5. SPECIFICATION PARITY:",
             "Always evaluate protocol specification compliance and completeness. Analyze advanced protocol features, not just basic connectivity.",
             "",
         ])
 
         if is_exp:
             rules.extend([
-                "7. ZERO FLUFF (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
-                "Introductory Wikipedia-level trivia remains forbidden. However, comprehensive, step-by-step explanations of physical mechanisms, low-level execution logic, and mathematical formulations are explicitly encouraged.",
+                "6. ZERO FLUFF (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
+                "Introductory Wikipedia-level trivia remains forbidden. However, comprehensive, step-by-step explanations of physical component mechanisms, low-level execution logic, and mathematical formulations are explicitly encouraged.",
                 "",
             ])
         else:
             rules.extend([
-                "7. ZERO FLUFF & NO TRIVIAL DEFINITIONS:",
-                "Skip introductory Wikipedia-level definitions (\"Kafka is a distributed message broker...\"). Jump straight to architectural teardowns, comparative matrices, and verified metrics.",
+                "6. ZERO FLUFF & NO TRIVIAL DEFINITIONS:",
+                "Skip introductory Wikipedia-level definitions (\"Kafka is a distributed message broker...\"). Jump straight to technical analysis, comparative matrices, and verified metrics.",
                 "",
             ])
 
         rules.extend([
-            "8. LATEX FORMULAS IN MARKDOWN:",
+            "7. LATEX FORMULAS IN MARKDOWN:",
             "The report is permitted and encouraged to format mathematical equations using standard LaTeX syntax ($formula$ and $$formula$$).",
         ])
 
@@ -204,37 +193,28 @@ def get_profile(
     tones_map = base.get("tones", {})
     tone_data = tones_map.get(selected_tone, {})
 
-    base_guidance = base.get(f"base_subquery_guidance_{lang_suffix}", "")
-    tone_search_dir = tone_data.get(f"search_directive_{lang_suffix}", "")
+    # Search directives are ALWAYS English (P20)
+    base_guidance = base.get("base_subquery_guidance", "")
+    tone_search_dir = tone_data.get("search_directive", "")
     combined_subquery_guidance = (
         f"{base_guidance}\n\nTone Directive ({selected_tone}):\n{tone_search_dir}"
         if tone_search_dir else base_guidance
     )
 
-    tone_report_dir = tone_data.get(f"report_directive_{lang_suffix}", "")
+    # Report instructions assembly: profile requirements -> tone directive -> universal rules (P18, P19, P24)
+    profile_reqs = base.get(f"report_requirements_{lang_suffix}", "").strip()
+    tone_report_dir = tone_data.get(f"report_directive_{lang_suffix}", "").strip()
     universal_rules = build_universal_rules(language=language, tone=selected_tone)
-    header_title = "ТРЕБОВАНИЯ К ОТЧЕТУ:" if is_ru else "REPORT REQUIREMENTS:"
+
     tone_header = f"Директива выбранного тона ({selected_tone}):" if is_ru else f"Selected Tone Directive ({selected_tone}):"
+    parts = []
+    if profile_reqs:
+        parts.append(profile_reqs)
+    if tone_report_dir:
+        parts.append(f"- {tone_header}\n{tone_report_dir}")
+    parts.append(universal_rules)
 
-    combined_report_instructions = (
-        f"{header_title}\n"
-        f"- {tone_header}\n{tone_report_dir}\n\n"
-        f"{universal_rules}"
-    )
-
-    universal_rules_ru = build_universal_rules(language="russian", tone=selected_tone)
-    universal_rules_en = build_universal_rules(language="english", tone=selected_tone)
-
-    report_inst_ru = (
-        f"ТРЕБОВАНИЯ К ОТЧЕТУ:\n"
-        f"- Директива выбранного тона ({selected_tone}):\n{tone_data.get('report_directive_ru', '')}\n\n"
-        f"{universal_rules_ru}"
-    )
-    report_inst_en = (
-        f"REPORT REQUIREMENTS:\n"
-        f"- Selected Tone Directive ({selected_tone}):\n{tone_data.get('report_directive_en', '')}\n\n"
-        f"{universal_rules_en}"
-    )
+    combined_report_instructions = "\n\n".join(parts)
 
     return {
         "id": base.get("id", profile_id),
@@ -249,8 +229,8 @@ def get_profile(
         "focus_areas": base.get(f"focus_areas_{lang_suffix}", []),
         "subquery_guidance": combined_subquery_guidance,
         "report_instructions": combined_report_instructions,
-        "report_instructions_ru": report_inst_ru,
-        "report_instructions_en": report_inst_en,
+        "report_instructions_ru": combined_report_instructions if is_ru else "",
+        "report_instructions_en": combined_report_instructions if not is_ru else "",
         "tone_info": {
             "hint": tone_data.get(f"hint_{lang_suffix}", ""),
             "when": tone_data.get(f"when_{lang_suffix}", ""),

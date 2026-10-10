@@ -21,16 +21,26 @@ focus_areas_en:
   - "Quantization and precision: AWQ, GPTQ, GGUF K-quants, EXL2, perplexity (PPL), reasoning degradation, Needle-In-A-Haystack."
   - "Resource budgeting and hardware profile: VRAM allocation (static weights + KV cache footprint vs context length, FP16 vs Q4 cache), memory bandwidth requirements (GB/s)."
   - "Runtime ecosystems: llama.cpp, vLLM, SGLang, Ollama, structured outputs (GBNF/json schema), Model Context Protocol (MCP)."
-base_subquery_guidance_ru: "Фокусируй поисковые запросы на препринтах arXiv, бенчмарках FlashAttention, формулах VRAM для KV-кэша, замерах перплексии GGUF, PR в репозитории llama.cpp, пропускной способности vLLM и результатах оценки квантования. ЗАПРЕЩЕНО искать или проектировать прикладные пайплайны агентов."
-base_subquery_guidance_en: "Focus search queries on arXiv preprints, FlashAttention benchmarks, KV cache VRAM formula, GGUF perplexity benchmark, llama.cpp pull requests, vLLM throughput, and quantization evaluation results. Do NOT search for or synthesize arbitrary application pipelines."
+base_subquery_guidance: "Focus search queries on arXiv preprints, FlashAttention benchmarks, KV cache VRAM formula, GGUF perplexity benchmark, llama.cpp pull requests, vLLM throughput, and quantization evaluation results. Do NOT search for or synthesize arbitrary application pipelines."
+report_requirements_ru: |
+  Требования к отчету:
+  - Анализируй характеристики изолированных моделей и рантаймов; запрещено проектировать прикладные архитектуры систем или мультиагентные конвейеры.
+  - Математическая строгость: точные формулы размера KV-кэша и требований к пропускной способности памяти (GB/s).
+  - Точные цифры бенчмарков с указанием тестовых GPU (RTX 4090, Apple Silicon, etc.) и квантования.
+  - Ссылайся на препринты ArXiv, бенчмарки авторов моделей, PR и issues в профильных репозиториях.
+report_requirements_en: |
+  Report Requirements:
+  - Analyze characteristics of isolated models and runtimes; do not design application architectures or multi-agent pipelines.
+  - Mathematical rigor: exact KV cache VRAM formulas and memory bandwidth requirements (GB/s).
+  - Exact benchmark metrics specifying GPU testbeds (RTX 4090, Apple Silicon, etc.) and quantization formats.
+  - Reference ArXiv preprints, official model evaluation reports, and PRs/issues in core runtimes.
 tones:
   Objective:
     hint_ru: "Сухая математика и спецификации моделей: размеры скрытых слоёв, число голов внимания, формальные формулы параметров, точные размеры файлов весов под разные кванты."
     hint_en: "Dry mathematics and model specifications: hidden layer sizes, attention head counts, formal parameter formulas, exact weight file sizes across quants."
     when_ru: "Нужна точная таблица характеристик модели."
     when_en: "Need an exact table of model specifications."
-    search_directive_ru: "Поисковые запросы нацелены строго на официальные модельные карты (Model Cards), технические отчеты (ArXiv papers), точные спецификации слоев, размерности векторов, размеры файлов весов GGUF/AWQ."
-    search_directive_en: "Target search queries strictly at official Model Cards, technical ArXiv preprints, exact layer dimensions, vector sizes, and GGUF/AWQ weight file sizes."
+    search_directive: "Target search queries strictly at official Model Cards, technical ArXiv preprints, exact layer dimensions, vector sizes, and GGUF/AWQ weight file sizes."
     report_directive_ru: "Сухая спецификация архитектуры и параметров: сводная таблица скрытых слоев, голов внимания, точных формул параметров модели и размеров файлов весов под разные уровни квантования без субъективных оценок качества генерации."
     report_directive_en: "Dry specification of architecture and parameters: summary table of hidden dimensions, attention heads, exact parameter count formulas, and weight file sizes across quantization tiers without subjective output quality ratings."
   Critical:
@@ -38,8 +48,7 @@ tones:
     hint_en: "Analyzes degradation: perplexity (PPL) increase on Q4/Q3 quants, loss of reasoning capability, attention degradation at 32k+ context, runtime bugs."
     when_ru: "Оценка рисков: сломается ли модель, если её зажать в 4 бита."
     when_en: "Risk assessment: evaluating if the model degrades when compressed to 4 bits."
-    search_directive_ru: "Поисковые запросы нацелены на деградацию качества: замеры перплексии (perplexity / PPL), ошибки рассуждений на квантах Q4/Q3, бенчмарки «иголка в стоге сена» (NIAH) на длинных контекстах (32k+), баги в PR/issues рантаймов (llama.cpp, vLLM)."
-    search_directive_en: "Target search queries at quality degradation: perplexity (PPL) spikes, reasoning loss on Q4/Q3 quants, Needle-In-A-Haystack (NIAH) failures at 32k+ context, and runtime bugs in vLLM/llama.cpp."
+    search_directive: "Target search queries at quality degradation: perplexity (PPL) spikes, reasoning loss on Q4/Q3 quants, Needle-In-A-Haystack (NIAH) failures at 32k+ context, and runtime bugs in vLLM/llama.cpp."
     report_directive_ru: "Аудит деградации и рисков сжатия: детальный анализ падения метрик качества (PPL), деградации внимания на длинном контексте, артефактов квантования и багов рантаймов при высокой нагрузке."
     report_directive_en: "Audit of quality degradation and compression risks: detailed breakdown of PPL degradation, loss of long-context recall, quantization artifacts, and runtime stability failure modes under concurrency."
   Explanatory:
@@ -47,8 +56,7 @@ tones:
     hint_en: "Breaks down mathematical mechanics: explains why in MLA the latent key/value vector c_t^KV is projected down and how this resolves memory bandwidth bottlenecks."
     when_ru: "Понять внутреннее устройство новой архитектуры трансформера."
     when_en: "Understand the inner workings of a new transformer architecture."
-    search_directive_ru: "Поисковые запросы нацелены на разбор математического аппарата, архитектурные диаграммы, формулы проекций векторов (MLA, MoE routing, RoPE), физический смысл сжатия KV-кэша."
-    search_directive_en: "Target search queries at mathematical foundations, architecture diagrams, projection vector formulas (MLA, MoE routing, RoPE), and memory bandwidth compression mechanics."
+    search_directive: "Target search queries at mathematical foundations, architecture diagrams, projection vector formulas (MLA, MoE routing, RoPE), and memory bandwidth compression mechanics."
     report_directive_ru: "Наглядный разбор математического аппарата и архитектурных концепций: объяснить устройство механизмов (MLA, MoE, RoPE), вывод ключевых математических формул, почему снимаются аппаратные узкие места (memory bandwidth bottleneck)."
     report_directive_en: "Clear breakdown of mathematical machinery and architecture fundamentals: explain how core mechanisms function (MLA, MoE, RoPE), derive key equations, and illustrate why hardware memory bandwidth bottlenecks are alleviated."
   Analytical:
@@ -56,8 +64,7 @@ tones:
     hint_en: "Hardware budget calculation: derives VRAM formula across context lengths (FP16 vs Q4 cache), models generation speed curves, calculates RAM offload."
     when_ru: "Планирование инференса под конкретную видеокарту (12 ГБ / H200)."
     when_en: "Planning inference workloads for specific GPU hardware (12 GB / H200)."
-    search_directive_ru: "Поисковые запросы нацелены на формулы расчёта VRAM, бенчмарки скорости генерации (tokens/sec) в зависимости от длины контекста, замеры VRAM при разном квантовании KV-кэша (FP16 vs Q8 vs Q4) и оффлоадинге."
-    search_directive_en: "Target search queries at VRAM sizing equations, throughput scaling benchmarks (tokens/sec) vs context length, KV cache memory footprint (FP16 vs Q8 vs Q4), and RAM offloading metrics."
+    search_directive: "Target search queries at VRAM sizing equations, throughput scaling benchmarks (tokens/sec) vs context length, KV cache memory footprint (FP16 vs Q8 vs Q4), and RAM offloading metrics."
     report_directive_ru: >
       Расчёт аппаратного бюджета инференса: математический вывод формулы VRAM в зависимости от длины контекста.
       ОБЯЗАТЕЛЬНОЕ ОГРАНИЧЕНИЕ: Вместо графиков обязательно приводить сводную таблицу «длина контекста → VRAM / tok/s» для различных квантов (FP16, Q8, Q4) плюс точную формулу.

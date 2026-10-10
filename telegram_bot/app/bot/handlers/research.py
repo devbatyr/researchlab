@@ -13,7 +13,7 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 from ...config import Settings
 from ...domain.models import ProgressSnapshot, ResearchRequest, RunRecord, RunStatus, Stage, generate_run_id
 from ...domain.profiles import get_profile
-from ...services.delivery import clip, escape_html, prepare_preview
+from ...services.delivery import clip, escape_html, prepare_preview, strip_yaml_frontmatter
 from ...services.runner import ResearchRunner
 from ...services.store import StoreService
 from ..keyboards import REPORT_TYPE_LABELS, get_config_keyboard
@@ -49,20 +49,28 @@ async def handle_query(
     if saved_prefs:
         prev_profile = saved_prefs.profile
         prev_report_type = saved_prefs.report_type
-        prev_tone = saved_prefs.tone
         prev_source = saved_prefs.source
     else:
         prev_cfg = user_configs.get(user_id, {})
         prev_profile = prev_cfg.get("profile", settings.default_research_profile)
         prev_report_type = prev_cfg.get("report_type", "detailed_report")
-        prev_tone = prev_cfg.get("tone", "Analytical")
         prev_source = prev_cfg.get("report_source", "web")
+
+    profile = get_profile(prev_profile)
+    prev_cfg = user_configs.get(user_id, {})
+    if prev_cfg.get("tone_manually_set"):
+        chosen_tone = prev_cfg.get("tone", profile.get("recommended_tone", "Analytical"))
+        tone_manually_set = True
+    else:
+        chosen_tone = profile.get("recommended_tone", "Analytical")
+        tone_manually_set = False
 
     user_configs[user_id] = {
         "query": query,
         "profile": prev_profile,
         "report_type": prev_report_type,
-        "tone": prev_tone,
+        "tone": chosen_tone,
+        "tone_manually_set": tone_manually_set,
         "report_source": prev_source
     }
 
@@ -346,7 +354,7 @@ async def execute_research_flow(
             return
 
         # Success!
-        report_len = len(result.report_content.strip())
+        report_len = result.report_chars if result.report_chars > 0 else len(strip_yaml_frontmatter(result.report_content).strip())
         rel_artifacts = {
             ext: os.path.relpath(p, settings.outputs_dir)
             for ext, p in result.organized_files.items()

@@ -171,7 +171,24 @@ class ResearchRunner:
                             return f.read()
                     report_md_content = await asyncio.to_thread(_read)
 
-                    # Prepend YAML frontmatter if not already present
+                # Validate quality on body BEFORE prepending YAML metadata (P22)
+                raw_chars = len(report_md_content.strip())
+                ok, err = check_report_quality(report_md_content, min_chars=self.settings.min_report_chars)
+                if not ok:
+                    return RunResult(
+                        success=False,
+                        status=RunStatus.FAILED,
+                        error_type="QualityValidationError",
+                        error_message=err or "Отчёт не прошёл проверку качества",
+                        report_content=report_md_content,
+                        organized_files=organized_files,
+                        raw_paths=file_paths,
+                        duration_s=time.time() - start_time,
+                        report_chars=raw_chars,
+                    )
+
+                # Prepend YAML frontmatter if not already present (only for validated reports)
+                if report_md_path and os.path.exists(report_md_path):
                     if not report_md_content.strip().startswith("---"):
                         duration = int(time.time() - start_time)
                         models_dict = {
@@ -198,27 +215,14 @@ class ResearchRunner:
                                 f.write(report_md_content)
                         await asyncio.to_thread(_write)
 
-                # Validate quality
-                ok, err = check_report_quality(report_md_content, min_chars=self.settings.min_report_chars)
-                if not ok:
-                    return RunResult(
-                        success=False,
-                        status=RunStatus.FAILED,
-                        error_type="QualityValidationError",
-                        error_message=err or "Отчёт не прошёл проверку качества",
-                        report_content=report_md_content,
-                        organized_files=organized_files,
-                        raw_paths=file_paths,
-                        duration_s=time.time() - start_time
-                    )
-
                 return RunResult(
                     success=True,
                     status=RunStatus.COMPLETED,
                     report_content=report_md_content,
                     organized_files=organized_files,
                     raw_paths=file_paths,
-                    duration_s=time.time() - start_time
+                    duration_s=time.time() - start_time,
+                    report_chars=raw_chars,
                 )
 
         except asyncio.CancelledError:

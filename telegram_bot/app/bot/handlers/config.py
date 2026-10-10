@@ -56,6 +56,8 @@ async def cb_set_profile(
     cfg = user_configs.setdefault(user_id, {})
     cfg["profile"] = profile_id
     profile = get_profile(profile_id)
+    cfg["tone"] = profile.get("recommended_tone", "Analytical")
+    cfg["tone_manually_set"] = False
     query = cfg.get("query", "")
 
     await _persist_prefs(store, user_id, cfg, settings.default_research_profile)
@@ -124,6 +126,7 @@ async def cb_cycle_tone(
     cur = cfg.get("tone", "Analytical")
     idx = (tones_cycle.index(cur) + 1) % len(tones_cycle) if cur in tones_cycle else 0
     cfg["tone"] = tones_cycle[idx]
+    cfg["tone_manually_set"] = True
     await _persist_prefs(store, user_id, cfg, settings.default_research_profile)
     await callback.message.edit_reply_markup(reply_markup=get_config_keyboard(cfg))
     await callback.answer()

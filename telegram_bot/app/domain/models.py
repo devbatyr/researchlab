@@ -196,3 +196,4 @@ class RunResult:
     organized_files: Dict[str, str] = field(default_factory=dict)
     raw_paths: Dict[str, str] = field(default_factory=dict)
     duration_s: float = 0.0
+    report_chars: int = 0

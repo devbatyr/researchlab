@@ -22,16 +22,54 @@ focus_areas_en:
   - "Performance limits and trade-offs: empirical throughput ceiling, Write/Read Amplification, NVMe wear, context switch overhead, and lock contention."
   - "Node resource profile: memory (off-heap vs heap, jemalloc/mimalloc allocators, GC/ZGC/Rust RAII), CPU saturation, kernel socket buffer sizing."
   - "Behavior under stress: backpressure, degradation under queue saturation, file descriptor and memory leaks, known kernel and runtime bugs (STRICTLY without fabricating external links)."
-base_subquery_guidance_ru: "Фокусируй поисковые запросы строго на изолированном внутреннем устройстве компонентов: модель многопоточности, структуры данных в памяти, накладные расходы системных вызовов epoll vs io_uring, профиль аллокации jemalloc/mimalloc, пределы zero-copy, замеры задержки P99, пакетирование и механизмы backpressure, закрытые issues на GitHub и баги падения ядра. ЗАПРЕЩЕНО искать сквозные топологии или внешнюю интеграцию."
-base_subquery_guidance_en: "Focus search queries strictly on isolated component internals: threading model, memory layout, epoll vs io_uring syscall overhead, jemalloc/mimalloc allocation profile, zero-copy limits, p99 latency benchmarks, batch sizing, backpressure mechanics, known GitHub issues, and kernel crash bugs. DO NOT query for end-to-end multi-tier pipeline architectures or arbitrary integration topologies."
+base_subquery_guidance: "Focus search queries strictly on isolated component internals: threading model, memory layout, epoll vs io_uring syscall overhead, jemalloc/mimalloc allocation profile, zero-copy limits, p99 latency benchmarks, batch sizing, backpressure mechanics, known GitHub issues, and kernel crash bugs. DO NOT query for end-to-end multi-tier pipeline architectures or arbitrary integration topologies."
+report_requirements_ru: |
+  Требования к отчету:
+  - КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО проектировать сквозную архитектуру системы, придумывать топологию связей узлов или давать рекомендации по интеграции компонентов между собой.
+  - Отдавай СТРОГО сырые технические факты, эмпирически доказанные лимиты масштабирования и эксплуатационные риски отдельных узлов для последующей передачи внешнему Архитектору.
+  - Обязательна сводная сравнительная таблица характеристик изолированных компонентов с верифицированными метриками (Latency P99, Throughput Ceiling, Memory Overhead per client/connection, Buffer Limits).
+  - Ссылайся только на первичные источники: официальная документация, исходный код, закрытые issues в GitHub, инженерные блоги создателей.
+  - Твой фокус — СТРОГО на характеристиках и лимитах ИЗОЛИРОВАННЫХ компонентов:
+    * Пределы пропускной способности (throughput ceiling) и точка насыщения (saturation threshold).
+    * Профиль потребления памяти (heap vs off-heap, buffers, fragmentation) и аллокации CPU.
+    * Модель многопоточности и асинхронности рантайма (thread-per-core, event loop, worker pool, cooperative scheduling).
+    * Протокольные накладные расходы и ограничения форматов сериализации.
+    * Лимиты буферизации, требования к размеру пачек (batch sizing) и задержке (linger/flush latency).
+    * Поведение при перегрузке, профили деградации и механизмы backpressure.
+    * Известные точки отказа (single points of failure, crash bugs, memory leaks) и эксплуатационные риски.
+  - Декомпозиция на уровне архитектуры ОС и рантайма при отсутствии верифицированных бенчмарков:
+    * Потоковая модель (OS threads vs green tasks / async runtime).
+    * Лимиты ресурсов ядра Linux (ulimit -n, kernel.threads-max, sysctl fs.file-max).
+    * Буферы сокетов ядра (net.ipv4.tcp_rmem, tcp_wmem), накладные расходы на TLS-сессию и дескриптор сокета.
+    * Поведение при насыщении и backpressure.
+  - Разделение обертки и корневого ядра (FFI vs Core Attribution): при анализе библиотек-оберток (FFI / bindings) строго разграничивай проблемы и баги самого крейта/обертки и корневого C/C++ ядра. При цитировании issues/PR указывай точный репозиторий и корень проблемы.
+report_requirements_en: |
+  Report Requirements:
+  - CATEGORICALLY FORBIDDEN from designing end-to-end system architectures, inventing node topologies, or recommending inter-component integration glue.
+  - Output STRICTLY raw technical facts, empirically proven scaling limits, and operational risks of individual nodes for handoff to a downstream Architect.
+  - Mandatory comparative matrix of isolated component metrics (Latency P99, Throughput Ceiling, Memory Overhead per client/connection, Buffer Limits).
+  - Reference only primary sources: official documentation, source code, closed GitHub issues, creators' engineering blogs.
+  - Your focus is STRICTLY on characteristics and boundaries of ISOLATED components:
+    * Throughput ceilings and saturation thresholds.
+    * Memory consumption profiles (heap vs off-heap, buffers, fragmentation) and CPU allocation costs.
+    * Threading and asynchronous runtime models (thread-per-core, event loops, worker pools, cooperative scheduling).
+    * Protocol overhead and serialization format limits.
+    * Buffering constraints, batch sizing requirements, and flush/linger latency trade-offs.
+    * Behavior under saturation, degradation profiles, and backpressure mechanisms.
+    * Proven single points of failure, crash bugs, memory leaks, and operational risks.
+  - Decomposition at OS & runtime level when empirical benchmarks are absent:
+    * Threading model (OS threads / pthread vs Tokio green tasks / cooperative multitasking).
+    * Linux kernel resource limits (ulimit -n, kernel.threads-max, sysctl fs.file-max).
+    * Kernel socket buffers (net.ipv4.tcp_rmem, tcp_wmem), TLS session memory footprint, socket descriptor overhead.
+    * Degradation profile under saturation and backpressure handling.
+  - FFI vs Core Attribution: when evaluating wrapper crates/bindings, strictly distinguish issues in the wrapper crate from bugs in the underlying C/C++ core library. When citing issues or PRs, indicate whether the root cause is in the native C runtime or the wrapper layer.
 tones:
   Objective:
     hint_ru: "Выдаёт сухую спецификацию: перечень системных вызовов (epoll_wait vs io_uring_enter), структуры данных ядерных буферов, формальные ограничения ядра Linux. Без оценочных суждений."
     hint_en: "Produces a dry specification: catalog of syscalls (epoll_wait vs io_uring_enter), kernel buffer data structures, formal Linux kernel constraints. No evaluative judgments."
     when_ru: "Нужна чистая техническая справка без авторских выводов."
     when_en: "A pure technical reference without subjective conclusions is needed."
-    search_directive_ru: "Поисковые запросы нацелены строго на официальную документацию ядра Linux, страницы man (man-pages: epoll, io_uring, socket), структуры данных ядра (struct io_uring_sqe, ring buffers) и формальные спецификации системных интерфейсов. Избегай поиска субъективных статей и мнений."
-    search_directive_en: "Target search queries strictly at official Linux kernel documentation, man pages (epoll, io_uring, socket), kernel data structures (struct io_uring_sqe, ring buffers), and formal system interface specifications. Avoid searching for subjective opinion pieces."
+    search_directive: "Target search queries strictly at official Linux kernel documentation, man pages (epoll, io_uring, socket), kernel data structures (struct io_uring_sqe, ring buffers), and formal system interface specifications. Avoid searching for subjective opinion pieces."
     report_directive_ru: "Формировать сухую строгую спецификацию: полный перечень системных вызовов, ядерных структур данных и формальных системных ограничений. Исключить любые оценочные суждения, субъективные рекомендации и авторские выводы."
     report_directive_en: "Produce a dry, rigorous specification: comprehensive catalog of syscalls, kernel data structures, and formal system boundaries. Exclude all evaluative judgments, subjective recommendations, and author conclusions."
   Critical:
@@ -39,8 +77,7 @@ tones:
     hint_en: "Finds failure points: file descriptor leaks, deadlocks, kernel panics on IORING_OP_POLL_ADD, seccomp issues in Docker, degradation during context switching."
     when_ru: "Аудит надёжности перед деплоем."
     when_en: "Reliability audit before deployment."
-    search_directive_ru: "Поисковые запросы нацелены на поиск точек отказа, crash bugs, memory leaks, дедлоков, утечек файловых дескрипторов, багов в закрытых и открытых GitHub issues, kernel panic, регрессий производительности и несовместимостей (seccomp, cgroups)."
-    search_directive_en: "Target search queries at failure modes, crash bugs, memory leaks, deadlocks, file descriptor leaks, closed and open GitHub issues, kernel panics, performance regressions, and container runtime incompatibilities (seccomp, cgroups)."
+    search_directive: "Target search queries at failure modes, crash bugs, memory leaks, deadlocks, file descriptor leaks, closed and open GitHub issues, kernel panics, performance regressions, and container runtime incompatibilities (seccomp, cgroups)."
     report_directive_ru: "Жёсткий аудит надежности: детально разобрать точки отказа, утечки ресурсов (FD, память, сокеты), дедлоки, поведение при падении узлов, граничные условия и известные баги рантайма/ядра при пиковых нагрузках."
     report_directive_en: "Rigorous reliability audit: thoroughly dissect single points of failure, resource leaks (FD, memory, sockets), deadlocks, behavior during node failure, boundary conditions, and known runtime/kernel crash bugs under peak load."
   Explanatory:
@@ -48,8 +85,7 @@ tones:
     hint_en: "Explains process mechanics: how io_uring uses shared ring buffers between user-space and kernel-space, why syscall overhead vanishes, and submission/completion queue mechanics."
     when_ru: "Нужно разобраться в новой концепции с нуля и понять механику."
     when_en: "Understand a new concept from scratch and grasp the mechanics."
-    search_directive_ru: "Поисковые запросы нацелены на объяснение внутренней механики, архитектурных диаграмм, низкоуровневого взаимодействия user-space и kernel-space, принципов работы очередей и протоколов."
-    search_directive_en: "Target search queries at internal mechanics explanations, architectural diagrams, low-level user-space/kernel-space interaction, and queue/protocol operating principles."
+    search_directive: "Target search queries at internal mechanics explanations, architectural diagrams, low-level user-space/kernel-space interaction, and queue/protocol operating principles."
     report_directive_ru: "Подробный разбор физики процессов и внутренней механики: как устроено взаимодействие компонентов, почему выбраны конкретные структуры данных (shared ring buffers, zero-copy), как работают очереди и алгоритмы."
     report_directive_en: "Detailed breakdown of underlying mechanics and physical processes: explain step-by-step how components interact, why specific data structures are chosen (shared ring buffers, zero-copy), and how queues and algorithms work."
   Analytical:
@@ -57,7 +93,6 @@ tones:
     hint_en: "Dissects trade-offs: builds a P99 latency matrix, compares throughput across packet sizes, balances memory overhead against debugging complexity."
     when_ru: "Выбор решения между технологиями A и B."
     when_en: "Selecting between technologies A and B."
-    search_directive_ru: "Поисковые запросы нацелены на прямое сравнение альтернатив: бенчмарки throughput vs latency P99 при разных размерах сообщений/батчей, накладные расходы памяти на соединение, trade-offs и профили ресурсов."
-    search_directive_en: "Target search queries at direct comparative alternatives: throughput vs P99 latency benchmarks across message/batch sizes, memory overhead per connection, trade-offs, and resource profiles."
+    search_directive: "Target search queries at direct comparative alternatives: throughput vs P99 latency benchmarks across message/batch sizes, memory overhead per connection, trade-offs, and resource profiles."
     report_directive_ru: "Глубокий анализ архитектурных компромиссов (trade-offs): свести характеристики в сопоставительную матрицу, сравнить throughput и латентность P99, сопоставить накладные расходы памяти, процессора и эксплуатационную сложность."
     report_directive_en: "Deep analysis of architectural trade-offs: synthesize metrics into a comparative matrix, compare throughput and P99 latency, and balance memory and CPU overhead against operational/debugging complexity."
