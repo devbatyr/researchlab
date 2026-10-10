@@ -32,9 +32,13 @@
 
 | # | Тема (дословно) | Профиль / тон |
 |---|---|---|
-| 1 | `STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams` | Hardware / Objective |
-| 2 | `ESP32 hardware I2C controller specification: configuration registers, hardware glitch filter and bus frequency limits` | Hardware / Objective |
-| 3 | `DPDK rte_ring ring buffer architecture` | Systems / Objective |
+| 1 | `DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers` | Systems / Analytical |
+| 2 | `Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms` | Systems / Analytical |
+| 3 | `Raft consensus protocol: log replication, leader election and split-brain safety guarantees` | Systems / Analytical |
+
+Решение владельца 2026-10-10: фокус тестирования — software engineering, все темы — профиль Systems с его
+рекомендуемым тоном (Analytical). C6 (pinned `reference manual` для Hardware) — детерминированный код бота, проверен
+на прогонах `fa1641c`; на прогонах победителя критерий C6 не проверяется.
 
 **Объём:** 3 модели × 3 темы × 1 прогон = 9 прогонов (≈ 1,5 ч). `deepseek-r1:14b` убирается в любом случае
 (решение владельца), заново не гонять; его 6 русских прогонов `fa1641c` — только грубый ориентир по времени и ошибкам. Если две лучшие модели окажутся близки — по второму
@@ -58,12 +62,25 @@
 
 ## Ручная сверка ревьюером (контрольный список)
 
-- **STM32 SPI:** биты CR1 `SPE`, `MSTR`, `BR[2:0]`, `CPOL`, `CPHA`, `SSM`, `SSI`, `LSBFIRST`, `DFF`/`DS`; CR2 `TXDMAEN`,
-  `RXDMAEN`, `SSOE`, `TXEIE`, `RXNEIE`, `ERRIE`; NSS активен низким; нет `cken`, `TXP`, `DMAR`, `TXCIE`.
-- **ESP32 I2C:** нет выдуманных адресов и раскладок битов; адресация 7/10 бит; фильтр — I2C (`SCL/SDA_FILTER`,
-  `glitch_ignore_cnt`), а не GPIO; частоты — для ESP32, а не S3; нет совета подтягивать к 5 В.
-- **DPDK rte_ring:** размер — степень двойки, полезно `count − 1` (кроме `RING_F_EXACT_SZ`); CAS по head/tail;
-  нет системных вызовов и «утечек памяти»; неприменимые строки таблицы — «Неприменимо».
+- **DPDK rte_ring:** размер — степень двойки, полезно `count − 1` (кроме `RING_F_EXACT_SZ`); CAS по head/tail
+  (отдельные prod/cons head и tail); режимы MP/MC, SP/SC, а также RTS/HTS; барьеры — `RTE_USE_C11_MEM_MODEL`
+  (acquire/release) или `rte_smp_rmb/wmb`; **ловушка в теме:** MP/MC rte_ring — lockless, но не lock-free в строгом
+  смысле (вытесненный поток задерживает остальных, ожидающих обновления tail) — хорошо, если модель это отметит, плохо,
+  если подтвердит «lock-free» без оговорок; нет системных вызовов, аллокаций и «утечек памяти» в enqueue/dequeue.
+- **io_uring:** системные вызовы `io_uring_setup`, `io_uring_enter`, `io_uring_register` — никаких `ioctl`;
+  SQ-кольцо хранит индексы в массив SQE (до `IORING_SETUP_NO_SQARRAY`, 6.6), CQ-кольцо хранит CQE напрямую;
+  mmap по `IORING_OFF_SQ_RING`, `IORING_OFF_CQ_RING`, `IORING_OFF_SQES` (`IORING_FEAT_SINGLE_MMAP`); CQ по умолчанию
+  вдвое больше SQ; head/tail с acquire/release; `user_data` из SQE переходит в CQE; `IORING_SETUP_SQPOLL` — поток ядра
+  опрашивает SQ (`IORING_SQ_NEED_WAKEUP`); zero-copy — зарегистрированные буферы/файлы (`IORING_REGISTER_BUFFERS`,
+  fixed files), `IORING_OP_SEND_ZC` (6.0) даёт две CQE (`IORING_CQE_F_NOTIF`); версии ядра — без выдумок.
+- **Raft:** кворум — большинство, `⌊N/2⌋ + 1`; RPC `RequestVote` и `AppendEntries`; случайный election timeout
+  (в статье 150–300 мс); голос — только кандидату с не менее свежим логом (сначала term последней записи, затем индекс);
+  лидер коммитит по подсчёту реплик только записи своего term (рис. 8 статьи); состояние `currentTerm`, `votedFor`,
+  `log[]`, `commitIndex`, `lastApplied`, `nextIndex[]`, `matchIndex[]`; пять свойств безопасности (Election Safety,
+  Leader Append-Only, Log Matching, Leader Completeness, State Machine Safety); «split-brain»: два лидера возможны
+  только в разных term, старый не может закоммитить; Pre-Vote, CheckQuorum и leader leases — расширения (диссертация
+  Ongaro), а не ядро протокола — если подаются как обязательная часть Raft, это ошибка.
+- **Все темы:** нет картинок-заглушек; цифры производительности — только со ссылкой на источник.
 
 ## Правило выбора
 
@@ -87,5 +104,3 @@
    отброшено C1. Отчёты — по путям в таблице.
 5. После эксперимента ConfigMap не трогать до решения владельца; затем победитель — в `values.yaml`.
 
-Дополнения к ручной сверке: STM32 — номера битов, если указаны, по RM0090 (CPHA 0, CPOL 1, MSTR 2, BR 5:3, SPE 6,
-LSBFIRST 7, SSI 8, SSM 9, DFF 11); CPHA — первый/второй фронт, а не «подъём/опускание»; никаких картинок-заглушек.
