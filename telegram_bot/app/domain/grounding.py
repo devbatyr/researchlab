@@ -153,7 +153,7 @@ COUNTABLE_UNITS: Set[str] = {
 }
 
 _HEX_REGEX = re.compile(r"\b0x[0-9a-fA-F]+\b")
-_BACKTICK_REGEX = re.compile(r"`([a-zA-Z0-9_]{2,})`")
+_BACKTICK_REGEX = re.compile(r"`([a-zA-Z0-9_]{2,})(?:\([^`]*\))?`")
 _UPPERCASE_WORD_REGEX = re.compile(r"\b[A-Z][A-Z0-9_]{1,}[A-Z0-9]\b")
 _MEASUREMENT_REGEX = re.compile(
     r"\b((?:\d{1,3}(?:[ \xa0,]\d{3})+|\d+(?:[.,]\d+)?))\s*"
@@ -166,6 +166,26 @@ _MEASUREMENT_REGEX = re.compile(
     r"[MМkKкК]?pps|[MМkKкК]?ops/s|ops/s|cycles/op|cycles?|цикл(?:ов|а)?|такт(?:ов|а)?)\b|%)",
     re.IGNORECASE,
 )
+_CJK_FRAG_REGEX = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]+")
+
+CHIP_OR_SYSTEM_ANCHORS: Set[str] = {
+    "STM32", "ESP32", "ESP8266", "DPDK", "I2C", "SPI", "UART", "USART",
+    "CAN", "USB", "DMA", "GPIO", "RING", "RTE_RING", "MCU", "CR1", "CR2",
+}
+
+
+def count_cjk_fragments(text: str) -> int:
+    """Count continuous CJK/Hangul character fragments in text (Rule C2)."""
+    if not text:
+        return 0
+    return len(_CJK_FRAG_REGEX.findall(text))
+
+
+def mark_cjk_fragments(text: str) -> str:
+    """Mark remaining CJK fragments with inline warning marker (Rule C2)."""
+    if not text:
+        return text
+    return _CJK_FRAG_REGEX.sub(r"\g<0> ⚠️[CJK]", text)
 
 
 @dataclass
@@ -216,6 +236,7 @@ def strip_grounding_annotations(text: str) -> str:
     cleaned = re.sub(r"> ⚠️ \*\*Проверка фактов:\*\*.*?\n\n", "", text, flags=re.DOTALL)
     # Remove inline markers
     cleaned = re.sub(r"\s*⚠️\[не найдено в источниках\]", "", cleaned)
+    cleaned = re.sub(r"\s*⚠️\[CJK\]", "", cleaned)
     return cleaned
 
 
@@ -239,7 +260,7 @@ def extract_verifiable_facts_with_context(
         seen.add(cleaned)
         facts.append((cleaned, ftype, nearby_ids))
 
-    # Line-by-line pass to correlate measurements with nearby identifiers
+    # Line-by-line pass to correlate measurements and hex with nearby identifiers
     lines = cleaned_text.splitlines()
     for line in lines:
         line_ids: List[str] = []
@@ -251,16 +272,22 @@ def extract_verifiable_facts_with_context(
             tok = m.group(0)
             if len(tok) >= 3 and tok.upper() not in STOP_WORDS:
                 line_ids.append(tok)
+        for anchor in CHIP_OR_SYSTEM_ANCHORS:
+            if re.search(rf"\b{anchor}\b", line, re.IGNORECASE) and anchor not in line_ids:
+                line_ids.append(anchor)
+
+        # Rule C5: Hex addresses / values in this line
+        # Exclude hex shorter than 3 hex digits (e.g. 0x00, 0x1) from verifiable facts
+        for m in _HEX_REGEX.finditer(line):
+            hex_val = m.group(0)
+            if len(hex_val[2:]) >= 3:
+                add_fact(hex_val, FactType.HEX, line_ids)
 
         # Measurements in this line
         for m in _MEASUREMENT_REGEX.finditer(line):
             add_fact(m.group(0), FactType.MEASUREMENT, line_ids)
 
-    # 1. Hex addresses / values
-    for m in _HEX_REGEX.finditer(cleaned_text):
-        add_fact(m.group(0), FactType.HEX, [])
-
-    # 2. Backtick code identifiers (e.g. `I2C_CLK`, `cken`)
+    # 2. Backtick code identifiers and function names (Rule C4: `func()` -> `func`)
     for m in _BACKTICK_REGEX.finditer(cleaned_text):
         token = m.group(1)
         if not token.isdigit():
@@ -311,14 +338,34 @@ def is_fact_in_context(
     if not context_text:
         return False
 
+    def _check_anchor_proximity(spans: List[Tuple[int, int]]) -> bool:
+        """Rule C5: require at least one identifier or chip name within ± 200 chars in context."""
+        if not nearby_identifiers:
+            return True
+        valid_anchors = [a for a in nearby_identifiers if len(a) >= 2]
+        if not valid_anchors:
+            return True
+        for start_pos, end_pos in spans:
+            w_start = max(0, start_pos - 200)
+            w_end = min(len(context_text), end_pos + 200)
+            window = context_text[w_start:w_end]
+            for a in valid_anchors:
+                if re.search(rf"\b{re.escape(a)}\b", window, re.IGNORECASE):
+                    return True
+        return False
+
     if ftype == FactType.HEX:
         hex_clean = fact.lower()
-        if re.search(rf"\b{re.escape(hex_clean)}\b", context_text, re.IGNORECASE):
-            return True
         val_only = hex_clean[2:]
-        if len(val_only) >= 4 and re.search(rf"\b{re.escape(val_only)}\b", context_text, re.IGNORECASE):
-            return True
-        return False
+        spans: List[Tuple[int, int]] = []
+        for m in re.finditer(rf"\b{re.escape(hex_clean)}\b", context_text, re.IGNORECASE):
+            spans.append((m.start(), m.end()))
+        if not spans and len(val_only) >= 4:
+            for m in re.finditer(rf"\b{re.escape(val_only)}\b", context_text, re.IGNORECASE):
+                spans.append((m.start(), m.end()))
+        if not spans:
+            return False
+        return _check_anchor_proximity(spans)
 
     if ftype == FactType.REGISTER_BIT:
         pattern = rf"\b{re.escape(fact)}\b"
@@ -338,7 +385,9 @@ def is_fact_in_context(
             pat = rf"\b{num_re}\s*%"
         else:
             pat = rf"(?<!\w){num_re}[\s\-]*{unit_pat}(?![a-zA-Z0-9])"
-        if re.search(pat, context_text, re.IGNORECASE):
+
+        direct_spans = [(m.start(), m.end()) for m in re.finditer(pat, context_text, re.IGNORECASE)]
+        if direct_spans and _check_anchor_proximity(direct_spans):
             return True
 
         # 2. Countable units rule (B2): proximity to nearby identifier in context
@@ -363,12 +412,17 @@ def is_fact_in_context(
         }
         if unit in freq_mult:
             hz = val * freq_mult[unit]
-            if hz >= 1000 and re.search(rf"\b{int(hz)}\b", context_text):
-                return True
-            if hz >= 1000 and re.search(rf"\b{hz/1e3:g}\s*(?:khz|кГц)\b", context_text, re.IGNORECASE):
-                return True
-            if hz >= 1e6 and re.search(rf"\b{hz/1e6:g}\s*(?:mhz|МГц)\b", context_text, re.IGNORECASE):
-                return True
+            if hz >= 1000:
+                s1 = [(m.start(), m.end()) for m in re.finditer(rf"\b{int(hz)}\b", context_text)]
+                if s1 and _check_anchor_proximity(s1):
+                    return True
+                s2 = [(m.start(), m.end()) for m in re.finditer(rf"\b{hz/1e3:g}\s*(?:khz|кГц)\b", context_text, re.IGNORECASE)]
+                if s2 and _check_anchor_proximity(s2):
+                    return True
+            if hz >= 1e6:
+                s3 = [(m.start(), m.end()) for m in re.finditer(rf"\b{hz/1e6:g}\s*(?:mhz|МГц)\b", context_text, re.IGNORECASE)]
+                if s3 and _check_anchor_proximity(s3):
+                    return True
 
         # Data rate
         rate_mult = {
@@ -379,11 +433,15 @@ def is_fact_in_context(
         }
         if unit in rate_mult:
             bps = val * rate_mult[unit]
-            if bps >= 1000 and re.search(rf"\b{int(bps)}\b", context_text):
+            if bps >= 1000:
+                s1 = [(m.start(), m.end()) for m in re.finditer(rf"\b{int(bps)}\b", context_text)]
+                if s1 and _check_anchor_proximity(s1):
+                    return True
+            s2 = [(m.start(), m.end()) for m in re.finditer(rf"\b{bps/1e3:g}\s*(?:kbps|kbit/s|кбит/с)\b", context_text, re.IGNORECASE)]
+            if s2 and _check_anchor_proximity(s2):
                 return True
-            if re.search(rf"\b{bps/1e3:g}\s*(?:kbps|kbit/s|кбит/с)\b", context_text, re.IGNORECASE):
-                return True
-            if re.search(rf"\b{bps/1e6:g}\s*(?:mbps|mbit/s|мбит/с)\b", context_text, re.IGNORECASE):
+            s3 = [(m.start(), m.end()) for m in re.finditer(rf"\b{bps/1e6:g}\s*(?:mbps|mbit/s|мбит/с)\b", context_text, re.IGNORECASE)]
+            if s3 and _check_anchor_proximity(s3):
                 return True
 
         # Resistance
@@ -394,12 +452,17 @@ def is_fact_in_context(
         }
         if unit in res_mult:
             ohm = val * res_mult[unit]
-            if ohm >= 1000 and re.search(rf"\b{int(ohm)}\b", context_text):
+            if ohm >= 1000:
+                s1 = [(m.start(), m.end()) for m in re.finditer(rf"\b{int(ohm)}\b", context_text)]
+                if s1 and _check_anchor_proximity(s1):
+                    return True
+            s2 = [(m.start(), m.end()) for m in re.finditer(rf"\b{ohm/1e3:g}\s*(?:kohm|k[ωΩ]|ком)\b", context_text, re.IGNORECASE)]
+            if s2 and _check_anchor_proximity(s2):
                 return True
-            if re.search(rf"\b{ohm/1e3:g}\s*(?:kohm|k[ωΩ]|ком)\b", context_text, re.IGNORECASE):
-                return True
-            if unit in ("ком", "kohm", "kω") and re.search(rf"\b{val:g}\s*k\b", context_text, re.IGNORECASE):
-                return True
+            if unit in ("ком", "kohm", "kω"):
+                s3 = [(m.start(), m.end()) for m in re.finditer(rf"\b{val:g}\s*k\b", context_text, re.IGNORECASE)]
+                if s3 and _check_anchor_proximity(s3):
+                    return True
 
         return False
 
@@ -455,15 +518,16 @@ def verify_grounding(
 def annotate_report_with_grounding(
     report_md: str,
     ungrounded_facts: Sequence[str],
+    cjk_count_after: int = 0,
 ) -> str:
-    """Annotate report markdown with warning markers for ungrounded facts (Rule B4).
+    """Annotate report markdown with warning markers for ungrounded facts (Rule B4/C4).
 
     - Inserts inline `⚠️[не найдено в источниках]` only at FIRST OCCURRENCE of each fact.
-    - Handles bit slices `XX[n:m]` placing marker after bracket: `XX[n:m] ⚠️[...]`.
-    - Inserts top warning banner listing up to 20 ungrounded facts.
+    - Handles function calls `func()` and bit slices `XX[n:m]` placing marker after bracket.
+    - Inserts top warning banner listing ungrounded facts and CJK remainder.
     """
     clean_md = strip_grounding_annotations(report_md)
-    if not ungrounded_facts:
+    if not ungrounded_facts and cjk_count_after == 0:
         return clean_md
 
     marker = " ⚠️[не найдено в источниках]"
@@ -499,8 +563,8 @@ def annotate_report_with_grounding(
             if fact in marked:
                 continue
 
-            # 1. Backticks: `fact` or `fact[2:0]` -> `fact` marker
-            pattern_bt = rf"(`{re.escape(fact)}`(?:\[\d+(?::\d+)?\])?)"
+            # 1. Backticks: `fact`, `fact()` or `fact[2:0]` -> marker after closing backtick/bracket (C4)
+            pattern_bt = rf"(`{re.escape(fact)}(?:\([^`]*\))?`(?:\[\d+(?::\d+)?\])?)"
             if re.search(pattern_bt, cur):
                 cur, n = re.subn(pattern_bt, rf"\1{marker}", cur, count=1)
                 if n > 0:
@@ -534,24 +598,40 @@ def annotate_report_with_grounding(
     if len(ungrounded_facts) > 20:
         facts_str += f" (и ещё {len(ungrounded_facts) - 20})"
 
-    banner = (
-        f"> ⚠️ **Проверка фактов:** {len(ungrounded_facts)} значений не найдено "
-        f"в собранных источниках: {facts_str} (подробности помечены в тексте).\n\n"
-    )
+    cjk_suffix = f" Остаток CJK: {cjk_count_after} фрагм." if cjk_count_after > 0 else ""
+    if ungrounded_facts:
+        banner = (
+            f"> ⚠️ **Проверка фактов:** {len(ungrounded_facts)} значений не найдено "
+            f"в собранных источниках: {facts_str} (подробности помечены в тексте).{cjk_suffix}\n\n"
+        )
+    else:
+        banner = f"> ⚠️ **Проверка качества:**{cjk_suffix} (помечены в тексте).\n\n"
 
     return f"{frontmatter}{banner}{annotated_body}"
 
 
 def ensure_sources_section(report_md: str, sources: Sequence[str]) -> str:
-    """Ensure report contains a sources section; append deterministic list if missing."""
-    if not sources:
+    """Ensure report contains a sources section; append deterministic list if missing.
+
+    Recognizes standard Markdown headings as well as bold headings like `**Ссылки**` (Rule C4).
+    If multiple redundant sources sections are present, trims trailing duplicate sections.
+    """
+    sources_pattern = re.compile(
+        r"(?im)^(?:#{1,3}\s+|\*{2}\s*)(?:Источники|Ссылки|Список литературы|Список источников|"
+        r"Список использованных источников|References|Sources|Bibliography):?\*{0,2}\b"
+    )
+    matches = list(sources_pattern.finditer(report_md))
+    if len(matches) > 1:
+        second_start = matches[1].start()
+        prefix = report_md[:second_start].rstrip()
+        if prefix.endswith("---"):
+            prefix = prefix[:-3].rstrip()
+        report_md = prefix + "\n"
+
+    if sources_pattern.search(report_md):
         return report_md
 
-    sources_pattern = re.compile(
-        r"(?im)^#{1,3}\s+(?:Источники|Ссылки|Список литературы|Список источников|"
-        r"Список использованных источников|References|Sources|Bibliography)\b"
-    )
-    if sources_pattern.search(report_md):
+    if not sources:
         return report_md
 
     cleaned = report_md.rstrip()

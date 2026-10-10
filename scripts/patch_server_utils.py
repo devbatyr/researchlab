@@ -83,7 +83,7 @@ agent_new = """        self.headers = headers or {}
         self.research_costs = 0.0"""
 apply(agent_path, "patch_3_agent_init_role_lang", agent_old, agent_new)
 
-# 4. Patch ResearchConductor in researcher.py to inject subquery_guidance
+# 4. Patch ResearchConductor in researcher.py to inject subquery_guidance and headers
 researcher_path = "/usr/src/app/gpt_researcher/skills/researcher.py"
 researcher_old = """        outline = await plan_research_outline(
             query=query,
@@ -105,11 +105,37 @@ researcher_new = """        role_prompt = self.researcher.role
             parent_query=self.researcher.parent_query,
             report_type=self.researcher.report_type,
             cost_callback=self.researcher.add_costs,
+            headers=self.researcher.headers,
         )"""
 apply(researcher_path, "patch_4_researcher_subquery_guidance", researcher_old, researcher_new)
 
-# 5. Patch query_processing.py to pass role and subquery guidance to strategic LLM
+# 5. Patch query_processing.py to pass role, headers, and apply C1 & C6 filtering
 qp_path = "/usr/src/app/gpt_researcher/actions/query_processing.py"
+
+qp_import_old = "import json_repair"
+qp_import_new = "import json_repair\nimport re"
+apply(qp_path, "patch_5_import_re", qp_import_old, qp_import_new)
+
+qp_old_5a_sig = """async def plan_research_outline(
+    query: str,
+    search_results: List[Dict[str, Any]],
+    agent_role_prompt: str,
+    cfg: Config,
+    parent_query: str,
+    report_type: str,
+    cost_callback: callable = None,
+) -> List[str]:"""
+qp_new_5a_sig = """async def plan_research_outline(
+    query: str,
+    search_results: List[Dict[str, Any]],
+    agent_role_prompt: str,
+    cfg: Config,
+    parent_query: str,
+    report_type: str,
+    cost_callback: callable = None,
+    headers: Dict[str, Any] = None,
+) -> List[str]:"""
+apply(qp_path, "patch_5a_sig_plan_outline", qp_old_5a_sig, qp_new_5a_sig)
 
 qp_old_5a = """    sub_queries = await generate_sub_queries(
         query,
@@ -127,6 +153,7 @@ qp_new_5a = """    sub_queries = await generate_sub_queries(
         cfg,
         cost_callback,
         agent_role_prompt=agent_role_prompt,
+        headers=headers,
     )"""
 apply(qp_path, "patch_5a_plan_outline_agent_role", qp_old_5a, qp_new_5a)
 
@@ -146,6 +173,7 @@ qp_new_5b = """async def generate_sub_queries(
     cfg: Config,
     cost_callback: callable = None,
     agent_role_prompt: str = None,
+    headers: Dict[str, Any] = None,
 ) -> List[str]:"""
 apply(qp_path, "patch_5b_gen_sub_signature", qp_old_5b, qp_new_5b)
 
@@ -168,16 +196,8 @@ qp_new_5c = """    gen_queries_prompt = generate_search_queries_prompt(
         max_iterations=cfg.max_iterations or 3,
         context=context
     )
-    trm_hint = ""
-    query_lower = (query or "").lower()
-    if any(k in query_lower for k in ("stm32", "esp32", "spi", "i2c", "uart", "mcu", "controller", "контроллер", "регистр", "микроконтроллер")):
-        trm_hint = (
-            "\\n\\nSEARCH DIRECTIVE FOR HARDWARE TARGETS:\\n"
-            "Include terms like 'Technical Reference Manual', 'Reference Manual', or 'datasheet register' in search queries "
-            "to find official hardware register maps and technical reference manuals."
-        )
     subquery_msgs = []
-    role_content = f"{agent_role_prompt or ''}{trm_hint}".strip()
+    role_content = (agent_role_prompt or '').strip()
     if role_content:
         subquery_msgs.append({"role": "system", "content": role_content})
     subquery_msgs.append({"role": "user", "content": gen_queries_prompt})
@@ -199,6 +219,45 @@ qp_old_5e = """            messages=[{"role": "user", "content": gen_queries_pro
 qp_new_5e = """            messages=subquery_msgs,
                 temperature=cfg.temperature,"""
 apply(qp_path, "patch_5e_subquery_retry_2", qp_old_5e, qp_new_5e)
+
+qp_old_5f = "    return json_repair.loads(response)"
+qp_new_5f = """    raw_sub_queries = json_repair.loads(response)
+    if not isinstance(raw_sub_queries, list):
+        raw_sub_queries = [raw_sub_queries] if raw_sub_queries else []
+
+    # Rule C1 & C6: Deterministically discard CJK and Cyrillic subqueries, prepend pinned subqueries
+    sub_queries = []
+    _CJK_RE = re.compile(r"[\\u4e00-\\u9fff\\u3400-\\u4dbf\\u3000-\\u303f\\uff00-\\uffef\\uac00-\\ud7af]")
+    _CYR_RE = re.compile(r"[\\u0400-\\u04ff]")
+    for q in raw_sub_queries:
+        if isinstance(q, str):
+            q_clean = q.strip()
+            if q_clean and not _CJK_RE.search(q_clean) and not _CYR_RE.search(q_clean):
+                if q_clean not in sub_queries:
+                    sub_queries.append(q_clean)
+
+    pinned = (headers.get("pinned_subqueries") if headers else None) or []
+    for p in pinned:
+        if p and p not in sub_queries:
+            sub_queries.insert(0, p)
+
+    if len(sub_queries) < 3:
+        target_q = parent_query or query or ""
+        tokens = [t for t in re.findall(r"\\b[A-Za-z0-9_]+\\b", target_q) if not t.isdigit() and len(t) >= 2]
+        t_str = " ".join(tokens) if tokens else "system architecture"
+        fallbacks = [
+            f"{t_str} reference manual registers",
+            f"{t_str} technical reference manual architecture",
+            f"{t_str} implementation details specification",
+        ]
+        for fb in fallbacks:
+            if fb not in sub_queries:
+                sub_queries.append(fb)
+            if len(sub_queries) >= 3:
+                break
+
+    return sub_queries"""
+apply(qp_path, "patch_5f_c1_c6_filter_augment", qp_old_5f, qp_new_5f)
 
 # 6. Patch ReportGenerator in writer.py to ensure headers and agent_role_prompt are passed
 writer_path = "/usr/src/app/gpt_researcher/skills/writer.py"

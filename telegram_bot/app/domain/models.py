@@ -1,5 +1,6 @@
 import base64
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, IntEnum
@@ -76,6 +77,27 @@ class ResearchRequest:
     run_id: Optional[str] = None
 
     def to_gptr_payload(self, profile: Dict[str, Any], language: str) -> Dict[str, Any]:
+        headers: Dict[str, Any] = {
+            "profile_id": profile.get("id", self.profile_id),
+            "language": language,
+            "agent_name": profile.get("agent_name", ""),
+            "agent_role_prompt": profile.get("role_prompt", ""),
+            "subquery_guidance": profile.get("subquery_guidance", ""),
+            "report_instructions": profile.get("report_instructions", ""),
+        }
+        # Rule C6: Deterministic reference manual subqueries for Hardware profile
+        if profile.get("id", self.profile_id) == "hardware":
+            latin_tokens = [
+                tok for tok in re.findall(r"\b[A-Za-z0-9_]+\b", self.query)
+                if not tok.isdigit() and len(tok) >= 2
+            ]
+            if latin_tokens:
+                tokens_str = " ".join(latin_tokens)
+                headers["pinned_subqueries"] = [
+                    f"{tokens_str} reference manual registers",
+                    f"{tokens_str} technical reference manual",
+                ]
+
         return {
             "task": self.query,
             "report_type": self.report_type,
@@ -84,14 +106,7 @@ class ResearchRequest:
             "document_urls": [],
             "tone": self.tone,
             "query_domains": [],
-            "headers": {
-                "profile_id": profile.get("id", self.profile_id),
-                "language": language,
-                "agent_name": profile.get("agent_name", ""),
-                "agent_role_prompt": profile.get("role_prompt", ""),
-                "subquery_guidance": profile.get("subquery_guidance", ""),
-                "report_instructions": profile.get("report_instructions", ""),
-            },
+            "headers": headers,
         }
 
 

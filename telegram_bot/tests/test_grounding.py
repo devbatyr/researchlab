@@ -274,3 +274,61 @@ def test_ensure_sources_section_noop_when_present():
     result = ensure_sources_section(report, sources)
     assert "## Источники (собраны автоматически)" not in result
     assert "https://existing.org" in result
+
+
+def test_c4_function_extraction_and_bold_sources_section():
+    """Rule C4: `func()`, `func(args)` -> function name; bold sources heading recognized."""
+    report = """# Тестовый отчет
+Вызывается функция `i2c_set_filter()` и `gpio_set_direction(pin, mode)`.
+Также используется `valid_func()`.
+
+**Ссылки**
+1. https://example.com/manual
+"""
+    facts = dict(extract_verifiable_facts(report))
+    assert "i2c_set_filter" in facts
+    assert "gpio_set_direction" in facts
+    assert "valid_func" in facts
+
+    # Annotate report when i2c_set_filter is ungrounded
+    annotated = annotate_report_with_grounding(report, ["i2c_set_filter"])
+    assert "`i2c_set_filter()` ⚠️[не найдено в источниках]" in annotated
+
+    # Bold sources heading (**Ссылки**) must not produce duplicate sources section
+    result_sources = ensure_sources_section(report, ["https://example.com/auto"])
+    assert "## Источники (собраны автоматически)" not in result_sources
+    assert "**Ссылки**" in result_sources
+
+    # Check bold variant **Источники:**
+    report_bold_colon = "Текст\n\n**Источники:**\n1. https://src.org"
+    res_colon = ensure_sources_section(report_bold_colon, ["https://example.com/auto"])
+    assert "## Источники (собраны автоматически)" not in res_colon
+
+    # Check deduplication when both ## Ссылки and **Список литературы** exist
+    report_dual = (
+        "## Отчет\nСодержимое.\n\n"
+        "## Ссылки\n1. https://ref1.org\n\n---\n\n"
+        "**Список литературы**\n1. https://ref1.org\n"
+    )
+    res_dual = ensure_sources_section(report_dual, ["https://example.com/auto"])
+    assert "**Список литературы**" not in res_dual
+    assert "## Ссылки" in res_dual
+
+
+def test_c5_short_hex_and_proximity():
+    """Rule C5: short hex (< 3 digits) not verifiable; hex/measurement requires anchor proximity."""
+    # Short hex like 0x00, 0x1 must not be extracted
+    report = "Control Register = 0x00 по умолчанию, флаг 0x1, базовый адрес 0x3FF53000."
+    facts = dict(extract_verifiable_facts(report))
+    assert "0x00" not in facts
+    assert "0x1" not in facts
+    assert "0x3FF53000" in facts
+
+    # Proximity check in context:
+    # Anchor ESP32 in context must be within +- 200 chars of 0x3FF53000
+    context_close = "Configuration for ESP32 controller at 0x3FF53000 is verified."
+    context_far = "Unrelated chip config. " + ("A" * 300) + " Address is 0x3FF53000. " + ("B" * 300) + " Some mention of ESP32."
+
+    assert is_fact_in_context("0x3FF53000", FactType.HEX, context_close, nearby_identifiers=["ESP32"]) is True
+    assert is_fact_in_context("0x3FF53000", FactType.HEX, context_far, nearby_identifiers=["ESP32"]) is False
+

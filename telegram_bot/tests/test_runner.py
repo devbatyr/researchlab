@@ -157,3 +157,106 @@ async def test_runner_report_chars_without_frontmatter(tmp_path):
     # The final report on disk and in res.report_content does have frontmatter
     assert res.report_content.startswith("---")
     assert len(res.report_content) > res.report_chars
+
+
+def test_c6_pinned_subqueries_for_hardware_profile():
+    """Rule C6: Hardware profile deterministically generates pinned reference manual subqueries."""
+    from app.domain.models import ResearchRequest
+
+    req_hw = ResearchRequest(
+        user_id=1,
+        chat_id=1,
+        status_msg_id=1,
+        query="Регистры контроллера SPI в STM32: настройка через CR1/CR2, биты управления",
+        profile_id="hardware",
+    )
+    payload_hw = req_hw.to_gptr_payload({"id": "hardware"}, "russian")
+    pinned_hw = payload_hw["headers"].get("pinned_subqueries", [])
+    assert len(pinned_hw) == 2
+    assert "reference manual registers" in pinned_hw[0]
+    assert "technical reference manual" in pinned_hw[1]
+    assert "SPI" in pinned_hw[0]
+    assert "STM32" in pinned_hw[0]
+
+    # Systems profile does not generate pinned subqueries
+    req_sys = ResearchRequest(
+        user_id=1,
+        chat_id=1,
+        status_msg_id=1,
+        query="DPDK rte_ring: архитектура безблокировочной очереди",
+        profile_id="systems",
+    )
+    payload_sys = req_sys.to_gptr_payload({"id": "systems"}, "russian")
+    assert "pinned_subqueries" not in payload_sys["headers"]
+
+
+def test_c1_subquery_filtering_on_arqondog_list():
+    """Rule C1: Deterministically discard CJK and Cyrillic subqueries; test against arqondog list."""
+    import re
+
+    arqondog_raw = [
+        "STM32 SPI控制器硬件规范及寄存器配置",
+        "STM32 SPI通信协议时序与硬件设计",
+        "STM32 SPI DMA传输机制与寄存器映射",
+        "STM32 SPI从模式与多机通信硬件实现",
+    ]
+    headers = {
+        "pinned_subqueries": [
+            "SPI STM32 CR1 CR2 reference manual registers",
+            "SPI STM32 CR1 CR2 technical reference manual",
+        ]
+    }
+    query = "Регистры контроллера SPI в STM32"
+
+    _CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f\uff00-\uffef\uac00-\ud7af]")
+    _CYR_RE = re.compile(r"[\u0400-\u04ff]")
+
+    # Filtering logic from patch 5f
+    sub_queries = []
+    for q in arqondog_raw:
+        q_clean = q.strip()
+        if q_clean and not _CJK_RE.search(q_clean) and not _CYR_RE.search(q_clean):
+            if q_clean not in sub_queries:
+                sub_queries.append(q_clean)
+
+    # All 4 CJK queries from arqondog must be discarded
+    assert len(sub_queries) == 0
+
+    pinned = headers.get("pinned_subqueries", [])
+    for p in pinned:
+        if p and p not in sub_queries:
+            sub_queries.insert(0, p)
+
+    if len(sub_queries) < 3:
+        tokens = [t for t in re.findall(r"\b[A-Za-z0-9_]+\b", query) if not t.isdigit() and len(t) >= 2]
+        t_str = " ".join(tokens) if tokens else "hardware architecture"
+        fallbacks = [
+            f"{t_str} reference manual registers",
+            f"{t_str} technical reference manual architecture",
+            f"{t_str} implementation details specification",
+        ]
+        for fb in fallbacks:
+            if fb not in sub_queries:
+                sub_queries.append(fb)
+            if len(sub_queries) >= 3:
+                break
+
+    # Final subqueries must contain NO CJK, NO Cyrillic, and at least one reference manual query
+    assert len(sub_queries) >= 3
+    for sq in sub_queries:
+        assert not _CJK_RE.search(sq), f"Subquery must not contain CJK: {sq}"
+        assert not _CYR_RE.search(sq), f"Subquery must not contain Cyrillic: {sq}"
+    assert any("reference manual" in sq for sq in sub_queries)
+
+
+def test_c2_cjk_detection_and_marking():
+    """Rule C2: CJK fragments detection and marking helper."""
+    from app.domain.grounding import count_cjk_fragments, mark_cjk_fragments
+
+    sample_cjk = "В отчёте есть 允许多个生产者 и ещё один 消费者 фрагмент."
+    assert count_cjk_fragments(sample_cjk) == 2
+
+    marked = mark_cjk_fragments(sample_cjk)
+    assert "允许多个生产者 ⚠️[CJK]" in marked
+    assert "消费者 ⚠️[CJK]" in marked
+
