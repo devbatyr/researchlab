@@ -128,6 +128,34 @@ async def run_cli() -> None:
 
     result = await runner.run_task(req=req, on_progress=on_progress)
 
+    report_path = result.organized_files.get("md", "")
+    trace_path = result.organized_files.get("json", "")
+
+    # Subqueries and C1 dropped
+    trace_subqueries = []
+    trace_sources = []
+    c1_dropped = 0
+    if trace_path and os.path.exists(trace_path):
+        try:
+            with open(trace_path, "r", encoding="utf-8") as f:
+                tdata = json.load(f)
+            trace_content = tdata.get("content", {})
+            trace_subqueries = trace_content.get("subqueries", [])
+            trace_sources = trace_content.get("sources", [])
+            c1_dropped = trace_content.get("c1_dropped_subqueries", 0)
+            if not trace_subqueries:
+                for ev in tdata.get("events", []):
+                    d = ev.get("data", {})
+                    if d.get("key") == "subqueries" and isinstance(d.get("output"), list):
+                        trace_subqueries = d["output"]
+            if not trace_sources:
+                for ev in tdata.get("events", []):
+                    d = ev.get("data", {})
+                    if d.get("key") == "sources" and isinstance(d.get("output"), list):
+                        trace_sources = d["output"]
+        except Exception as e:
+            print(f"Error reading trace: {e}")
+
     if store:
         try:
             await store.update_run(
@@ -135,41 +163,20 @@ async def run_cli() -> None:
                 status=RunStatus.COMPLETED if result.success else RunStatus.FAILED,
                 stage=Stage.COMPLETED if result.success else Stage.IDLE,
                 finished_at=datetime.utcnow(),
-                sources=list(result.sources),
+                sources=list(trace_sources),
                 report_chars=len(result.report_content.strip()),
                 artifacts=result.organized_files,
-                quality=result.quality_info,
+                quality={"grounding": result.grounding},
                 error=result.error_message,
             )
         except Exception as e:
             print(f"Warning: Failed to update run in store: {e}")
 
     if result.success:
-        report_path = result.organized_files.get("md", "")
-        trace_path = result.organized_files.get("json", "")
-
         # Extract metrics
         report_text = result.report_content or ""
         chars_count = len(report_text.strip())
         duration_s = result.duration_s
-
-        # Subqueries and C1 dropped
-        trace_subqueries = []
-        c1_dropped = 0
-        if trace_path and os.path.exists(trace_path):
-            try:
-                with open(trace_path, "r", encoding="utf-8") as f:
-                    tdata = json.load(f)
-                trace_content = tdata.get("content", {})
-                trace_subqueries = trace_content.get("subqueries", [])
-                c1_dropped = trace_content.get("c1_dropped_subqueries", 0)
-                if not trace_subqueries:
-                    for ev in tdata.get("events", []):
-                        d = ev.get("data", {})
-                        if d.get("key") == "subqueries" and isinstance(d.get("output"), list):
-                            trace_subqueries = d["output"]
-            except Exception as e:
-                print(f"Error reading trace: {e}")
 
         has_ref_manual = any("reference manual" in sq.lower() for sq in trace_subqueries)
         cjk_count = count_cjk_fragments(report_text)
@@ -185,8 +192,7 @@ async def run_cli() -> None:
         has_thinking = bool(re.search(r"<(?:think|thought)>|Okay, let me|Let me analyze", report_text, re.IGNORECASE))
 
         # Grounding metrics
-        quality = result.quality_info or {}
-        grounding = quality.get("grounding", {})
+        grounding = result.grounding or {}
         grounding_rate = grounding.get("rate")
         ungrounded_facts = grounding.get("ungrounded_facts", [])
 
@@ -195,7 +201,7 @@ async def run_cli() -> None:
         has_inline_links = bool(re.search(r"\[.*?\]\(https?://.*?\)", report_text))
 
         domains = set()
-        for src in result.sources:
+        for src in trace_sources:
             m = re.search(r"https?://(?:www\.)?([^/]+)", src)
             if m:
                 domains.add(m.group(1))
