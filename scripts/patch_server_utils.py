@@ -168,9 +168,18 @@ qp_new_5c = """    gen_queries_prompt = generate_search_queries_prompt(
         max_iterations=cfg.max_iterations or 3,
         context=context
     )
+    trm_hint = ""
+    query_lower = (query or "").lower()
+    if any(k in query_lower for k in ("stm32", "esp32", "spi", "i2c", "uart", "mcu", "controller", "контроллер", "регистр", "микроконтроллер")):
+        trm_hint = (
+            "\\n\\nSEARCH DIRECTIVE FOR HARDWARE TARGETS:\\n"
+            "Include terms like 'Technical Reference Manual', 'Reference Manual', or 'datasheet register' in search queries "
+            "to find official hardware register maps and technical reference manuals."
+        )
     subquery_msgs = []
-    if agent_role_prompt:
-        subquery_msgs.append({"role": "system", "content": agent_role_prompt})
+    role_content = f"{agent_role_prompt or ''}{trm_hint}".strip()
+    if role_content:
+        subquery_msgs.append({"role": "system", "content": role_content})
     subquery_msgs.append({"role": "user", "content": gen_queries_prompt})
 
     try:
@@ -240,8 +249,21 @@ rg_new_7a = """    # Synchronize language based on user query and headers
         content = f"{generate_prompt(query, context, report_source, report_format=cfg.report_format, tone=tone, total_words=cfg.total_words, language=cfg.language)}"
 
     instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
+    _closed_domain = (
+        "\\n\\nSTRICT CLOSED-DOMAIN TECHNICAL GROUNDING RULES (MANDATORY):\\n"
+        "1. Facts, registers, bits, hex addresses, numbers, and limits MUST be taken ONLY from the gathered sources/context. "
+        "Do NOT invent or recall unconfirmed hardware registers, bits, or numbers from model parametric memory.\\n"
+        "2. If specific register names, addresses, or metrics are not present in the gathered sources, explicitly write the canonical phrase: "
+        "'В найденных источниках данные не приведены'. Do not extrapolate or guess.\\n"
+        "3. Translate all source quotes and technical statements into the report language (do not leave raw English sentences in a Russian report).\\n"
+        "4. Describe risks, failures, and concurrency issues ONLY if they are explicitly documented in the gathered sources "
+        "(do NOT invent speculative unreferenced failure modes such as 'память утечка').\\n"
+        "5. Do NOT make unverified engineering claims or conclusions beyond what the gathered sources state."
+    )
     if instructions:
-        content = f"{content}\\n\\nCRITICAL ENGINEERING & REPORTING DIRECTIVES:\\n{instructions}"
+        content = f"{content}\\n\\nCRITICAL ENGINEERING & REPORTING DIRECTIVES:\\n{instructions}\\n{_closed_domain}"
+    else:
+        content = f"{content}\\n{_closed_domain}"
     if not agent_role_prompt and isinstance(headers, dict):
         agent_role_prompt = headers.get("agent_role_prompt", "")
     if websocket and hasattr(websocket, "send_json"):

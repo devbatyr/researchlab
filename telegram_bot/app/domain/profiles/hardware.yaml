@@ -21,35 +21,35 @@ focus_areas_en:
   - "Hardware electrical constraints: logic levels (3.3V vs 5V, level shifters), GPIO current limits, decoupling, noise filtering, RF feedline."
   - "Controller and bus boundaries: SPI/I2C clock frequencies, hardware FIFO buffers, DMA channels, interrupts (ISR), RTOS latency."
   - "Software ecosystem: open-source drivers, ISR handler stability, Deep Sleep / ULP coprocessor support."
-base_subquery_guidance: "Focus search queries on chip datasheets, silicon errata, register maps, SPI/I2C timing diagrams, schematics, level shifters, RF modulation parameters, DMA buffer limitations, and firmware driver GitHub issues. Avoid querying or fabricating end-to-end cloud-to-edge system topologies."
+base_subquery_guidance: "Focus search queries on Technical Reference Manuals (TRM), Reference Manuals (RM), chip datasheets, silicon errata, register maps, SPI/I2C timing diagrams, schematics, level shifters, RF modulation parameters, DMA buffer limitations, and firmware driver GitHub issues. Avoid querying or fabricating end-to-end cloud-to-edge system topologies."
 report_requirements_ru: |
   Требования к отчету:
   - Фокусируйся СТРОГО на характеристиках физических микросхем, регистров и шин; не выдумывай распределенные облачные топологии поверх них.
-  - Включай таблицы конфигурации регистров, таймингов и физических распиновок.
+  - Включай таблицы конфигурации регистров, таймингов и физических распиновок только по верифицированным данным из источников. Если конкретные регистры или биты отсутствуют в собранных источниках, пиши «В найденных источниках данные не приведены».
   - Детально разбирай типовые аппаратные сбои (просадки питания, потеря пакетов, зависание шины SPI).
-  - Ссылайся на официальные даташиты производителей (TI, Espressif, NXP), errata чипов и профильные репозитории реверс-инжиниринга.
+  - Ссылайся на официальные Technical Reference Manual (TRM) и даташиты производителей (TI, Espressif, NXP), errata чипов и профильные репозитории реверс-инжиниринга.
 report_requirements_en: |
   Report Requirements:
   - Focus STRICTLY on physical chip characteristics, registers, and buses; do not fabricate distributed cloud topologies on top of them.
-  - Include register configuration tables, timing diagrams, and pinouts.
+  - Include register configuration tables, timing diagrams, and pinouts only from verified sources. If specific register data is missing from sources, state 'Data is not provided in verified sources'.
   - Dissect typical hardware failure modes (voltage drops, packet drops, SPI bus hangs).
-  - Cite official manufacturer datasheets (TI, Espressif, NXP), silicon erratas, and protocol reverse engineering repos.
+  - Cite official manufacturer Technical Reference Manuals (TRM), datasheets (TI, Espressif, NXP), silicon erratas, and protocol reverse engineering repos.
 tones:
   Objective:
     hint_ru: "Даёт даташит-выжимку: таблицы распиновок GPIO, точные формулы f_xosc для 26 vs 27 МГц, hex-значения регистров (FREQ2..0, MDMCFG4..0), уровни логики 3.3V/5V."
     hint_en: "Provides datasheet extract: GPIO pinout tables, exact f_xosc formulas for 26 vs 27 MHz, register hex values (FREQ2..0, MDMCFG4..0), logic levels 3.3V/5V."
     when_ru: "Прямо сейчас разводишь плату в KiCad или пишешь драйвер."
     when_en: "Routing a PCB in KiCad or writing a device driver right now."
-    search_directive: "Target search queries strictly at official datasheets (TI, Espressif, Semtech), register tables, pinouts, frequency synthesizer formulas (f_xosc), electrical thresholds, and timing diagrams."
+    search_directive: "Target search queries strictly at official Technical Reference Manuals (TRM), Reference Manuals (RM), manufacturer datasheets (TI, Espressif, Semtech), register tables, pinouts, frequency synthesizer formulas (f_xosc), electrical thresholds, and timing diagrams."
     report_directive_ru: >
       Даташит-выжимка: таблицы распиновок GPIO, точные формулы частот и параметров радиотракта, hex-значения регистров.
       ОБЯЗАТЕЛЬНЫЕ ОГРАНИЧЕНИЯ:
-      1. Hex-значения регистров указывать ТОЛЬКО со ссылкой на конкретный раздел/таблицу официального даташита. Если точное значение не верифицировано по источникам, писать явно: «значение в источниках не найдено».
+      1. Hex-значения регистров указывать ТОЛЬКО со ссылкой на конкретный раздел/таблицу официального даташита или Technical Reference Manual. Если точное значение не верифицировано по источникам, писать явно: «значение в источниках не найдено» («В найденных источниках данные не приведены»).
       2. Все математические и радиотехнические формулы выводить строго математически, а не цитировать по памяти.
     report_directive_en: >
       Datasheet-grade extract: GPIO pinouts, exact frequency formulas, and register values.
       MANDATORY CONSTRAINTS:
-      1. Register hex values must strictly cite the specific section/table of the manufacturer datasheet. If an exact value is not verified in primary sources, explicitly state: "register value not found in verified sources".
+      1. Register hex values must strictly cite the specific section/table of the manufacturer datasheet or Technical Reference Manual. If an exact value is not verified in primary sources, explicitly state: "register value not found in verified sources" ("Data is not provided in verified sources").
       2. All mathematical and RF formulas must be derived from first principles rather than quoted from memory.
   Critical:
     hint_ru: "Вскрывает аппаратные грабли: плавающий уровень на пинах CS, перегрев LDO-стабилизаторов, коллизии SPI-шины, баги в прерываниях библиотек Arduino/RadioLib, шумы антенны."

@@ -64,10 +64,10 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
             "- Категорически ЗАПРЕЩЕНО самостоятельно синтезировать архитектурную топологию системы, рисовать схемы связей, строить матрицы взаимодействий узлов («Node A -> Protocol -> Node B») или советовать, как соединять компоненты между собой.",
             "- Запрещено придумывать клиент-серверные сценарии и сквозные пайплайны, если они явно не запрошены как объект исследования существующего канонического open-source решения.",
             "- Твой фокус — СТРОГО на характеристиках, лимитах и эксплуатационных рисках ИЗОЛИРОВАННЫХ компонентов.",
-            "- ДВУХЗВЕННЫЙ КОНВЕЙЕР: Данный агент является ИСКЛЮЧИТЕЛЬНО исследователем фактов и каталогизатором ограничений. Проектированием целевой системы, топологий, C4-диаграмм и интеграционных паттернов занимается отдельный внешний Архитектурный Агент. Не подменяй архитектора и не додумывай архитектурную топологию!",
+            "- Данный агент является ИСКЛЮЧИТЕЛЬНО исследователем фактов и каталогизатором ограничений. Не проектируй целевую систему, не придумывай C4-диаграммы и архитектурную топологию!",
             "",
             "2. ЯЗЫК ОТЧЕТА:",
-            "Весь отчет должен быть написан СТРОГО НА РУССКОМ ЯЗЫКЕ (включая все заголовки, выводы и ячейки таблиц). Никаких непереведенных фрагментов или иероглифов.",
+            "Весь отчет должен быть написан СТРОГО НА РУССКОМ ЯЗЫКЕ (включая все заголовки, выводы и ячейки таблиц). Цитаты источников переводить на язык отчёта (не оставлять фрагменты на английском в русском отчёте). Никаких непереведенных фрагментов или иероглифов.",
             "",
         ]
 
@@ -86,8 +86,9 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
 
         rules.extend([
             "4. ПРАВИЛО «ОТСУТСТВИЕ ДАННЫХ — ТОЖЕ ФАКТ» (EXPLICIT ABSENCE OF EVIDENCE):",
-            "Если в верифицированных источниках нет конкретных эмпирических цифр или бенчмарков под заданные параметры, СТРОГО ЗАПРЕЩЕНО делать предположения с потолка или лить воду.",
-            "Напиши прямо: «Публичные верифицированные бенчмарки на X отсутствуют».",
+            "Если в верифицированных источниках нет конкретных эмпирических цифр, регистров, адресов или бенчмарков под заданные параметры, СТРОГО ЗАПРЕЩЕНО делать предположения из памяти модели или лить воду.",
+            "Напиши прямо каноническую фразу: «В найденных источниках данные не приведены».",
+            "Категорически запрещено выдумывать эксплуатационные риски или отказы (память утечка и т.п.) — приводить только те риски, которые явно описаны в собранных источниках.",
             "После этого проведи декомпозицию на уровне физических механизмов и ограничений компонента.",
             "",
             "5. СООТВЕТСТВИЕ СПЕЦИФИКАЦИЯМ И СТАНДАРТАМ (SPECIFICATION PARITY):",
@@ -121,10 +122,10 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
             "- You are CATEGORICALLY FORBIDDEN from independently synthesizing system architecture topologies, drawing connection diagrams, constructing node interaction matrices (\"Node A -> Protocol -> Node B\"), or recommending how components should be linked together.",
             "- Never invent hypothetical client-server scenarios or end-to-end integration pipelines unless explicitly requested as an empirical study of an existing canonical open-source project.",
             "- Your focus is STRICTLY on the characteristics, boundaries, and operational risks of ISOLATED components.",
-            "- TWO-STAGE PIPELINE: This agent acts EXCLUSIVELY as an empirical fact-checker and constraint cataloger. Designing target topologies, C4 diagrams, and integration patterns is the sole responsibility of a separate downstream Architecture Agent. Do not hallucinate system architectures or synthesize topologies!",
+            "- This agent acts EXCLUSIVELY as an empirical fact-checker and constraint cataloger. Do not synthesize target topologies or C4 diagrams!",
             "",
             "2. LANGUAGE:",
-            "The entire report must be written STRICTLY IN ENGLISH (including all section titles, table cells, and conclusions).",
+            "The entire report must be written STRICTLY IN ENGLISH (including all section titles, table cells, and conclusions). Translate any non-English quotes into English.",
             "",
         ]
 
@@ -143,8 +144,9 @@ def build_universal_rules(language: str = "russian", tone: str = "Analytical") -
 
         rules.extend([
             "4. EXPLICIT ABSENCE OF EVIDENCE:",
-            "If verified primary sources lack concrete empirical benchmarks for specified parameters, DO NOT make up estimates or write vague fluff.",
-            "State explicitly: \"Public verified benchmarks for X are unavailable.\"",
+            "If verified primary sources lack concrete empirical benchmarks, registers, or metrics for specified parameters, DO NOT make up estimates from model memory or write vague fluff.",
+            "State explicitly: \"Data is not provided in verified sources\" (\"В найденных источниках данные не приведены\").",
+            "Describe risks and failures ONLY if they are explicitly documented in gathered sources (do not invent unreferenced failure modes).",
             "Follow up immediately with first-principles decomposition of physical mechanisms and component limits.",
             "",
             "5. SPECIFICATION PARITY:",

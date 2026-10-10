@@ -1,5 +1,5 @@
+import json
 from pathlib import Path
-import pytest
 
 from app.domain.grounding import (
     FactType,
@@ -7,6 +7,7 @@ from app.domain.grounding import (
     ensure_sources_section,
     extract_verifiable_facts,
     is_fact_in_context,
+    strip_grounding_annotations,
     verify_grounding,
 )
 
@@ -53,6 +54,141 @@ def test_mandatory_targets_in_historical_reports():
     assert "DMAR" in stm_facts, "DMAR must be extracted from ptqvhalj"
     assert "TXCIE" in stm_facts, "TXCIE must be extracted from ptqvhalj"
     assert "cken" in stm_facts, "cken must be extracted from ptqvhalj"
+
+
+def test_b1_table_cells_do_not_extract_lowercase_words():
+    """Rule B1: Table cells must not extract regular lowercase English words."""
+    md = """
+| Бит | Описание | Функция |
+|-----|----------|---------|
+| MSTR | Master mode | Sets master mode |
+| cken | DMA request (inhibit polarity) | Generates DMA request |
+| `custom_bit` | Some bit | Notes on properly synchronized modes |
+"""
+    facts = {token for token, _ in extract_verifiable_facts(md)}
+
+    # Identifiers extracted
+    assert "MSTR" in facts
+    assert "cken" in facts
+    assert "custom_bit" in facts
+
+    # English lowercase words ignored
+    assert "inhibit" not in facts
+    assert "polarity" not in facts
+    assert "properly" not in facts
+    assert "synchronized" not in facts
+    assert "modes" not in facts
+
+
+def test_b2_b3_measurements_normalization_and_units():
+    """Rules B2 and B3: Thousands separators, Cyrillic lookalikes, base unit conversion, perf units."""
+    # Thousands separator in context
+    context = (
+        "Base clock is 100000 Hz. Max speed is 400 kHz. "
+        "Filter count is glitch_ignore_cnt = 7 clock cycles. "
+        "Throughput reaches 10 Mpps and 50 ops/s at 2.5 cycles/op. Error rate 0.01%."
+    )
+
+    # Thousands separators + Russian unit -> matches 100000 Hz in context
+    assert is_fact_in_context("100 000 Гц", FactType.MEASUREMENT, context) is True
+    assert is_fact_in_context("100,000 Hz", FactType.MEASUREMENT, context) is True
+
+    # Frequency conversion: 400 000 Гц matches 400 kHz
+    assert is_fact_in_context("400 000 Гц", FactType.MEASUREMENT, context) is True
+
+    # Countable unit proximity rule: 7 тактов near glitch_ignore_cnt
+    assert is_fact_in_context("7 тактов", FactType.MEASUREMENT, context, nearby_identifiers=["glitch_ignore_cnt"]) is True
+
+    # Cyrillic lookalikes in units
+    assert is_fact_in_context("10 Мpps", FactType.MEASUREMENT, context) is True
+    assert is_fact_in_context("50 ops/s", FactType.MEASUREMENT, context) is True
+    assert is_fact_in_context("2.5 cycles/op", FactType.MEASUREMENT, context) is True
+    assert is_fact_in_context("0.01%", FactType.MEASUREMENT, context) is True
+
+
+def test_b4_annotation_first_occurrence_and_brackets():
+    """Rule B4: Only first occurrence marked, bracket bit-slices not broken, top banner lists facts."""
+    report = """# Тестовый отчет
+В таблице ниже показаны поля:
+| Бит | Описание |
+|-----|----------|
+| BR[2:0] | Делитель (BR=0, BR=1) |
+| DS[3:0] | Длина данных (DS=0) |
+"""
+    ungrounded = ["BR", "DS"]
+    annotated = annotate_report_with_grounding(report, ungrounded)
+
+    # Top banner lists ungrounded facts in backticks
+    assert "> ⚠️ **Проверка фактов:** 2 значений не найдено в собранных источниках: `BR`, `DS`" in annotated
+
+    # Brackets handled cleanly: `BR[2:0] ⚠️...`, NOT `BR ⚠️...[2:0]`
+    assert "BR[2:0] ⚠️[не найдено в источниках]" in annotated
+    assert "DS[3:0] ⚠️[не найдено в источниках]" in annotated
+    assert "BR ⚠️[не найдено в источниках][2:0]" not in annotated
+
+    # Only first occurrence marked: (BR=0, BR=1) inside the row must remain unannotated
+    assert "(BR=0, BR=1)" in annotated
+    assert annotated.count("⚠️[не найдено в источниках]") == 2
+
+
+def test_b5_baseline_regression_fixtures():
+    """Rule B5: Regression tests on the 3 real baseline reports and their contexts.
+
+    Assert marked: cken, MSTR, SSM, CPHA.
+    Assert NOT marked: polarity, inhibit, properly, synchronized, 100 000 Гц, 7 тактов.
+    Assert extracted: 1 Мbps.
+    """
+    for fname in ["utuglsa3", "fyzch24f", "gwk7z5af"]:
+        assert (FIXTURES_DIR / f"{fname}_report.md").exists(), f"Missing fixture {fname}_report.md"
+        assert (FIXTURES_DIR / f"{fname}_trace.json").exists(), f"Missing fixture {fname}_trace.json"
+
+    # 1. STM32: utuglsa3
+    with open(FIXTURES_DIR / "utuglsa3_report.md", "r", encoding="utf-8") as f:
+        stm_report = strip_grounding_annotations(f.read())
+    with open(FIXTURES_DIR / "utuglsa3_trace.json", "r", encoding="utf-8") as f:
+        stm_trace = json.load(f)
+    stm_ctx = "\n\n".join(stm_trace["content"]["context"])
+
+    res_stm = verify_grounding(stm_report, stm_ctx)
+    # Must be marked as ungrounded:
+    assert "cken" in res_stm.ungrounded_facts, "cken must be marked in utuglsa3"
+    assert "MSTR" in res_stm.ungrounded_facts, "MSTR must be marked in utuglsa3"
+    assert "SSM" in res_stm.ungrounded_facts, "SSM must be marked in utuglsa3"
+    assert "CPHA" in res_stm.ungrounded_facts, "CPHA must be marked in utuglsa3"
+
+    # Must NOT be marked:
+    assert "polarity" not in res_stm.ungrounded_facts, "polarity must not be marked"
+    assert "inhibit" not in res_stm.ungrounded_facts, "inhibit must not be marked"
+
+    # 2. ESP32: fyzch24f
+    with open(FIXTURES_DIR / "fyzch24f_report.md", "r", encoding="utf-8") as f:
+        esp_report = strip_grounding_annotations(f.read())
+    with open(FIXTURES_DIR / "fyzch24f_trace.json", "r", encoding="utf-8") as f:
+        esp_trace = json.load(f)
+    esp_ctx = "\n\n".join(esp_trace["content"]["context"])
+
+    res_esp = verify_grounding(esp_report, esp_ctx)
+    esp_extracted = {tok for tok, _ in extract_verifiable_facts(esp_report)}
+
+    # Must be extracted:
+    assert "1 Мbps" in esp_extracted, "1 Мbps must be extracted from fyzch24f"
+
+    # Must NOT be marked as ungrounded:
+    assert "100 000 Гц" not in res_esp.ungrounded_facts, "100 000 Гц must not be marked in fyzch24f"
+    assert "7 тактов" not in res_esp.ungrounded_facts, "7 тактов must not be marked in fyzch24f"
+
+    # 3. DPDK: gwk7z5af
+    with open(FIXTURES_DIR / "gwk7z5af_report.md", "r", encoding="utf-8") as f:
+        dpdk_report = strip_grounding_annotations(f.read())
+    with open(FIXTURES_DIR / "gwk7z5af_trace.json", "r", encoding="utf-8") as f:
+        dpdk_trace = json.load(f)
+    dpdk_ctx = "\n\n".join(dpdk_trace["content"]["context"])
+
+    res_dpdk = verify_grounding(dpdk_report, dpdk_ctx)
+
+    # Must NOT be marked:
+    assert "properly" not in res_dpdk.ungrounded_facts, "properly must not be marked in gwk7z5af"
+    assert "synchronized" not in res_dpdk.ungrounded_facts, "synchronized must not be marked in gwk7z5af"
 
 
 def test_unit_normalization():

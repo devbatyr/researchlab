@@ -1,0 +1,667 @@
+{
+  "timestamp": "2026-10-10T12:23:59.950099",
+  "events": [
+    {
+      "timestamp": "2026-10-10T12:23:59.965682",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "starting_research",
+        "output": "\ud83d\udd0d Starting the research task for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:23:59.966176",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "agent_generated",
+        "output": "\ud83d\udd0c Embedded Systems & RF Hardware Specialist",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:23:59.966763",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "planning_research",
+        "output": "\ud83c\udf10 Browsing the web to learn more about the task: \u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:24:04.325099",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "planning_research",
+        "output": "\ud83e\udd14 Planning the research strategy and subtasks...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:06.542593",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "subqueries",
+        "output": "\ud83d\uddc2\ufe0f I will conduct my research based on the following queries: ['ESP32 I2C controller configuration registers datasheet', 'ESP32 I2C hardware glitch filter configuration', 'ESP32 I2C bus speed maximum frequency', 'ESP32 I2C controller documentation', '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b']...",
+        "metadata": [
+          "ESP32 I2C controller configuration registers datasheet",
+          "ESP32 I2C hardware glitch filter configuration",
+          "ESP32 I2C bus speed maximum frequency",
+          "ESP32 I2C controller documentation",
+          "\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:06.543281",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'ESP32 I2C controller configuration registers datasheet'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:06.552073",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'ESP32 I2C hardware glitch filter configuration'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:06.553846",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'ESP32 I2C bus speed maximum frequency'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:06.556564",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'ESP32 I2C controller documentation'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:06.557288",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:07.394495",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://kotyara12.ru/iot/esp32_i2c\n",
+        "metadata": "https://kotyara12.ru/iot/esp32_i2c"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:07.396419",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://randomnerdtutorials.com/esp32-i2c-communication-arduino-ide\n",
+        "metadata": "https://randomnerdtutorials.com/esp32-i2c-communication-arduino-ide"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:07.404740",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://mischianti.org/guide-to-i2c-on-esp32-communication-with-heterogeneous-5v-and-3-3v-devices-additional-interface-management-and-scanner\n",
+        "metadata": "https://mischianti.org/guide-to-i2c-on-esp32-communication-with-heterogeneous-5v-and-3-3v-devices-additional-interface-management-and-scanner"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:07.406672",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/i2c.html\n",
+        "metadata": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/i2c.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:07.408592",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://docs.espressif.com/projects/esp-idf/en/v4.4.7/esp32/api-reference/peripherals/i2c.html\n",
+        "metadata": "https://docs.espressif.com/projects/esp-idf/en/v4.4.7/esp32/api-reference/peripherals/i2c.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:07.410617",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:07.412598",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 5 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.539884",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/api-reference/peripherals/i2c.html\n",
+        "metadata": "https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/api-reference/peripherals/i2c.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.545197",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/api/i2c.html\n",
+        "metadata": "https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/api/i2c.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.555618",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://espressif-docs.readthedocs-hosted.com/projects/esp-idf/en/stable/api-reference/peripherals/i2c.html\n",
+        "metadata": "https://espressif-docs.readthedocs-hosted.com/projects/esp-idf/en/stable/api-reference/peripherals/i2c.html"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.563313",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.youtube.com/watch?v=FDscfXLesjQ\n",
+        "metadata": "https://www.youtube.com/watch?v=FDscfXLesjQ"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.573075",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.577267",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 4 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.584780",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\n",
+        "metadata": "https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.586548",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.youtube.com/watch?v=G6Q_7uE9EKE\n",
+        "metadata": "https://www.youtube.com/watch?v=G6Q_7uE9EKE"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.588954",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.ti.com/lit/pdf/slva695\n",
+        "metadata": "https://www.ti.com/lit/pdf/slva695"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.590810",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.592316",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 3 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.786352",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://shawnhymel.com/2954/esp32-how-to-use-i2c-with-esp-idf\n",
+        "metadata": "https://shawnhymel.com/2954/esp32-how-to-use-i2c-with-esp-idf"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.787936",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master\n",
+        "metadata": "https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.796910",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://industrialmonitordirect.com/blogs/knowledgebase/esp32-i2c-bus-hang-serial-output-race-condition-fix\n",
+        "metadata": "https://industrialmonitordirect.com/blogs/knowledgebase/esp32-i2c-bus-hang-serial-output-race-condition-fix"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.799260",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:08.801839",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 3 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.380222",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://cdn-shop.adafruit.com/product-files/5715/esp32-h2_datasheet_en.pdf\n",
+        "metadata": "https://cdn-shop.adafruit.com/product-files/5715/esp32-h2_datasheet_en.pdf"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.382178",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://cdn.sparkfun.com/datasheets/IoT/esp32_datasheet_en.pdf\n",
+        "metadata": "https://cdn.sparkfun.com/datasheets/IoT/esp32_datasheet_en.pdf"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.384112",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\n",
+        "metadata": "https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.385185",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.388484",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 3 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.494157",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 4 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.606419",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 6 total images",
+        "metadata": [
+          "https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/_images/blockdiag-4b61f968150cb44b8c619e40f0dcc5065265d359.png",
+          "https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/_images/blockdiag-9926294dcd6c565ad70048656465c68e42385107.png",
+          "https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/_images/arduino_i2c_master.png",
+          "https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/_images/arduino_i2c_slave.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.678232",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.753620",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: ESP32 I2C controller documentation...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.940904",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 3 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.942217",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 7 total images",
+        "metadata": [
+          "https://europe1.discourse-cdn.com/arduino/optimized/4X/a/a/7/aa7e64ac86367c8741faffc6ca78703624f9adbd_2_690x221.jpeg",
+          "https://europe1.discourse-cdn.com/arduino/optimized/4X/9/a/b/9ab7461ed90403fbd42803a4c44bf841c2370161_2_690x326.jpeg",
+          "https://europe1.discourse-cdn.com/arduino/optimized/4X/1/f/f/1ff20ef3de8e4629d4368ad4440a7c327de1945d_2_690x404.jpeg",
+          "https://europe1.discourse-cdn.com/arduino/optimized/4X/e/3/2/e325b696eacd6157d1d4973dc157346c2f839c23_2_690x404.jpeg"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.951104",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:10.952852",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: ESP32 I2C bus speed maximum frequency...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.035896",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 5 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.037186",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 32 total images",
+        "metadata": [
+          "https://mischianti.org/wp-content/uploads/2021/07/i2c-ESP32-master-and-Arduino-MKR-slave-breadboard.jpg",
+          "https://mischianti.org/wp-content/uploads/2021/07/i2c-ESP32-master-with-secondary-I2C-and-Arduino-MKR-slave-breadboard.jpg",
+          "https://i0.wp.com/randomnerdtutorials.com/wp-content/uploads/2019/09/BME280-OLED-ESP32.png?resize=672%2C884&quality=100&strip=all&ssl=1",
+          "https://i0.wp.com/randomnerdtutorials.com/wp-content/uploads/2019/04/ESP32-Deep-Sleep-Touch-Wake-Up.jpg?fit=1920%2C1080&quality=100&strip=all&ssl=1"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.038468",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.039727",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: \u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.270846",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 2 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.272187",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 6 total images",
+        "metadata": [
+          "https://docs.waveshare.com/assets/images/ESP32-S3-Zero-Pinout-e4a44a2d66fbf17ef1e68b1223ee4035.webp",
+          "https://docs.waveshare.com/assets/images/07-6-I2C-Scanner_bb-a11fcb8a8a1327235efd810221edbef9.webp",
+          "https://shawnhymel.com/wp-content/uploads/2025/09/fritzing-esp32-tmp102-1024x576.png",
+          "https://shawnhymel.com/wp-content/uploads/2025/09/esp32-iot-i2c-serial-1024x447.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.280344",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:11.281715",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: ESP32 I2C hardware glitch filter configuration...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:19.102016",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 1 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:19.103432",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 1 new images from 1 total images",
+        "metadata": [
+          "http://www.lucadentella.it/blog/wp-content/uploads/2017/09/i2c-01.jpg"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:19.111577",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:19.112984",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: ESP32 I2C controller configuration registers datasheet...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:20.670916",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "research_step_finalized",
+        "output": "Finalized research step.\n\ud83d\udcb8 Total Research Costs: $0.016427340000000002",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:26:20.683354",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "writing_report",
+        "output": "\u270d\ufe0f Writing report for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:36:24.834112",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "report_written",
+        "output": "\ud83d\udcdd Report written for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e I2C \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 ESP32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0439 glitch-\u0444\u0438\u043b\u044c\u0442\u0440 \u0438 \u043b\u0438\u043c\u0438\u0442\u044b \u0447\u0430\u0441\u0442\u043e\u0442\u044b \u0448\u0438\u043d\u044b'",
+        "metadata": null
+      }
+    }
+  ],
+  "content": {
+    "query": "",
+    "sources": [],
+    "context": [
+      "Source: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: I2C controllers, that can act both as master and slave and communicate in standard and fast speed.\nThe I2C controllers are internally connected to the IO_MUX matrix, so \u2013 as I explained in a\nprevious post\n\u2013\u00a0you can assign different pins (with some exceptions) to them\u00a0in your program.\nthe esp-idf\nframework\nincludes a\ndriver\nwhich makes it easy to work with those controllers, without worring about how the different\nregisters\nhave to be configured.\u00a0To use the driver in your program, you only need to\ninclude\nits\nheader\nfile:\n#include \"driver/i2c.h\"\n#include \"driver/i2c.h\"\nFirst you have to configure the controller (\nport\n) you want to use. The configuration is performed with the\ni2c_param_config()\nmethod, which accepts as parameter an\ni2c_config_t\nstruct that contains the settings for the controller:\nesp_err_t i2c_param_config\n(\ni2c_port_t i2c_num\n,\nconst\ni2c_config_t\n*\ni2c_conf\n)\n;\nesp_err_t i2c_param_config(i2c_port_t i2c_num, const i2c_config_t* i2c_conf);\nThe two available\nports\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nSkip to content\nNews\nTutorials\nenc28j60 and Arduino\nESP32\nArduino DCC\nSerial port in c#\nLed matrix with HT1632C\nFinite-state machine and Arduino\nAllegro A4988 and Arduino\nArduino Y\u00fan\nAndroid e Bluetooth\nMy projects\nQC250 Quadricopter\n4ld quadricottero\nBTSwitch\nType4me\nNixie thermometer\nNixie clock\nPowerLED Driver\nAmbientMonitor\nOTP door lock\nRTCSetup\nBlueMatrix\nLibraries\nArduino \u2013 MAX17043\nArduino \u2013 Time-based OTP\nESP32 \u2013 IFTTT Maker Webhooks\nESP32 \u2013 HTU21D\nModules\nmbed NXP LPC11U24\nLi-po Rider\nLipo Fuel Gauge\nBluegiga WT11\nBlink(1)\nTips&Tricks\nEagle\nCitrix XenApp\nVMWare\nLinux\nWindows\nShell scripting\nJavaScript\nWebsphere\nESP32 (23) \u2013 I2C basic\nElectronics\nESP32\nTutorials\nIn today\u2019s tutorial I\u2019ll explain you how to interface the esp32 chip to external devices (sensors, displays\u2026) using a very widespread bus: the\nI2C\nbus.\nI2C\nI2C (pronounced\ni-squared-c\n) is a\nserial\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: sda_pullup_en\nand\nscl_pullup_en\nallow to enable or disable the internal\npull-up\nresistors (possible values:\nGPIO_PULLUP_DISABLE\nor\nGPIO_PULLUP_ENABLE\n)\nmaster.clk_speed\nis the speed in\nhertz\nof the clock if in master mode (100000 for\nstandard\nand 400000 for\nfast\nspeed)\nslave.slave_addr\nis the device address if in slave mode\nslave.addr_10bit_en\ntells the controller to use an extended (10 instead of 7bits) address (if value is\n0\n, the 10bit address mode is\ndisabled\n)\npin choice\nThe esp32 chip allows, using the IO_MUX matrix, to assign \u201calmost\u201d all the pins to the two I2C controllers. The I2C driver is able to verify if the pins specified in the configuration can be used; if not, it stops\u00a0the program with an error.\nFor example, if you want to configure the first I2C controller in master mode, with standard speed and use pins 18 and 19 without enabling the internal\npull-up\nresistors, this is your code:\ni2c_config_t conf\n;\nconf.\nmode\n=\nI2C_MODE_MASTER\n;\nconf.\nsda_io_num\n=\n18\n;\nconf.\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: I2C\nbus.\nI2C\nI2C (pronounced\ni-squared-c\n) is a\nserial\ncommunication bus \u2013 invented by Philips in 1982 \u2013 that allows two or more devices to communicate. The devices connected to the bus can act as\nmasters\n(devices that \u201ccontrol\u201d the bus) or\nslaves\n. Usually, a bus has only one\nmaster\nand one or more\nslaves\n, but the standard allows also\nmore complex topologies.\nEach\nslave\ndevice must have an\nunique address\n.\nTwo different transmission speeds are available:\nstandard\n(100Kbit/s) and\nfast\n(400Kbit/s).\nThe I2C bus requires only two communication lines that connect the devices:\nSDA\n,\nS\nerial\nDA\nta \u2013 where data transit\nSCL\n,\nS\nerial\nCL\nock \u2013 where the master generates the\nclock\nsignal\nThe two lines must be connected to a reference voltage (Vdd) via\npull-up\nresistors:\nIf you want to learn more about the I2C bus, I strongly suggest the website\nwww.i2c-bus.org\n.\nesp32\nThe esp32 chip offers\ntwo\nI2C controllers, that can act both as master and slave and communicate in standard and fast speed.\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: i2c_config_t conf\n;\nconf.\nmode\n=\nI2C_MODE_MASTER\n;\nconf.\nsda_io_num\n=\n18\n;\nconf.\nscl_io_num\n=\n19\n;\nconf.\nsda_pullup_en\n=\nGPIO_PULLUP_DISABLE\n;\nconf.\nscl_pullup_en\n=\nGPIO_PULLUP_DISABLE\n;\nconf.\nmaster\n.\nclk_speed\n=\n100000\n;\ni2c_param_config\n(\nI2C_NUM_0\n,\n&\nconf\n)\n;\ni2c_config_t conf; conf.mode = I2C_MODE_MASTER; conf.sda_io_num = 18; conf.scl_io_num = 19; conf.sda_pullup_en = GPIO_PULLUP_DISABLE; conf.scl_pullup_en = GPIO_PULLUP_DISABLE; conf.master.clk_speed = 100000; i2c_param_config(I2C_NUM_0, &conf);\nOnce configured the controller, you can\ninstall\nthe driver with\ni2c_driver_install()\n:\nesp_err_t i2c_driver_install\n(\ni2c_port_t i2c_num\n,\ni2c_mode_t mode\n,\nsize_t\nslv_rx_buf_len\n,\nsize_t\nslv_tx_buf_len\n,\nint\nintr_alloc_flags\n)\nesp_err_t i2c_driver_install(i2c_port_t i2c_num, i2c_mode_t mode, size_t slv_rx_buf_len, size_t slv_tx_buf_len, int intr_alloc_flags)\nBesides\u00a0the controller number and its\u00a0mode, you have to specify the size for the transmitting and receiving buffers (only in\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: The two available\nports\nare listed in an\nenum\nvariable in the i2c.h file:\nThe i2c_config_t struct is also defined in the same\nheader\nfile:\ntypedef\nstruct\n{\ni2c_mode_t mode gpio_num_t sda_io_num\n;\ngpio_pullup_t sda_pullup_en\n;\ngpio_num_t scl_io_num\n;\ngpio_pullup_t scl_pullup_en\n;\nunion\n{\nstruct\n{\nuint32_t\nclk_speed\n;\n}\nmaster\n;\nstruct\n{\nuint8_t\naddr_10bit_en\n;\nuint16_t\nslave_addr\n;\n}\nslave\n;\n}\n;\n}\ni2c_config_t\n;\ntypedef struct{ i2c_mode_t mode gpio_num_t sda_io_num; gpio_pullup_t sda_pullup_en; gpio_num_t scl_io_num; gpio_pullup_t scl_pullup_en; union { struct { uint32_t clk_speed; } master; struct { uint8_t addr_10bit_en; uint16_t slave_addr; } slave; }; } i2c_config_t;\nHere\u2019s the meaning of\u00a0the different parameters:\nmode\nis the working mode of the controller\u00a0(it can be\nI2C_MODE_SLAVE\nor\nI2C_MODE_MASTER\n)\nsda_io_num\nand\nscl_io_num\nconfigure the\npins\nconnected to SDA and SCL signals\nsda_pullup_en\nand\nscl_pullup_en\nallow to enable or disable the internal\npull-up\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: slave\nmode) and additional\nflags\nused to allocate the interrupt (usually this parameter is\n0\n).\nFor the controller configured in the example above, the driver is installed as it follows:\ni2c_driver_install\n(\nI2C_NUM_0\n,\nI2C_MODE_MASTER\n,\n0\n,\n0\n,\n0\n)\ni2c_driver_install(I2C_NUM_0, I2C_MODE_MASTER, 0, 0, 0)\nMaster\nLet\u2019s now learn how to use the controller in\nmaster\nmode, to send commands and receive data from a\nslave.\nFirst, you have to create a\ncommand link\n, that is a \u201clogical\u201d element that will contain the list of actions to be performed to interact with the\nslave\ndevice. The command link is created by the\ni2c_cmd_link_create\n() method which returns a\u00a0pointer to the command link\nhandler\n:\ni2c_cmd_handle_t cmd\n=\ni2c_cmd_link_create\n(\n)\n;\ni2c_cmd_handle_t cmd = i2c_cmd_link_create();\nYou can now use some methods to add actions to the command link:\ni2c_master_start and\u00a0i2c_master_stop\ni2c_master_write and\u00a0i2c_master_write_byte\ni2c_master_read and\u00a0i2c_master_read_byte\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: handler\nthe action to send the\nSTART\nsignal, while the\ni2c_master_write_byte()\nmethod sends one byte on the bus. This byte is composed of 7bits for\u00a0the slave\u00a0address\u00a0(slave_addr)\nleft-shifted\nto\u00a01 bit (\n<< 1\n) and of the bit\n0\n(=\nIC2_MASTER_WRITE\n). If you want to perform a\nREAD\n, you can instead use the\nI2C_MASTER_READ\nconstant.\nThe last parameter, set to\ntrue\n, tells the master to wait for the\u00a0slave to send the\nACK\nbit.\nIf the requested operation is\nwrite\n, now the master can send\nn\nbytes to the slave. At the end, the master sends the\nSTOP\nsignal:\ni2c_master_write\n(\ncmd\n,\ndata_array\n,\ndata_size\n,\ntrue\n)\n;\ni2c_master_stop\n(\ncmd\n)\n;\ni2c_master_write(cmd, data_array, data_size, true); i2c_master_stop(cmd);\nI used the\ni2c_master_write\nmethod that allows to send an array (\nuint8_t\n*) of data. The\ndata_size\nparameter is the size of the array. Alternatively, I could have used more times the i2c_master_write_byte used previously.\nTo\u00a0\u201cexecute\u201d the command link, you have to call the\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: i2c_master_write and\u00a0i2c_master_write_byte\ni2c_master_read and\u00a0i2c_master_read_byte\nTo understand their meaning, first you have to learn how a master device communicate with slaves. First, the master sends on the bus the\nSTART\nsignal, followed by the address (7bits) of the slave device and a bit that specifies the requested operation (\n0\nfor\nWRITE\n,\n1\nfor\nREAD\n). After every byte sent by the master (including the one that contains the address and the operation bit) the slave answers with an\nACK\nbit:\nIn your program this translates into:\ni2c_cmd_handle_t cmd\n=\ni2c_cmd_link_create\n(\n)\n;\ni2c_master_start\n(\ncmd\n)\n;\ni2c_master_write_byte\n(\ncmd\n,\n(\nslave_addr\n<<\n1\n)\n|\nI2C_MASTER_WRITE\n,\ntrue\n)\n;\ni2c_cmd_handle_t cmd = i2c_cmd_link_create(); i2c_master_start(cmd); i2c_master_write_byte(cmd, (slave_addr << 1) | I2C_MASTER_WRITE, true);\nThe\ni2c_master_start()\nmethod adds to the cmd\nhandler\nthe action to send the\nSTART\nsignal, while the\ni2c_master_write_byte()\n\nSource: https://www.lucadentella.it/en/2017/10/09/esp32-23-i2c-basic\nTitle: ESP32 (23) \u2013 I2C basic \u2013 lucadentella.it\nContent: i2c_cmd_handle_t cmd\n=\ni2c_cmd_link_create\n(\n)\n;\ni2c_master_start\n(\ncmd\n)\n;\ni2c_master_write_byte\n(\ncmd\n,\n(\n0x40\n<<\n1\n)\n|\nI2C_MASTER_WRITE\n,\ntrue\n)\n;\ni2c_master_write_byte\n(\ncmd\n,\n(\n0xF3\n,\ntrue\n)\n;\ni2c_master_stop\n(\ncmd\n)\n;\ni2c_master_cmd_begin\n(\nI2C_NUM_0\n,\ncmd\n,\n1000\n/\nportTICK_RATE_MS\n)\n;\ni2c_cmd_link_delete\n(\ncmd\n)\n;\ni2c_cmd_handle_t cmd = i2c_cmd_link_create(); i2c_master_start(cmd); i2c_master_write_byte(cmd, (0x40 << 1) | I2C_MASTER_WRITE, true); i2c_master_write_byte(cmd, (0xF3, true); i2c_master_stop(cmd); i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_RATE_MS); i2c_cmd_link_delete(cmd);\nAfter having successfully sent the command (and eventually after having waited for the sensor to execute it) you can read the output of\u00a0the sensor creating\u00a0a new command link with the sensor address (but this time with the\nREAD\nmode) and adding one or mor\nread\nactions (based on the number of bytes the sensor sends):\nuint8_t\nfirst_byte\n,\nsecond_byte\n;\ncmd\n=\ni2c_cmd_link_create\n(\n)\n;\n Source: https://shawnhymel.com/2954/esp32-how-to-use-i2c-with-esp-idf\nTitle: ESP32 - How to Use I2C with ESP-IDF - Shawn Hymel\nContent: Bus and Device Setup\nThe code initializes the I2C bus with pull-up resistors enabled and a glitch filter count of 7. The i2c_glitch_ignore_cnt sets the number of clock cycles that the I2C controller should ignore I2C noise for. In other words, the I2C controller will only consider signal changes that persist for more than 7 clock cycles as valid. The device is then added to the bus with the TMP102\u2019s address and communication speed.\nMain Reading Loop\nThe core functionality occurs in an infinite loop:\nwhile (1) { vTaskDelay(sleep_time_ms / portTICK_PERIOD_MS); reg = tmp10x_reg_temp; esp_ret = i2c_master_transmit_receive(tmp10x_dev, &reg, 1, data, 2, -1); if (esp_ret != ESP_OK) { printf(\"Error: Failed to read temperature\\r\\n\"); continue; } temperature = (data[0] << 8) | data[1]; temperature >>= 4; temperature *= 0.0625; printf(\"Temperature: %d deg C\\r\\n\", temperature);\n}\nThis loop:\nWaits for the specified delay period\nWrites the temperature register address (0x00) to the sensor\n\nSource: https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master\nTitle: Example: I2C Master Communication | WaveShare Documentation\nContent: scl_io_num\n=\nI2C_SCL_PIN\n,\n.\nglitch_ignore_cnt\n=\n7\n,\n.\nflags\n.\nenable_internal_pullup\n=\ntrue\n,\n}\n;\nESP_ERROR_CHECK\n(\ni2c_new_master_bus\n(\n&\nbus_cfg\n,\n&\nbus_handle\n)\n)\n;\n}\nstatic\nvoid\ni2c_scan\n(\nvoid\n)\n{\nint\nfound\n=\n0\n;\nprintf\n(\n\"\\nScanning I2C bus...\\n\"\n)\n;\nprintf\n(\n\" 0 1 2 3 4 5 6 7 8 9 a b c d e f\\n\"\n)\n;\nfor\n(\nuint8_t\nrow\n=\n0\n;\nrow\n<\n8\n;\nrow\n++\n)\n{\nprintf\n(\n\"%02x: \"\n,\nrow\n*\n16\n)\n;\nfor\n(\nuint8_t\ncol\n=\n0\n;\ncol\n<\n16\n;\ncol\n++\n)\n{\nuint8_t\naddr\n=\nrow\n*\n16\n+\ncol\n;\n// Skip I2C reserved address ranges: 0x00-0x07 and 0x78-0x7F\nif\n(\naddr\n<\n0x08\n||\naddr\n>\n0x77\n)\n{\nprintf\n(\n\" \"\n)\n;\ncontinue\n;\n}\nesp_err_t\nerr\n=\ni2c_master_probe\n(\nbus_handle\n,\naddr\n,\nI2C_PROBE_TIMEOUT_MS\n)\n;\nif\n(\nerr\n==\nESP_OK\n)\n{\nprintf\n(\n\"%02x \"\n,\naddr\n)\n;\nfound\n++\n;\n}\nelse\n{\nprintf\n(\n\"-- \"\n)\n;\n}\n}\nprintf\n(\n\"\\n\"\n)\n;\n}\nif\n(\nfound\n==\n0\n)\n{\nESP_LOGW\n(\nTAG\n,\n\"No I2C devices found. Check wiring and pull-ups.\"\n)\n;\n}\nelse\n{\nESP_LOGI\n(\nTAG\n,\n\"Scan complete: %d device(s) found.\"\n,\nfound\n)\n;\n}\n}\nvoid\napp_main\n(\nvoid\n)\n{\ni2c_bus_init\n(\n)\n;\n\nSource: https://shawnhymel.com/2954/esp32-how-to-use-i2c-with-esp-idf\nTitle: ESP32 - How to Use I2C with ESP-IDF - Shawn Hymel\nContent: ESP32 - How to Use I2C with ESP-IDF - Shawn Hymel\nSkip to Content\nThis tutorial covers the basics of using I2C with ESP-IDF and demonstrates how to read temperature from a simple temperature sensor (TI TMP102). You can watch a video version of this guide here:\nWhat is I2C?\nInter-Integrated Circuit (I\n2\nC) is a synchronous, multi-master, multi-slave serial communication protocol developed by Philips Semiconductors in the early 1980s. Despite its relatively low transmission speeds compared to modern protocols, I2C remains incredibly popular for connecting microcontrollers to peripheral devices like sensors, displays, and memory chips.\nI2C uses only two wires for communication:\nSDA (Serial Data):\nCarries the actual data being transmitted\nSCL (Serial Clock):\nProvides the clock signal that synchronizes data transmission\n\nSource: https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master\nTitle: Example: I2C Master Communication | WaveShare Documentation\nContent: =\n{\n.\nclk_source\n=\nI2C_CLK_SRC_DEFAULT\n,\n.\ni2c_port\n=\nI2C_PORT\n,\n.\nsda_io_num\n=\nI2C_SDA_PIN\n,\n.\nscl_io_num\n=\nI2C_SCL_PIN\n,\n.\nglitch_ignore_cnt\n=\n7\n,\n.\nflags\n.\nenable_internal_pullup\n=\ntrue\n,\n}\n;\nESP_ERROR_CHECK\n(\ni2c_new_master_bus\n(\n&\nbus_cfg\n,\n&\nbus_handle\n)\n)\n;\nclk_source = I2C_CLK_SRC_DEFAULT\n: Let the driver select the default clock source (usually the APB clock).\ni2c_port\n/\nsda_io_num\n/\nscl_io_num\n: Specify the controller number and physical pins.\nglitch_ignore_cnt = 7\n: Glitch filter count. Pulses narrower than 7 clock cycles are ignored by the hardware, filtering out wiring jitter. 7 is the commonly used value in official examples.\nflags.enable_internal_pullup = true\n: Enable the GPIO internal weak pull-up. This is a fallback measure \u2014 see Section 1.1 for details.\ni2c_new_master_bus()\nreturns\nbus_handle\n, which represents the entire bus.\nnote\nThis example only creates a bus and\ndoes not call\ni2c_master_bus_add_device()\n. This is because\ni2c_master_probe()\n\nSource: https://shawnhymel.com/2954/esp32-how-to-use-i2c-with-esp-idf\nTitle: ESP32 - How to Use I2C with ESP-IDF - Shawn Hymel\nContent: { esp_err_t esp_ret; i2c_master_bus_handle_t i2c_bus; i2c_master_dev_handle_t tmp10x_dev; uint8_t reg; uint8_t data[2]; int16_t temperature; // Set I2C bus configuration i2c_master_bus_config_t bus_config = { .i2c_port = i2c_port, .sda_io_num = i2c_sda_pin, .scl_io_num = i2c_scl_pin, .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = i2c_glitch_ignore_cnt, .flags.enable_internal_pullup = true, }; // Initialize the I2C bus esp_ret = i2c_new_master_bus(&bus_config, &i2c_bus); if (esp_ret != ESP_OK) { printf(\"Error: Failed to initialize I2C bus\\r\\n\"); abort(); } // Set I2C device configuration i2c_device_config_t dev_config = { .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = tmp10x_addr, .scl_speed_hz = tmp10x_scl_speed_hz, }; // Initialize the TMP10x I2C device on the bus esp_ret = i2c_master_bus_add_device(i2c_bus, &dev_config, &tmp10x_dev); if (esp_ret != ESP_OK) { printf(\"Error: Failed to initialize I2C device\\r\\n\"); abort(); } // Superloop while (1) { // Delay\n\nSource: https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master\nTitle: Example: I2C Master Communication | WaveShare Documentation\nContent: Example: I2C Master Communication | WaveShare Documentation\nSkip to main content\nESP32\nOn this page\nImportant Note: Development Board Compatibility\nThe core logic of this tutorial applies to all ESP32 boards, but all the operation steps are explained using the example of the\nWaveshare ESP32-S3-Zero mini development board\n. If you are using a development board of another model, please modify the corresponding settings according to the actual situation.\nThis tutorial introduces how to use the ESP-IDF I2C master driver to scan all I2C devices on the bus and print their addresses. It demonstrates I2C bus initialization and the usage of\ni2c_master_probe()\n.\n1. I2C Peripheral\n\u200b\nI2C\n(Inter-Integrated Circuit) is a two-wire serial communication protocol commonly used for connecting sensors, displays, EEPROMs, and other peripherals. Key features:\nTwo-wire communication\n: Only SDA (data line) and SCL (clock line) are needed, plus a common ground \u2014 three wires total.\nMaster-slave architecture\n\nSource: https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master\nTitle: Example: I2C Master Communication | WaveShare Documentation\nContent: ESP_ERR_TIMEOUT\nseparately to indicate pull-up issues.\n5. Main Loop\n\u200b\nwhile\n(\n1\n)\n{\ni2c_scan\n(\n)\n;\nvTaskDelay\n(\npdMS_TO_TICKS\n(\n5000\n)\n)\n;\n}\nScans every 5 seconds. This allows hot-plugging modules during debugging \u2014 you'll immediately see devices appearing or disappearing, making it easy to verify wiring.\n3. Reference Links\n\u200b\nESP-IDF Programming Guide - ESP32-S3 I2C API Reference\nESP-IDF Example: peripherals/i2c/i2c_tools\n\u2014 Official i2c-tools command-line utility with i2cdetect / i2cget / i2cset and more\nESP-IDF I2C Examples: peripherals/i2c\nI\u00b2C-bus specification and user manual (NXP Official Specification)\nGive Feedback\n1. I2C Peripheral\n1.1 Pull-up Resistors\n1.2 Bus + Device Model\n1.3 General Steps\n2. Example Project\n2.1 Circuit\n2.2 Create Project\n2.3 Example Code\n2.4 Build and Flash\n2.5 Code Walkthrough\n3. Reference Links\n\nSource: https://shawnhymel.com/2954/esp32-how-to-use-i2c-with-esp-idf\nTitle: ESP32 - How to Use I2C with ESP-IDF - Shawn Hymel\nContent: Running with QEMU Emulation\nESP-IDF supports QEMU emulation for testing I2C code without physical hardware. The emulated environment includes a virtual TMP105 sensor (very similar to the TMP102) that responds to the same I2C commands.\nBuild for QEMU\nSet the target back to the standard ESP32 (QEMU works best with this variant in my experience):\nidf.py set-target esp32\nidf.py build\nLaunch QEMU\nStart the emulated ESP32 with the I2C temperature sensor:\nidf.py qemu\nThis command compiles the project if needed and launches QEMU with the appropriate virtual hardware configuration.\nInteract with the Emulated Sensor\nOnce QEMU is running, you can access the QEMU monitor console by pressing Ctrl+A followed by C. This allows you to interact with the virtual TMP105 sensor. For example, we can adjust the temperature (in thousandths of a degree Celsius):\n(qemu) stop\n(qemu) qom-get /machine/unattached/device[26] temperature\n(qemu) qom-set /machine/unattached/device[26] temperature 15000\n(qemu) cont\n\nSource: https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master\nTitle: Example: I2C Master Communication | WaveShare Documentation\nContent: External standalone\n4.7 k\u03a9 recommended\nLong bus lines, many devices, high speed (400 kHz+), or custom circuits\nESP32 internal\n~45 k\u03a9 (weak)\nEmergency use, prototyping; unreliable for long wires or high-speed communication\nThe ESP32's internal pull-up resistance is relatively large (tens of k\u03a9) and is only suitable for short-distance, low-speed scenarios with few devices. For production circuits, use external 4.7 k\u03a9 pull-up resistors or modules with built-in pull-ups.\n1.2 Bus + Device Model\n\u200b\nThe ESP-IDF I2C master driver\ndriver/i2c_master.h\nuses a two-layer handle model:\nBus\n\u2014 corresponds to a physical set of SDA/SCL pins.\ni2c_master_bus_handle_t\ndescribes the bus itself (pins, clock source, glitch filtering, etc.).\nDevice\n\u2014 corresponds to a specific I2C chip on the bus.\ni2c_master_dev_handle_t\ndescribes the device's properties (address, SCL speed, etc.).\nA single bus can call\nadd_device\nmultiple times, with each device maintaining its own speed configuration. Subsequent\n\nSource: https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials/I2C-Master\nTitle: Example: I2C Master Communication | WaveShare Documentation\nContent: I2C API Reference\n. Follow the guidance in the documentation to complete the following steps.\nFirst, include the header file in\nmain.c\n:\n#\ninclude\n\"driver/i2c_master.h\"\nThen declare the\nesp_driver_i2c\ncomponent in\nmain/CMakeLists.txt\n:\nidf_component_register(SRCS \"main.c\"\nINCLUDE_DIRS \".\"\nREQUIRES esp_driver_i2c)\n2.3 Example Code\n\u200b\n#\ninclude\n<stdio.h>\n#\ninclude\n\"freertos/FreeRTOS.h\"\n#\ninclude\n\"freertos/task.h\"\n#\ninclude\n\"esp_log.h\"\n#\ninclude\n\"esp_err.h\"\n#\ninclude\n\"driver/gpio.h\"\n#\ninclude\n\"driver/i2c_master.h\"\nstatic\nconst\nchar\n*\nTAG\n=\n\"example\"\n;\n#\ndefine\nI2C_PORT\nI2C_NUM_0\n#\ndefine\nI2C_SDA_PIN\nGPIO_NUM_1\n#\ndefine\nI2C_SCL_PIN\nGPIO_NUM_2\n#\ndefine\nI2C_PROBE_TIMEOUT_MS\n50\nstatic\ni2c_master_bus_handle_t\nbus_handle\n;\nstatic\nvoid\ni2c_bus_init\n(\nvoid\n)\n{\ni2c_master_bus_config_t\nbus_cfg\n=\n{\n.\nclk_source\n=\nI2C_CLK_SRC_DEFAULT\n,\n.\ni2c_port\n=\nI2C_PORT\n,\n.\nsda_io_num\n=\nI2C_SDA_PIN\n,\n.\nscl_io_num\n=\nI2C_SCL_PIN\n,\n.\nglitch_ignore_cnt\n=\n7\n,\n.\nflags\n.\nenable_internal_pullup\n=\ntrue\n,\n}\n;\n Source: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: @Grumpy_Mike\ngave me the following comment about the oscilloscope image of the I2C SCL that I posted in\n#post 43\n.\nI think this kind of knowledge is very useful for people like me who have little knowledge of hardware to identify the cause when a problem occurs. So I report my additional experiments and results.\nIn this post, I will mainly report on the following two points.\nThe SCL waveform and frequency with and without an I2C pull-up resistors.\nLimitation and actual measurements for the I2C clock of ESP32S3.\nOverview\nIn the block diagram below, I observed the SCL of the I2C in the left half with and without two pull-up resistors for SDL and SCL.\nBlockDiagram\n840\u00d7270 21.6 KB\nAnd here are the specs related to I2C.\nI2C slave: MLX90640\nThe default I2C bus speed of MLX90640 is Fast-mode plus, i.e. 1Mbsp.\nMLX90640datasheet\n1100\u00d7520 44 KB\nI2C master: ESP32S3\nThe\nESP32 S3 datasheet\nstates that the I2C bus speed is up to 800Kbps.\nAnd the actual code is limited to 1Mbps by\ni2cSetClock()\n\nSource: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: #define I2C_BUS_CLOCK 1000000 // The size of thermal image\n#define MLX90640_COLS 32\n#define MLX90640_ROWS 24 float src[MLX90640_ROWS * MLX90640_COLS]; void setup() { Serial.begin(115200); if (! mlx.begin(MLX90640_I2CADDR_DEFAULT, &Wire)) { Serial.println(\"MLX90640 not found!\"); } else { Serial.println(\"MLX90640 found\"); } // MLX90640 mlx.setMode(MLX90640_CHESS); mlx.setResolution(MLX90640_ADC_18BIT); // 16BIT, 17BIT, 18BIT or 19BIT mlx.setRefreshRate(REFRESH_RATE); // I2C bus clock for MLX90640 // Note: ESP32S3 supports up to 800 KHz Wire.setClock(I2C_BUS_CLOCK); // 400 KHz (Sm) or 1 MHz (Fm+) Serial.println(Wire.getClock()); // 1000000\n} void loop() { if (mlx.getFrame(src) != 0) { Serial.println(\"Failed\"); delay(1000); // false = no new wasframe captured }\n}\nResults\nI set the I2C bus speed to 1Mbps on the master side. Here are the results:\nNo pull-up registers\n0\u03a9\n1024\u00d7600 76.3 KB\n2K registers\n2K\u03a9\n1024\u00d7600 76.3 KB\n1K registers\n1K\u03a9\n1024\u00d7600 76.5 KB\n\nSource: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: And the actual code is limited to 1Mbps by\ni2cSetClock()\n, so we cannot set it higher than 1Mbps.\nFor reference, this is the code I used for testing\n#include <Arduino.h>\n#include <Wire.h>\n#include <Adafruit_MLX90640.h> Adafruit_MLX90640 mlx; // 0_5_HZ, 1_HZ, 2_HZ, 4_HZ, 8_HZ, 16_HZ, 32_HZ or 64_HZ\n#define REFRESH_RATE MLX90640_32_HZ // 400000, 800000, 1000000, 1600000\n#define I2C_BUS_CLOCK 1000000 // The size of thermal image\n#define MLX90640_COLS 32\n\nSource: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: Topic\nReplies\nViews\nActivity\nI2C not correctly working between two ESP32-C3\n3rd Party Boards\n14\n485\nMarch 27, 2026\nCan I use GPIO 12 and 13 for I2C bus?\n3rd Party Boards\n17\n251\nNovember 19, 2025\nPull up Resistors value for Multiple devices in Custom PCB board with ESp32\nGeneral Guidance\n12\n477\nJuly 26, 2025\nI2c avec esp32 et esp8266\nFran\u00e7ais\n12\n941\nSeptember 23, 2024\nSchematic review: ESP32-C6 + MAX30102 + MPU6050 (I\u00b2C logic level question)\nHardware Development\n5\n444\nAugust 29, 2025\n\nSource: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: 0\u03a9\n1024\u00d7600 76.3 KB\n2K registers\n2K\u03a9\n1024\u00d7600 76.3 KB\n1K registers\n1K\u03a9\n1024\u00d7600 76.5 KB\nFor 1K\u03a9, I referenced the following recommended circuit from the latest data sheet. (As an aside, when I looked at this circuit diagram, I assumed that the MLX90640 breakout board had a pull-up resistor built in, which was my mistake.)\nMLX90640\n1100\u00d7580 45.2 KB\nThe waveform when I specified 800KHz with a 1K\u03a9 pull-up resistors was as follows. Observed frequency is below 800KHz.\n1K registers with 800KHz\n1K\u03a9-800KHz\n1024\u00d7600 75.6 KB\nWhat I can see from these results is that while the MLX90640 on the slave side has plenty of power to spare, the I2C clock is limited by the ESP32S3 on the master side.\nAt first I thought something was wrong because the waveform was so dull, but I left it alone without looking deeper.\nFirst I need to develop my experience-based intuition to recognize that something is wrong. Secondly, I would like to develop the ability to dig deeper to find the cause.\n\nSource: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: The 3V3 systems have a standard pull up of 1.2K.\nThe wave forms should be as close to a rectangular wave as possible, but the wiring layout, if not done correctly, or is extended over the design distance, which is about half a meter, capacitance issues can slow the working of the bus.\nYour first waveform dump is an appalling shape, any would send any engineer looking to fix it. The squarer they are the better. That last picture looks pretty good and would be no cause for alarm.\nembeddedkiddie\nNovember 11, 2024, 11:16pm\n3\nHi\n@Grumpy_Mike\n,\nThank you for your comment.\nThis time, I only had one device connected to the I2C bus, but I'll keep your advice in mind for the next opportunity to connect multiple devices.\nGrumpy_Mike:\nThe squarer they are the better. That last picture looks pretty good and would be no cause for alarm.\nYep, what a relief.\nThank you again!\nRelated topics\nTopic\nReplies\nViews\nActivity\nI2C not correctly working between two ESP32-C3\n3rd Party Boards\n14\n485\n\nSource: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nI2C pull-up resistors and SCL clock frequency on ESP32S3\nOther Hardware\nDevice Hacking\nembeddedkiddie\nNovember 10, 2024, 1:33am\n1\nThis post is not a question but rather a sharing of my failure story derived from following thread:\nWhy is multi-tasking on ESP32 dual-cores not faster than single-tasking on one core?\nNetworking, Protocols, and Devices\nHi there, I'm now building a thermography camera which uses MLX90640, Seeed Studio XIAO ESP32S3, and 2.4\" TFT LCD with touch sensor and SD card I/F. Here is a block diagram:\n[BlockDiagram]\n1st progress\nTwo functions are running on the ESP32. ProcessInput() is to acquire the thermal image sent from the MLX90640 via I2C. And the other ProcessOutput() is to interpolate the thermal image to make resolution higher and display it in color. These functions run sequentially in loop() on ESP32 Co\u2026\n@Grumpy_Mike\n\nSource: https://www.youtube.com/watch?v=G6Q_7uE9EKE\nTitle: I2C with ESP32 - I2C Tricks & Tips with the ESP32 - YouTube\nContent: I2C with ESP32 - I2C Tricks & Tips with the ESP32 - YouTube\n\u0410\u049b\u043f\u0430\u0440\u0430\u0442\n\u0411\u04b1\u049b\u0430\u0440\u0430\u043b\u044b\u049b \u0430\u049b\u043f\u0430\u0440\u0430\u0442 \u049b\u04b1\u0440\u0430\u043b\u0434\u0430\u0440\u044b\n\u0410\u0432\u0442\u043e\u0440\u043b\u044b\u049b \u049b\u04b1\u049b\u044b\u049b\n\u0411\u0456\u0437\u0433\u0435 \u0445\u0430\u0431\u0430\u0440\u043b\u0430\u0441\u044b\u04a3\u044b\u0437\n\u0410\u0432\u0442\u043e\u0440\u043b\u0430\u0440\n\u0416\u0430\u0440\u043d\u0430\u043c\u0430\n\u04d8\u0437\u0456\u0440\u043b\u0435\u0443\u0448\u0456\u043b\u0435\u0440\n\u0428\u0430\u0440\u0442\u0442\u0430\u0440\n\u049a\u04b1\u043f\u0438\u044f\u043b\u044b\u049b\n\u0421\u0430\u044f\u0441\u0430\u0442 \u0436\u04d9\u043d\u0435 \u049b\u0430\u0443\u0456\u043f\u0441\u0456\u0437\u0434\u0456\u043a\nYouTube-\u0442\u0456\u04a3 \u0436\u04b1\u043c\u044b\u0441 \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u0442\u0435\u0440\u0456\n\u0416\u0430\u04a3\u0430 \u0444\u0443\u043d\u043a\u0446\u0438\u044f\u043b\u0430\u0440\u0434\u044b \u0441\u044b\u043d\u0430\u0443\n\u00a9 2026 Google LLC\n\nSource: https://forum.arduino.cc/t/i2c-pull-up-resistors-and-scl-clock-frequency-on-esp32s3/1320382\nTitle: I2C pull-up resistors and SCL clock frequency on ESP32S3 - Device Hacking - Arduino Forum\nContent: I hope this helps someone.\nP.S.: There are so many categories, I don't know which one is appropriate!\nMLX90614 Sensor Detection Issue with Arduino UNO R4 WiFi\nGrumpy_Mike\nNovember 11, 2024, 10:00pm\n2\nThe standard rate of I2C is 100KHz. Anything else is a bonus, and many devices will not work at higher frequencies.\nThe pull up resistors in a system can be distributed, that is spread over several devices. Some times with some boards you get say a 10K on each board. These resistors work in parallel, so two boards with 10K on each board will give you 5K, which is just about right for a standard 5V pull up. Although you can half that resistance and still be within specification.\nWhen I worked in industry it was standard practice to use only one pull up resistor for the whole bus. This is because while each resistor might only cost $0.001, when you are making a million boxes this is a substantial saving to use only one.\nThe 3V3 systems have a standard pull up of 1.2K.\n\nSource: https://www.ti.com/lit/pdf/slva695\nTitle: \nContent: %PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n11 0 obj\n<>\nendobj\n12 0 obj\n<>\nendobj\n13 0 obj\n<>\nendobj\n14 0 obj\n<>\nendobj\n15 0 obj\n<>\nendobj\n16 0 obj\n<>\nendobj\n17 0 obj\n<>\nendobj\n18 0 obj\n<>\nendobj\n19 0 obj\n<>\nendobj\n20 0 obj\n<>\nendobj\n21 0 obj\n<>\nendobj\n22 0 obj\n<>/Subtype/Link/Rect[54 24.5 172.58 32.42]>>\nendobj\n23 0 obj\n<>stream\nx\u0153\u00ed[K\u201c\u00db\u00c6\u00be\u00ef\u00af\u00c0Q*\u00ad`0xUN\u00fb\u00f0:JIG\u00a4\u00ed\u00f6\u201a $(<\u00b4Z\u00fd\u0152\u00f2\u00f2/\u00d33\u00e8yP\u00b3\u00aa\u00b5tH\u00ac\u2019U==\u00dd_?\u00a6\u00bb\u00f9\u00e1\"\u00a4\r\u00dc\u00d0\t=\u00ea\u00f8\u00b7).<\u2021\u00fdi\u00b6\u203a\u2039\u201e:a\n Source: https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/api-reference/peripherals/i2c.html\nTitle: I2C Driver - ESP32 -  \u2014 ESP-IDF Programming Guide v4.3 documentation\nContent: I2C Driver - ESP32 - \u2014 ESP-IDF Programming Guide v4.3 documentation\n\u00bb\nAPI Reference\n\u00bb\nPeripherals API\n\u00bb\nI2C Driver\nEdit on GitHub\nI2C Driver\n\u00c2\u00b6\n[\u00e4\u00b8\u00ad\u00e6\u0096\u0087]\nOverview\n\u00c2\u00b6\nI2C is a serial, synchronous, half-duplex communication protocol that allows co-existence of multiple masters and slaves on the same bus. The I2C bus consists of two lines: serial data line (SDA) and serial clock (SCL). Both lines require pull-up resistors.\nWith such advantages as simplicity and low manufacturing cost, I2C is mostly used for communication of low-speed peripheral devices over short distances (within one foot).\nESP32 has two I2C controllers (also referred to as ports) which are responsible for handling communications on the I2C bus. Each I2C controller can operate as master or slave. As an example, one controller can act as a master and the other as a slave at the same time.\nDriver Features\n\u00c2\u00b6\nI2C driver governs communications of devices over the I2C bus. The driver supports the following features:\n\nSource: https://espressif-docs.readthedocs-hosted.com/projects/esp-idf/en/stable/api-reference/peripherals/i2c.html\nTitle: I2C Driver \u2014 ESP-IDF Programming Guide v4.1 documentation\nContent: I2C Driver \u2014 ESP-IDF Programming Guide v4.1 documentation\nDocs\n\u00bb\nAPI Reference\n\u00bb\nPeripherals API\n\u00bb\nI2C Driver\nEdit on GitHub\nI2C Driver\n\u00c2\u00b6\nOverview\n\u00c2\u00b6\nI2C is a serial, synchronous, half-duplex communication protocol that allows co-existence of multiple masters and slaves on the same bus. The I2C bus consists of two lines: serial data line (SDA) and serial clock (SCL). Both lines require pull-up resistors.\nWith such advantages as simplicity and low manufacturing cost, I2C is mostly used for communication of low-speed peripheral devices over short distances (within one foot).\nESP32 has two I2C controllers (also referred to as ports) which are responsible for handling communications on two I2C buses. Each I2C controller can operate as master or slave. As an example, one controller can act as a master and the other as a slave at the same time.\nDriver Features\n\u00c2\u00b6\nI2C driver governs communications of devices over the I2C bus. The driver supports the following features:\n\nSource: https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/api/i2c.html\nTitle: I2C \u2014 Arduino-ESP32 2.0.14 documentation\nContent: I2C \u2014 Arduino-ESP32 2.0.14 documentation\nLibraries\nI2C\nEdit on GitHub\nI2C\n\uf0c1\nAbout\n\uf0c1\nI2C (Inter-Integrated Circuit) / TWI (Two-wire Interface) is a widely used serial communication to connect devices in a short distance. This is one of the most common peripherals used to connect sensors, EEPROMs, RTC, ADC, DAC, displays, OLED, and many other devices and microcontrollers.\nThis serial communication is considered as a low-speed bus, and multiple devices can be connected on the same two-wires bus, each with a unique 7-bits address (up to 128 devices). These two wires are called SDA (serial data line) and SCL (serial clock line).\nNote\nThe SDA and SCL lines require pull-up resistors. See the device datasheet for more details about the resistors\u2019 values and the operating voltage.\nI2C Modes\n\uf0c1\nThe I2C can be used in two different modes:\nI2C Master Mode\nIn this mode, the ESP32 generates the clock signal and initiates the communication with the slave device.\nI2C Slave Mode\n\nSource: https://espressif-docs.readthedocs-hosted.com/projects/esp-idf/en/stable/api-reference/peripherals/i2c.html\nTitle: I2C Driver \u2014 ESP-IDF Programming Guide v4.1 documentation\nContent: \u00c2\u00b6\nAfter installing the I2C driver, ESP32 is ready to communicate with other I2C devices.\nESP32\u00e2\u0080\u0099s I2C controller operating as master is responsible for establishing communication with I2C slave devices and sending commands to trigger a slave to action, for example, to take a measurement and send the readings back to the master.\nFor better process organization, the driver provides a container, called a \u00e2\u0080\u009ccommand link\u00e2\u0080\u009d, that should be populated with a sequence of commands and then passed to the I2C controller for execution.\nMaster Write\n\u00c2\u00b6\nThe example below shows how to build a command link for an I2C master to send\nn\nbytes to a slave.\nI2C command link - master write example\n\u00c2\u00b6\nThe following describes how a command link for a \u00e2\u0080\u009cmaster write\u00e2\u0080\u009d is set up and what comes inside:\nCreate a command link with\ni2c_cmd_link_create()\n.\nThen, populate it with the series of data to be sent to the slave:\nStart bit\n-\ni2c_master_start()\nSlave address\n-\ni2c_master_write_byte()\n\nSource: https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/api-reference/peripherals/i2c.html\nTitle: I2C Driver - ESP32 -  \u2014 ESP-IDF Programming Guide v4.3 documentation\nContent: i2c_driver_install()\nwith the following parameters:\nPort number, one of the two port numbers from\ni2c_port_t\nMaster or slave, selected from\ni2c_mode_t\n(Slave only) Size of buffers to allocate for sending and receiving data. As I2C is a master-centric bus, data can only go from the slave to the master at the master\u00e2\u0080\u0099s request. Therefore, the slave will usually have a send buffer where the slave application writes data. The data remains in the send buffer to be read by the master at the master\u00e2\u0080\u0099s own discretion.\nFlags for allocating the interrupt (see ESP_INTR_FLAG_* values in\nesp_system/include/esp_intr_alloc.h\n)\nCommunication as Master\n\u00c2\u00b6\nAfter installing the I2C driver, ESP32 is ready to communicate with other I2C devices.\nESP32\u00e2\u0080\u0099s I2C controller operating as master is responsible for establishing communication with I2C slave devices and sending commands to trigger a slave to action, for example, to take a measurement and send the readings back to the master.\n\nSource: https://espressif-docs.readthedocs-hosted.com/projects/esp-idf/en/stable/api-reference/peripherals/i2c.html\nTitle: I2C Driver \u2014 ESP-IDF Programming Guide v4.1 documentation\nContent: . If you want to modify already entered values, use the function\ni2c_param_config()\n.\nNote\nESP32\u00e2\u0080\u0099s internal pull-ups are in the range of tens of kOhm, which is, in most cases, insufficient for use as I2C pull-ups. Users are advised to use external pull-ups with values described in the\nI2C specification\n.\nError Handling\n\u00c2\u00b6\nThe majority of I2C driver functions either return\nESP_OK\non successful completion or a specific error code on failure. It is a good practice to always check the returned values and implement error handling. The driver also prints out log messages that contain error details, e.g., when checking the validity of entered configuration. For details please refer to the file\ndriver/i2c.c\nand look for defines with the suffix\n_ERR_STR\n.\nUse dedicated interrupts to capture communication failures. For instance, if a slave stretches the clock for too long while preparing the data to send back to master, the interrupt\nI2C_TIME_OUT_INT\n\nSource: https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/api-reference/peripherals/i2c.html\nTitle: I2C Driver - ESP32 -  \u2014 ESP-IDF Programming Guide v4.3 documentation\nContent: . If you want to modify already entered values, use the function\ni2c_param_config()\n.\nNote\nESP32\u00e2\u0080\u0099s internal pull-ups are in the range of tens of kOhm, which is, in most cases, insufficient for use as I2C pull-ups. Users are advised to use external pull-ups with values described in the\nI2C specification\n.\nError Handling\n\u00c2\u00b6\nThe majority of I2C driver functions either return\nESP_OK\non successful completion or a specific error code on failure. It is a good practice to always check the returned values and implement error handling. The driver also prints out log messages that contain error details, e.g., when checking the validity of entered configuration. For details please refer to the file\ndriver/i2c.c\nand look for defines with the suffix\n_ERR_STR\n.\nUse dedicated interrupts to capture communication failures. For instance, if a slave stretches the clock for too long while preparing the data to send back to master, the interrupt\nI2C_TIME_OUT_INT\n\nSource: https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/api/i2c.html\nTitle: I2C \u2014 Arduino-ESP32 2.0.14 documentation\nContent: I2C Slave Mode\nThe slave mode, the clock is generated by the master device and responds to the master if the destination address is the same as the destination.\nArduino-ESP32 I2C API\n\uf0c1\nThe ESP32 I2C library is based on the\nArduino Wire Library\nand implements a few more APIs, described in this documentation.\nI2C Common API\n\uf0c1\nHere are the common functions used for master and slave modes.\nbegin\n\uf0c1\nThis function is used to start the peripheral using the default configuration.\nbool\nbegin\n();\nThis function will return\ntrue\nif the peripheral was initialized correctly.\nsetPins\n\uf0c1\nThis function is used to define the\nSDA\nand\nSCL\npins.\nNote\nCall this function before\nbegin\nto change the pins from the default ones.\nbool\nsetPins\n(\nint\nsdaPin\n,\nint\nsclPin\n);\nsdaPin\nsets the GPIO to be used as the I2C peripheral data line.\nsclPin\nsets the GPIO to be used as the I2C peripheral clock line.\nThe default pins may vary from board to board. On the\nGeneric ESP32\nthe default I2C pins are:\nsdaPin\nGPIO21\nsclPin\n\nSource: https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/api-reference/peripherals/i2c.html\nTitle: I2C Driver - ESP32 -  \u2014 ESP-IDF Programming Guide v4.3 documentation\nContent: I2C source clock from APB, 80M\nI2C_SCLK_MAX\n\u00c2\u00b6\nenum\ni2c_opmode_t\n\u00c2\u00b6\nValues:\nI2C_CMD_RESTART\n= 0\n\u00c2\u00b6\nI2C restart command\nI2C_CMD_WRITE\n\u00c2\u00b6\nI2C write command\nI2C_CMD_READ\n\u00c2\u00b6\nI2C read command\nI2C_CMD_STOP\n\u00c2\u00b6\nI2C stop command\nI2C_CMD_END\n\u00c2\u00b6\nI2C end command\nProvide feedback about this document\nSwitch Version\nv: v4.3\nTargets\nESP32\nESP32-S2\nESP32-C3\nLanguages\nen\nzh_CN\nVersions\nlatest\nstable\nPrereleases\nOld Versions\nDownloads\nPDF\nESP-IDF Programming Guide\nProject Home\n\nSource: https://espressif-docs.readthedocs-hosted.com/projects/esp-idf/en/stable/api-reference/peripherals/i2c.html\nTitle: I2C Driver \u2014 ESP-IDF Programming Guide v4.1 documentation\nContent: Customized Configuration\n.\nInstall Driver\n\u00c2\u00b6\nAfter the I2C driver is configured, install it by calling the function\ni2c_driver_install()\nwith the following parameters:\nPort number, one of the two port numbers from\ni2c_port_t\nMaster or slave, selected from\ni2c_mode_t\n(Slave only) Size of buffers to allocate for sending and receiving data. As I2C is a master-centric bus, data can only go from the slave to the master at the master\u00e2\u0080\u0099s request. Therefore, the slave will usually have a send buffer where the slave application writes data. The data remains in the send buffer to be read by the master at the master\u00e2\u0080\u0099s own discretion.\nFlags for allocating the interrupt (see ESP_INTR_FLAG_* values in\nesp32/include/esp_intr_alloc.h\n)\nCommunication as Master\n\u00c2\u00b6\nAfter installing the I2C driver, ESP32 is ready to communicate with other I2C devices.\n Source: https://kotyara12.ru/iot/esp32_i2c\nTitle: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\nContent: \u0418\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441 I2C: \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u044b \u0444\u0443\u043d\u043a\u0446\u0438\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f \u0438\u043b\u0438 \u0437\u0430\u0447\u0435\u043c \u0435\u0449\u0451 \u0442\u0443\u0442 \u043d\u0443\u0436\u043d\u044b \u043a\u0430\u043a\u0438\u0435-\u0442\u043e \u0440\u0435\u0437\u0438\u0441\u0442\u043e\u0440\u044b?\nESP32 \u0438\u043c\u0435\u0435\u0442 \u0434\u0432\u0430 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 I2C (\u0442\u0430\u043a\u0436\u0435 \u043d\u0430\u0437\u044b\u0432\u0430\u0435\u043c\u044b\u0445 \u043f\u043e\u0440\u0442\u0430\u043c\u0438), \u043e\u0442\u0432\u0435\u0447\u0430\u044e\u0449\u0438\u0445 \u0437\u0430 \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u0441\u0432\u044f\u0437\u044c\u044e \u043f\u043e \u0448\u0438\u043d\u0435 I2C. \u041e\u0431\u0430 \u043f\u043e\u0440\u0442\u0430 \u0432\u043f\u043e\u043b\u043d\u0435 \u043c\u043e\u0433\u0443\u0442 \u043e\u0434\u043d\u043e\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u043a\u0430\u043a \u0432\u0435\u0434\u0443\u0449\u0438\u0435, \u0438 \u0442\u0430\u043a\u0438\u043c \u043e\u0431\u0440\u0430\u0437\u043e\u043c \u0432\u044b \u0441\u043c\u043e\u0436\u0435\u0442\u0435 \u0432 \u0434\u0432\u0430 \u0440\u0430\u0437\u0430 \u0431\u043e\u043b\u044c\u0448\u0435\n\u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c \u043c\u043e\u043b\u043e\u043a\u0430\n\u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0441\u0435\u043d\u0441\u043e\u0440\u043e\u0432 \u043a \u0441\u0432\u043e\u0435\u043c\u0443 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0443 \u0431\u0435\u0437 \u043f\u0440\u0438\u043c\u0435\u043d\u0435\u043d\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u044b\u0445 \u043c\u0443\u043b\u044c\u0442\u0438\u043f\u043b\u0435\u043a\u0441\u043e\u0440\u043e\u0432.\n\u041a\u0430\u043a \u0432\u0430\u0440\u0438\u0430\u043d\u0442 \u043c\u043e\u0436\u043d\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c \u043e\u0434\u0438\u043d \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440 I2C \u043a\u0430\u043a \u0432\u0435\u0434\u0443\u0449\u0438\u0439, \u0430 \u0434\u0440\u0443\u0433\u043e\u0439 \u043a\u0430\u043a \u0432\u0435\u0434\u043e\u043c\u044b\u0439. \u042d\u0442\u043e \u043f\u043e\u0437\u0432\u043e\u043b\u0438\u0442 \u043b\u0435\u0433\u043a\u043e \u0438 \u043f\u0440\u043e\u0441\u0442\u043e \u0441\u043e\u0435\u0434\u0438\u043d\u0438\u0442\u044c \u0434\u0432\u0430 \u0438\u043b\u0438 \u043d\u0435\u0441\u043a\u043e\u043b\u044c\u043a\u043e (\u0434\u043e 128) \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u043e\u0432 \u0432 \u043d\u0435\u043a\u043e\u0435 \u043f\u043e\u0434\u043e\u0431\u0438\u0435 \u201c\u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e\u0439\u201d \u0441\u0435\u0442\u0438 \u0441 \u043f\u0440\u043e\u0441\u0442\u044b\u043c \u043f\u0440\u043e\u0442\u043e\u043a\u043e\u043b\u043e\u043c \u043e\u0431\u043c\u0435\u043d\u0430 \u0434\u0430\u043d\u043d\u044b\u043c\u0438. \u041e\u0434\u043d\u0430\u043a\u043e \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u0440\u0430\u0441\u0441\u0442\u043e\u044f\u043d\u0438\u044f \u0432 \u044d\u0442\u043e\u0439 \u0441\u0435\u0442\u0438 \u043d\u0435 \u043c\u043e\u0433\u0443\u0442 \u0431\u044b\u0442\u044c \u043e\u0447\u0435\u043d\u044c \u0431\u043e\u043b\u044c\u0448\u0438\u043c\u0438.\n\u0412\u044b\u0432\u043e\u0434\u044b GPIO \u0432\u044b \u0442\u0430\u043a\u0436\u0435 \u043c\u043e\u0436\u0435\u0442\u0435 \u043d\u0430\u0437\u043d\u0430\u0447\u0438\u0442\u044c \u043b\u044e\u0431\u044b\u0435 \u0431\u043b\u0430\u0433\u043e\u0434\u0430\u0440\u044f \u0432\u0441\u0442\u0440\u043e\u0435\u043d\u043d\u043e\u043c\u0443 \u0432 ESP32 \u043c\u0443\u043b\u044c\u0442\u0438\u043f\u043b\u0435\u043a\u0441\u043e\u0440\u0443 IOMUX.\n\u0418\u043d\u0438\u0446\u0438\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u044f \u0448\u0438\u043d\u044b\n\u041f\u0440\u0435\u0436\u0434\u0435 \u0447\u0435\u043c \u0432\u044b \u043d\u0430\u0447\u043d\u0435\u0442\u0435 \u043f\u0435\u0440\u0435\u0441\u044b\u043b\u0430\u0442\u044c \u043f\u043e \u0448\u0438\u043d\u0435 I2C \u043a\u0430\u043a\u0438\u0435-\u043b\u0438\u0431\u043e \u0434\u0430\u043d\u043d\u044b\u0435, \u043d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c \u0434\u0440\u0430\u0439\u0432\u0435\u0440 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 \u0438 \u0430\u043a\u0442\u0438\u0432\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0435\u0433\u043e.\n\u041a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u044f\n\nSource: https://kotyara12.ru/iot/esp32_i2c\nTitle: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\nContent: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\n\u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 \u2013 5.1\n\u2747\ufe0f IoT \u0438 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u044b\n,\n\u2022 ESP-IDF\n,\n\u2022 \u0428\u0438\u043d\u0430 IIC \u0438\u043b\u0438 I2C\n\u041c\u0435\u0442\u043a\u0438:\nESP-IDF\nESP-IDF API\n\u0414\u043e\u0431\u0440\u044b\u0439 \u0434\u0435\u043d\u044c, \u0443\u0432\u0430\u0436\u0430\u0435\u043c\u044b\u0439 \u0447\u0438\u0442\u0430\u0442\u0435\u043b\u044c!\n\u0412 \u0434\u0430\u043d\u043d\u043e\u0439 \u0441\u0442\u0430\u0442\u044c\u0435 \u044f \u043f\u043e\u0434\u0435\u043b\u044e\u0441\u044c \u0438\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u0435\u0439, \u043a\u0430\u043a \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438\u0437 Espressif IoT Development Framework (ESP-IDF).\n\u0412\u043d\u0438\u043c\u0430\u043d\u0438\u0435! \u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f, \u0438\u0437\u043b\u043e\u0436\u0435\u043d\u043d\u0430\u044f \u0432 \u0441\u0442\u0430\u0442\u044c\u0435, \u0441\u043f\u0440\u0430\u0432\u0435\u0434\u043b\u0438\u0432\u0430 \u0434\u043b\u044f \u0432\u0435\u0440\u0441\u0438\u0439 ESP-IDF \u0434\u043e 5.1.3 \u0432\u043a\u043b\u044e\u0447\u0438\u0442\u0435\u043b\u044c\u043d\u043e!\n\u0412 ESP-IDF 5.2.0 \u0438 \u0432\u044b\u0448\u0435\nAPI\n\u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0435\u043d\u043d\u043e \u0438\u0437\u043c\u0435\u043d\u0438\u043b\u0438\u0441\u044c\n!\nI2C \u2014 \u044d\u0442\u043e \u043f\u043e\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u043d\u044b\u0439, \u0441\u0438\u043d\u0445\u0440\u043e\u043d\u043d\u044b\u0439, \u043f\u043e\u043b\u0443\u0434\u0443\u043f\u043b\u0435\u043a\u0441\u043d\u044b\u0439 \u043f\u0440\u043e\u0442\u043e\u043a\u043e\u043b \u0441\u0432\u044f\u0437\u0438, \u043a\u043e\u0442\u043e\u0440\u044b\u0439 \u043f\u043e\u0437\u0432\u043e\u043b\u044f\u0435\u0442 \u0441\u043e\u0441\u0443\u0449\u0435\u0441\u0442\u0432\u043e\u0432\u0430\u0442\u044c \u043d\u0435\u0441\u043a\u043e\u043b\u044c\u043a\u0438\u043c \u0432\u0435\u0434\u0443\u0449\u0438\u043c \u0438 \u0432\u0435\u0434\u043e\u043c\u044b\u043c \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430\u043c \u043d\u0430 \u043e\u0434\u043d\u043e\u0439 \u0448\u0438\u043d\u0435. \u0428\u0438\u043d\u0430 I2C \u0441\u043e\u0441\u0442\u043e\u0438\u0442 \u0438\u0437 \u0434\u0432\u0443\u0445 \u043b\u0438\u043d\u0438\u0439: \u043f\u043e\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u043d\u043e\u0439 \u043b\u0438\u043d\u0438\u0438 \u0434\u0430\u043d\u043d\u044b\u0445 (SDA) \u0438 \u043f\u043e\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u043d\u043e\u0439 \u0441\u0438\u043d\u0445\u0440\u043e\u043d\u0438\u0437\u0430\u0446\u0438\u0438 (SCL). \u041e\u0431\u0435 \u043b\u0438\u043d\u0438\u0438 \u0442\u0440\u0435\u0431\u0443\u044e\u0442 \u043f\u043e\u0434\u0442\u044f\u0433\u0438\u0432\u0430\u044e\u0449\u0438\u0445 \u0440\u0435\u0437\u0438\u0441\u0442\u043e\u0440\u043e\u0432. \u0420\u0430\u043d\u0435\u0435 \u044f \u0443\u0436\u0435 \u043d\u0435\u043c\u043d\u043e\u0433\u043e \u043a\u0430\u0441\u0430\u043b\u0441\u044f \u0442\u0435\u043e\u0440\u0435\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0445 \u0438 \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u0438\u0445 \u0430\u0441\u043f\u0435\u043a\u0442\u043e\u0432 \u0440\u0430\u0431\u043e\u0442\u044b \u0441 \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u043e\u043c I2C, \u043a\u0442\u043e \u0435\u0449\u0435 \u043d\u0435 \u0443\u0441\u043f\u0435\u043b \u043e\u0437\u043d\u0430\u043a\u043e\u043c\u0438\u0442\u044c\u0441\u044f \u2013 \u043f\u0440\u043e\u0448\u0443 \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u0442\u044c \u043f\u0440\u0435\u0434\u044b\u0434\u0443\u0449\u0443\u044e \u0441\u0442\u0430\u0442\u044c\u044e:\n\nSource: https://kotyara12.ru/iot/esp32_i2c\nTitle: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\nContent: i2c_driver_install()\n\u0434\u043e\u043b\u0436\u043d\u0430 \u0432\u0435\u0440\u043d\u0443\u0442\u044c ESP_OK, \u0435\u0441\u043b\u0438 \u0434\u0440\u0430\u0439\u0432\u0435\u0440 \u0431\u044b\u043b \u0443\u0441\u043f\u0435\u0448\u043d\u043e \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d.\n\u0412\u043e \u0432\u0440\u0435\u043c\u044f \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438 \u0434\u0440\u0430\u0439\u0432\u0435\u0440\u0430 \u043f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e \u0443\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u0435\u0442\u0441\u044f \u043e\u0431\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u0439.\n\u041f\u043e\u044d\u0442\u043e\u043c\u0443 \u0432\u0430\u0448 \u0432\u044b\u0437\u043e\u0432\ngpio_install_isr_service()\n\u043f\u043e\u0441\u043b\u0435 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438 \u0434\u0440\u0430\u0439\u0432\u0435\u0440\u0430 I2C \u0441\u043a\u043e\u0440\u0435\u0435 \u0432\u0441\u0435\u0433\u043e \u0432\u0435\u0440\u043d\u0435\u0442 ESP_ERR_INVALID_STATE, \u0447\u0442\u043e \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442, \u0447\u0442\u043e \u043e\u0431\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u0439 \u0443\u0436\u0435 \u0431\u044b\u043b \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d.\n\u041f\u043e\u0441\u043b\u0435 \u044d\u0442\u043e\u0433\u043e \u043c\u043e\u0436\u043d\u043e \u043d\u0430\u0447\u0438\u043d\u0430\u0442\u044c \u043e\u0431\u043c\u0435\u043d \u0434\u0430\u043d\u043d\u044b\u043c\u0438 \u043c\u0435\u0436\u0434\u0443 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430\u043c\u0438 \u043f\u043e \u0448\u0438\u043d\u0435.\n\u0415\u0441\u043b\u0438 \u0432\u044b \u043f\u043b\u0430\u043d\u0438\u0440\u0443\u0435\u0442\u0435 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c \u043e\u0431\u0430 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 I2C, \u0432\u0430\u043c \u043d\u0443\u0436\u043d\u043e \u0431\u0443\u0434\u0435\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u044d\u0442\u0438 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438 \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e \u0434\u043b\u044f \u043a\u0430\u0436\u0434\u043e\u0439 \u0448\u0438\u043d\u044b.\n\u041f\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0434\u0430\u043d\u043d\u044b\u0445 \u0432 \u0440\u0435\u0436\u0438\u043c\u0435 MASTER\n\u041a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440 I2C ESP32, \u0440\u0430\u0431\u043e\u0442\u0430\u044e\u0449\u0438\u0439 \u0432 \u043a\u0430\u0447\u0435\u0441\u0442\u0432\u0435 \u0432\u0435\u0434\u0443\u0449\u0435\u0433\u043e, \u043e\u0442\u0432\u0435\u0447\u0430\u0435\u0442 \u0437\u0430 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 \u0441\u0435\u0430\u043d\u0441\u0430 \u0441\u0432\u044f\u0437\u0438 \u0441 \u0432\u0435\u0434\u043e\u043c\u044b\u043c\u0438 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430\u043c\u0438 \u0438 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0443 \u043a\u043e\u043c\u0430\u043d\u0434 \u0434\u043b\u044f \u0432\u0435\u0434\u043e\u043c\u043e\u0433\u043e \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440, \u0434\u043b\u044f \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f \u0438 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0438 \u043f\u043e\u043a\u0430\u0437\u0430\u043d\u0438\u0439 \u043e\u0431\u0440\u0430\u0442\u043d\u043e \u043d\u0430 \u0432\u0435\u0434\u0443\u0449\u0435\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u043e.\n\u041f\u043e\u0441\u043a\u043e\u043b\u044c\u043a\u0443 \u043f\u0440\u043e\u0446\u0435\u0441\u0441 \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0434\u0430\u043d\u043d\u044b\u0445 \u0432\u0435\u0441\u044c\u043c\u0430 \u0447\u0443\u0432\u0441\u0442\u0432\u0438\u0442\u0435\u043b\u0435\u043d \u043a \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u043c \u0437\u0430\u0434\u0435\u0440\u0436\u043a\u0430\u043c, I2C\nAPI\n\u0431\u044b\u043b\u043e \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u0430\u043d\u043e \u0442\u0430\u043a\u0438\u043c \u043e\u0431\u0440\u0430\u0437\u043e\u043c, \u0447\u0442\u043e\u0431\u044b \u0432\u0435\u0441\u044c \u0441\u0435\u0430\u043d\u0441 \u0441\u0432\u044f\u0437\u0438 \u043f\u0440\u043e\u0445\u043e\u0434\u0438\u043b \u043d\u0435\u043f\u0440\u0435\u0440\u044b\u0432\u043d\u043e, \u043e\u0434\u0438\u043d \u0431\u043b\u043e\u043a\u043e\u043c. \u0414\u043b\u044f \u044d\u0442\u043e\u0433\u043e\nAPI\n\nSource: https://kotyara12.ru/iot/esp32_i2c\nTitle: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\nContent: API\n-reference/peripherals/i2c.html#id7\n\u041a\u0430\u0436\u0434\u0430\u044f \u0438\u0437 \u0432\u044b\u0448\u0435\u043f\u0435\u0440\u0435\u0447\u0438\u0441\u043b\u0435\u043d\u043d\u044b\u0445 \u0444\u0443\u043d\u043a\u0446\u0438\u0439 \u0438\u043c\u0435\u0435\u0442 \u0430\u043d\u0430\u043b\u043e\u0433\n_get_\n\u0434\u043b\u044f \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0442\u0435\u043a\u0443\u0449\u0435\u0433\u043e \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u043d\u043e\u0433\u043e \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u044f. \u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440, \u0447\u0442\u043e\u0431\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0442\u044c \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u0442\u0430\u0439\u043c-\u0430\u0443\u0442\u0430 I2C, \u0432\u044b\u0437\u043e\u0432\u0438\u0442\u0435\ni2c_get_timeout()\n.\n\u0421\u0441\u044b\u043b\u043a\u0438\nESP-IDF: Inter-Integrated Circuit (I2C)\n\u0411\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 reI2C\n\u041d\u0430\u0431\u043e\u0440 \u0434\u0440\u0430\u0439\u0432\u0435\u0440\u043e\u0432 \u0434\u043b\u044f \u0441\u0435\u043d\u0441\u043e\u0440\u043e\u0432\n\u041e\u0446\u0435\u043d\u0438\u0442\u0435 \u043f\u043e \u0448\u043a\u0430\u043b\u0435 \u043e\u0442 1 \u0434\u043e 5 - \u043d\u0430\u0441\u043a\u043e\u043b\u044c\u043a\u043e \u044d\u0442\u0430 \u0441\u0442\u0430\u0442\u044c\u044f \u0431\u044b\u043b\u0430 \u0412\u0430\u043c \u043f\u043e\u043b\u0435\u0437\u043d\u0430?\n[\n5\n\u0438\u0437 5, \u0432\u0441\u0435\u0433\u043e\n4\n\u043e\u0446\u0435\u043d\u043e\u043a ]\n-= \u041a\u0430\u0442\u0430\u043b\u043e\u0433 \u0441\u0442\u0430\u0442\u0435\u0439 (\u0441\u043f\u0438\u0441\u043e\u043a \u043f\u043e \u0440\u0430\u0437\u0434\u0435\u043b\u0430\u043c) =-\n-= \u0410\u0440\u0445\u0438\u0432 \u0441\u0442\u0430\u0442\u0435\u0439 (\u043f\u043b\u0438\u0442\u043a\u0438, \u0432\u0441\u0435 \u043f\u043e\u0434\u0440\u044f\u0434) =-\n\u041d\u0435\u0431\u043e\u043b\u044c\u0448\u043e\u0439 \u0430\u043d\u043e\u043d\u0438\u043c\u043d\u044b\u0439 \u043e\u043f\u0440\u043e\u0441: \u043a\u0430\u043a\u0438\u0435 \u0441\u0442\u0430\u0442\u044c\u0438 \u0432\u044b \u043f\u0440\u0435\u0434\u043f\u043e\u0447\u0438\u0442\u0430\u0435\u0442\u0435?\n4 \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u044f \u0434\u043b\u044f \u201c\u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 \u2013 5.1\u201d\n\u0421\u0435\u0440\u0433\u0435\u0439 \u041a\u043e\u0440\u043a\u0443\u043d\u043e\u0432\n23.03.2023 \u0432 05:31\n\u0410\u043b\u0435\u043a\u0441\u0430\u043d\u0434\u0440,\n\u0441\u043f\u0430\u0441\u0438\u0431\u043e \u0437\u0430 \u0442\u0440\u0443\u0434\u044b!\n\u041e\u0442\u0432\u0435\u0442\u0438\u0442\u044c\n\u0421\u0435\u0440\u0433\u0435\u0439\n18.04.2025 \u0432 11:03\n\u0414\u043e\u0431\u0440\u044b\u0439 \u0434\u0435\u043d\u044c.\n\u041c\u0435\u043d\u044f \u0437\u043e\u0432\u0443\u0442 \u0421\u0435\u0440\u0433\u0435\u0439, \u043c\u043d\u0435 \u043e\u0447\u0435\u043d\u044c \u043d\u0443\u0436\u043d\u0430 \u043f\u043e\u043c\u043e\u0449\u044c \u0432 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0438 \u043f\u043e \u0448\u0438\u043d\u0435 i2c.\n\u042f \u043d\u0435 \u0441\u0438\u043b\u044c\u043d\u043e \u0440\u0430\u0437\u0431\u0438\u0440\u0430\u044e\u0441\u044c \u0432 \u044f\u0437\u044b\u043a\u0430\u0445 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f \u0432 \u043e\u0441\u043d\u043e\u0432\u043d\u043e\u043c \u043f\u043e\u043b\u044c\u0437\u0443\u044e\u0441\u044c \u0432\u0438\u0434\u0435\u043e \u0438 \u0444\u043e\u0440\u0443\u043c\u0430\u043c\u0438 \u0434\u043b\u044f \u043d\u0430\u043f\u0438\u0441\u0430\u043d\u0438\u044f \u043f\u0440\u043e\u0441\u0442\u044b\u0445 \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0437\u0430\u0446\u0438\u0439.\n\nSource: https://kotyara12.ru/iot/esp32_i2c\nTitle: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\nContent: esp-idf/examples/peripherals/i2c at v5.0 \u00b7 espressif/esp-idfgithub.com\n\u0421\u043e\u0432\u043c\u0435\u0441\u0442\u043d\u044b\u0439 \u0434\u043e\u0441\u0442\u0443\u043f \u043a \u0448\u0438\u043d\u0435 I2C \u0438\u0437 \u0440\u0430\u0437\u043d\u044b\u0445 \u043f\u043e\u0442\u043e\u043a\u043e\u0432 / \u0437\u0430\u0434\u0430\u0447\n\u0412\u0441\u0435 \u0444\u0443\u043d\u043a\u0446\u0438\u0438 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0438\ndriver/i2c.h\n\u0443\u0436\u0435 \u0438\u043c\u0435\u044e\u0442 \u0441\u0440\u0435\u0434\u0441\u0442\u0432\u0430 \u201c\u0434\u043e\u0440\u043e\u0436\u043d\u043e\u0433\u043e \u0440\u0435\u0433\u0443\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f\u201d \u0438 \u044f\u0432\u043b\u044f\u044e\u0442\u0441\u044f \u043f\u043e\u0442\u043e\u043a\u043e\u0431\u0435\u0437\u043e\u043f\u0430\u0441\u043d\u044b\u043c\u0438. \u0422\u043e \u0435\u0441\u0442\u044c \u0432\u044b \u043c\u043e\u0436\u0435\u0442\u0435 \u043d\u0435 \u0437\u0430\u0431\u043e\u0442\u0438\u0442\u044c\u0441\u044f \u043e \u0432\u0441\u044f\u043a\u0438\u0445 \u0442\u0430\u043c \u0441\u0435\u043c\u0430\u0444\u043e\u0440\u0430\u0445 \u2013 \u043c\u044c\u044e\u0442\u0435\u043a\u0441\u0430\u0445, \u0430 \u043f\u0440\u043e\u0441\u0442\u043e \u043d\u0430\u0447\u0438\u043d\u0430\u0442\u044c \u0440\u0430\u0431\u043e\u0442\u0443 \u0441 \u0448\u0438\u043d\u043e\u0439.\n\u041e\u0434\u043d\u0430\u043a\u043e \u0432\u0441\u0451 \u043c\u043e\u0436\u0435\u0442 \u0438\u0437\u043c\u0435\u043d\u0438\u0442\u044c\u0441\u044f, \u0435\u0441\u043b\u0438 \u0432\u044b \u0431\u0443\u0434\u0435\u0442\u0435 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c \u0441\u0442\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u0431\u0443\u0444\u0435\u0440\u044b (\u0441 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435\u043c\ni2c_cmd_link_create_static()\n) \u0434\u043b\u044f \u0441\u043e\u0437\u0434\u0430\u043d\u0438\u044f \u043a\u043e\u043c\u0430\u043d\u0434\u043d\u044b\u0445 \u0441\u0441\u044b\u043b\u043e\u043a. \u041d\u0430 \u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0435 \u0438\u043c\u0435\u0435\u0442 \u0441\u043c\u044b\u0441\u043b \u043e\u0431\u044a\u044f\u0432\u043b\u044f\u0442\u044c \u0438\u0445 \u0442\u043e\u043b\u044c\u043a\u043e \u043a\u0430\u043a\nstatic\n, \u0438\u043d\u0430\u0447\u0435 \u043e\u043d\u0438 \u043f\u0440\u043e\u0441\u0442\u043e \u043f\u043e\u043f\u0430\u0434\u0443\u0442 \u0432 \u0441\u0442\u0435\u043a \u0438 \u043d\u0438\u043a\u0430\u043a\u043e\u0439 \u043f\u0440\u0430\u043a\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0432\u044b\u0433\u043e\u0434\u044b \u043e\u0442 \u043d\u0438\u0445 \u043d\u0435 \u0431\u0443\u0434\u0435\u0442. \u0410 \u044d\u0442\u043e \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442, \u0447\u0442\u043e \u043d\u0430\u043c \u043f\u0440\u0438\u0434\u0435\u0442\u0441\u044f \u0441\u0430\u043c\u0438\u043c \u0441\u0438\u043d\u0445\u0440\u043e\u043d\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0434\u043e\u0441\u0442\u0443\u043f \u043a \u044d\u0442\u043e\u043c\u0443 \u0431\u0443\u0444\u0435\u0440\u0443, \u0438\u043d\u0430\u0447\u0435 \u043c\u043e\u0436\u0435\u0442 \u0441\u043b\u0443\u0447\u0438\u0442\u044c\u0441\u044f \u043a\u043e\u043d\u0444\u0443\u0437. \u0421\u0430\u043c\u043e\u0435 \u043f\u0440\u043e\u0441\u0442\u043e\u0435 \u2013 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c \u043c\u044c\u044e\u0442\u0435\u043a\u0441 (\u0434\u0432\u043e\u0438\u0447\u043d\u044b\u0439 \u0441\u0435\u043c\u0430\u0444\u043e\u0440 \u0441 \u043f\u0440\u0430\u0432\u043e\u043c \u0437\u0430\u0445\u0432\u0430\u0442\u0430).\n\u041d\u043e \u044d\u0442\u043e \u043d\u0443\u0436\u043d\u043e \u0434\u0430\u043b\u0435\u043a\u043e \u043d\u0435 \u0432\u0441\u0435\u0433\u0434\u0430. \u0423 \u043c\u0435\u043d\u044f \u043a\u0430\u043a-\u0442\u043e \u0447\u0430\u0449\u0435 \u0431\u044b\u0432\u0430\u0435\u0442, \u0447\u0442\u043e \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u0440\u0430\u0431\u043e\u0442\u0430\u0435\u0442 \u0432\u0441\u0435\u0433\u043e \u043e\u0434\u043d\u0430 \u0437\u0430\u0434\u0430\u0447\u0430. \u041d\u0443 \u0438 \u0441\u043c\u044b\u0441\u043b \u0442\u043e\u0433\u0434\u0430 \u0433\u043e\u0440\u043e\u0434\u0438\u0442\u044c \u043e\u0433\u043e\u0440\u043e\u0434?\n\u041c\u043e\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u0434\u043b\u044f \u0440\u0430\u0431\u043e\u0442\u044b \u0441 \u0448\u0438\u043d\u043e\u0439 I2C\n\nSource: https://kotyara12.ru/iot/esp32_i2c\nTitle: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\nContent: \u2022 Arduino-\u043f\u0440\u043e\u0435\u043a\u0442\u044b\n\u2022 \u0410\u043b\u043a\u043e\u0433\u043e\u043c\u0435\u0442\u0440 offline\n\u2022 \u0422\u0435\u043b\u0435\u043c\u0435\u0442\u0440\u0438\u044f \u043d\u0430 ESP8266\n\u2022 \u0422\u0435\u043b\u0435\u043c\u0435\u0442\u0440\u0438\u044f \u043d\u0430 ESP32 \u0438 Arduino\n\u2022 \u041f\u0440\u043e\u0435\u043a\u0442\u044b \u043d\u0430 ESP32 & ESP-IDF\n\u2022 \u041f\u0440\u043e\u0448\u0438\u0432\u043a\u0430 K12 \u0434\u043b\u044f ESP32\n\u2022 \u0422\u0435\u0440\u043c\u043e\u0441\u0442\u0430\u0442 \u0441 LCD1602\n\u2022 \u0422\u0435\u0440\u043c\u043e\u0441\u0442\u0430\u0442 + \u041e\u041f\u0421\n\u2022 \u0414\u043e\u043c\u0430\u0448\u043d\u0438\u0439 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440 \u043d\u0430 ESP32\n\u2022 \u0410\u0432\u0442\u043e\u043c\u0430\u0442 \u0434\u043b\u044f \u043f\u043e\u043b\u0438\u0432\u0430\n\u2022 \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u0442\u0435\u043f\u043b\u0438\u0446\u0430\n\u2022 \u0410\u043b\u043a\u043e\u0433\u043e\u043c\u0435\u0442\u0440 \u043d\u0430 ESP32\n\u2747\ufe0f \u041f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u044b\n\u2022 \u0411\u0435\u0441\u043f\u043b\u0430\u0442\u043d\u044b\u0435 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u044b\n\u2022 \u041f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u044b \u0434\u043b\u044f \u0441\u0442\u0443\u0434\u0435\u043d\u0442\u043e\u0432\n\u2022 \u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u043e\u043d\u043d\u044b\u0435 \u0441\u0438\u0441\u0442\u0435\u043c\u044b\n\u2022 \u0423\u0442\u0438\u043b\u0438\u0442\u044b\n\u2747\ufe0f 3D \u043f\u0435\u0447\u0430\u0442\u044c\n\u2022 3D \u043c\u043e\u0434\u0435\u043b\u0438\n\u2747\ufe0f \u0421\u0442\u0430\u0442\u044c\u0438\n\u2022 \u041e\u0431\u0437\u043e\u0440\u044b\n\u2022 \u0411\u044b\u0442\u043e\u0432\u0430\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u043a\u0430\n\u2022 \u0412\u0438\u0434\u0435\u043e\u043d\u0430\u0431\u043b\u044e\u0434\u0435\u043d\u0438\u0435\n\u2022 GSM-\u0441\u0438\u0433\u043d\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u0438\n\u2022 \u0424\u0440\u0438\u043b\u0430\u043d\u0441\n\u2022 \u0411\u0430\u0437\u044b \u0434\u0430\u043d\u043d\u044b\u0445\n\u041a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0438\n\u0410\u043d\u043e\u043d\u0438\u043c\n\u043a \u0437\u0430\u043f\u0438\u0441\u0438\n\u041f\u043b\u0430\u0442\u044b ESP32_Relay_X4 / X8 \u0438 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u044f \u043f\u043e \u043f\u0435\u0440\u0435\u0441\u0430\u0434\u043a\u0435 \u0441\u0435\u0440\u0434\u0446\u0430\n\u0410\u043b\u0435\u043a\u0441\u0430\u043d\u0434\u0440\n\u043a \u0437\u0430\u043f\u0438\u0441\u0438\n\u041a\u0430\u0442\u0430\u043b\u043e\u0433\u0438\u0437\u0430\u0442\u043e\u0440 \u201c\u041c\u0435\u0434\u0438\u0430\u0411\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430\u201d\nkotyara12\n\u043a \u0437\u0430\u043f\u0438\u0441\u0438\n\u041a\u0430\u0442\u0430\u043b\u043e\u0433\u0438\u0437\u0430\u0442\u043e\u0440 \u201c\u041c\u0435\u0434\u0438\u0430\u0411\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430\u201d\n\u0410\u043b\u0435\u043a\u0441\u0430\u043d\u0434\u0440\n\u043a \u0437\u0430\u043f\u0438\u0441\u0438\n\u041a\u0430\u0442\u0430\u043b\u043e\u0433\u0438\u0437\u0430\u0442\u043e\u0440 \u201c\u041c\u0435\u0434\u0438\u0430\u0411\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430\u201d\n\u0412\u0430\u043d\u044f\n\u043a \u0437\u0430\u043f\u0438\u0441\u0438\n\u0410\u0432\u0442\u043e\u043f\u043e\u043b\u0438\u0432. \u0427\u0430\u0441\u0442\u044c 2. \u0421\u0445\u0435\u043c\u0430 \u0438 \u043a\u043e\u043c\u043f\u043e\u043d\u0435\u043d\u0442\u044b\nkotyara12\n\u043a \u0437\u0430\u043f\u0438\u0441\u0438\n\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0430 Arduino IDE \u0434\u043b\u044f \u0440\u0430\u0431\u043e\u0442\u044b \u0441 ESP32\n\u0414\u043c\u0438\u0442\u0440\u0438\u0439\n\u043a \u0437\u0430\u043f\u0438\u0441\u0438\n\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0430 Arduino IDE \u0434\u043b\u044f \u0440\u0430\u0431\u043e\u0442\u044b \u0441 ESP32\n\u041c\u0435\u0442\u043a\u0438\n3D \u043f\u0435\u0447\u0430\u0442\u044c\n(2)\nArduino core\n(15)\nDatasheets\n(6)\nDIY-\u043f\u0440\u043e\u0435\u043a\u0442\u044b\n(21)\nESP-IDF\n\nSource: https://kotyara12.ru/iot/esp32_i2c\nTitle: \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1 | kotyara12.ru\nContent: I2C_SCLK_SRC_FLAG_LIGHT_SLEEP\n(\n1 << 1\n) \u2013 \u0437\u0430\u0434\u0435\u0439\u0441\u0442\u0432\u043e\u0432\u0430"
+    ],
+    "report": "",
+    "costs": 0.0,
+    "type": "report",
+    "content": "selected_images",
+    "output": "4. Kotyara12. (2026). \u0420\u0430\u0431\u043e\u0442\u0430 \u0441 \u0448\u0438\u043d\u043e\u0439 I2C \u043d\u0430 ESP32 \u0438 ESP-IDF \u0432\u0435\u0440\u0441\u0438\u0439 4.\u0445 - 5.1. Retrieved from [https://kotyara12.ru/iot/esp32_i2c](https://kotyara12.ru/iot/esp32_i2c)",
+    "metadata": [
+      "https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/_images/blockdiag-4b61f968150cb44b8c619e40f0dcc5065265d359.png",
+      "https://docs.espressif.com/projects/esp-idf/en/v4.3/esp32/_images/blockdiag-9926294dcd6c565ad70048656465c68e42385107.png",
+      "https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/_images/arduino_i2c_master.png",
+      "https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/_images/arduino_i2c_slave.png",
+      "https://europe1.discourse-cdn.com/arduino/optimized/4X/a/a/7/aa7e64ac86367c8741faffc6ca78703624f9adbd_2_690x221.jpeg",
+      "https://europe1.discourse-cdn.com/arduino/optimized/4X/9/a/b/9ab7461ed90403fbd42803a4c44bf841c2370161_2_690x326.jpeg",
+      "https://europe1.discourse-cdn.com/arduino/optimized/4X/1/f/f/1ff20ef3de8e4629d4368ad4440a7c327de1945d_2_690x404.jpeg",
+      "https://europe1.discourse-cdn.com/arduino/optimized/4X/e/3/2/e325b696eacd6157d1d4973dc157346c2f839c23_2_690x404.jpeg",
+      "https://mischianti.org/wp-content/uploads/2021/07/i2c-ESP32-master-and-Arduino-MKR-slave-breadboard.jpg",
+      "https://mischianti.org/wp-content/uploads/2021/07/i2c-ESP32-master-with-secondary-I2C-and-Arduino-MKR-slave-breadboard.jpg"
+    ]
+  }
+}

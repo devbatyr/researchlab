@@ -1,0 +1,624 @@
+{
+  "timestamp": "2026-10-10T12:13:38.222261",
+  "events": [
+    {
+      "timestamp": "2026-10-10T12:13:38.380428",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "starting_research",
+        "output": "\ud83d\udd0d Starting the research task for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:13:38.380956",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "agent_generated",
+        "output": "\ud83d\udd0c Embedded Systems & RF Hardware Specialist",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:13:38.381564",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "planning_research",
+        "output": "\ud83c\udf10 Browsing the web to learn more about the task: \u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:13:44.059108",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "planning_research",
+        "output": "\ud83e\udd14 Planning the research strategy and subtasks...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:08.673597",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "subqueries",
+        "output": "\ud83d\uddc2\ufe0f I will conduct my research based on the following queries: ['STM32 SPI controller registers CR1 CR2 configuration', 'STM32 SPI timing diagrams CR1 CR2', 'STM32 SPI configuration bits CR1 CR2', 'STM32 SPI controller registers CR1 CR2 timing', '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b']...",
+        "metadata": [
+          "STM32 SPI controller registers CR1 CR2 configuration",
+          "STM32 SPI timing diagrams CR1 CR2",
+          "STM32 SPI configuration bits CR1 CR2",
+          "STM32 SPI controller registers CR1 CR2 timing",
+          "\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:08.674335",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'STM32 SPI controller registers CR1 CR2 configuration'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:08.683668",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'STM32 SPI timing diagrams CR1 CR2'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:08.686145",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'STM32 SPI configuration bits CR1 CR2'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:08.688003",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for 'STM32 SPI controller registers CR1 CR2 timing'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:08.690234",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "running_subquery_research",
+        "output": "\n\ud83d\udd0d Running research for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:09.899704",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://habr.com/ru/companies/skyeng/articles/456094\n",
+        "metadata": "https://habr.com/ru/companies/skyeng/articles/456094"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:09.901823",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.slideshare.net/slideshow/14-spi-stm32/83647425\n",
+        "metadata": "https://www.slideshare.net/slideshow/14-spi-stm32/83647425"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:09.910174",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://controllerstech.com/spi-using-registers-in-stm32\n",
+        "metadata": "https://controllerstech.com/spi-using-registers-in-stm32"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:09.912079",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\n",
+        "metadata": "https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:09.913987",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://microtechnics.ru/wp-content/uploads/wpforo/attachments/1817/434-SPI---STM32.pdf\n",
+        "metadata": "https://microtechnics.ru/wp-content/uploads/wpforo/attachments/1817/434-SPI---STM32.pdf"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:09.915985",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:09.917943",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 5 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:10.644048",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://blog.embeddedexpert.io?p=1659\n",
+        "metadata": "https://blog.embeddedexpert.io?p=1659"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:10.646451",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://community.st.com/stm32-mcus-products-25/spi-cr1-bit-spe-will-not-set-142775\n",
+        "metadata": "https://community.st.com/stm32-mcus-products-25/spi-cr1-bit-spe-will-not-set-142775"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:10.648720",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.eevblog.com/forum/microcontrollers/stm32-spi-extra-clock-cycle\n",
+        "metadata": "https://www.eevblog.com/forum/microcontrollers/stm32-spi-extra-clock-cycle"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:10.651007",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://blog.3mdeb.com/2023/2023-07-28-optimizing-spi-on-stm32\n",
+        "metadata": "https://blog.3mdeb.com/2023/2023-07-28-optimizing-spi-on-stm32"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:10.653758",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:10.656058",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 4 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.544795",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\n",
+        "metadata": "http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.546868",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://industrialmonitordirect.com/blogs/knowledgebase/stm32-register-programming-finding-peripheral-registers-in-datasheets\n",
+        "metadata": "https://industrialmonitordirect.com/blogs/knowledgebase/stm32-register-programming-finding-peripheral-registers-in-datasheets"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.555553",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.558122",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 2 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.682025",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://community.st.com/stm32-mcus-products-25/spi-timing-117617\n",
+        "metadata": "https://community.st.com/stm32-mcus-products-25/spi-timing-117617"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.689441",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://blog.embeddedexpert.io?p=708\n",
+        "metadata": "https://blog.embeddedexpert.io?p=708"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.695513",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:12.696578",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 2 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:13.393759",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 1 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:13.395475",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 3 new images from 3 total images",
+        "metadata": [
+          "http://www.learningaboutelectronics.com/images/mobile.png",
+          "http://www.learningaboutelectronics.com/images/STM32F407G-discovery-board.png",
+          "http://www.learningaboutelectronics.com/images/SPI-register-map-STM32F407xx.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:13.396677",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:13.397939",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: STM32 SPI controller registers CR1 CR2 timing...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.475121",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "added_source_url",
+        "output": "\u2705 Added source url to research: https://www.youtube.com/watch?v=3UWMAJzSWeE\n",
+        "metadata": "https://www.youtube.com/watch?v=3UWMAJzSWeE"
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.476675",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "researching",
+        "output": "\ud83e\udd14 Researching for relevant information across multiple sources...\n",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.483433",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_urls",
+        "output": "\ud83c\udf10 Scraping content from 1 URLs...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.487739",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 4 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.488881",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 35 total images",
+        "metadata": [
+          "https://habrastorage.org/r/w1560/webt/zz/sh/fd/zzshfdfytuphbmlregcazfpxo2a.jpeg",
+          "https://habrastorage.org/r/w1560/webt/uj/n8/mo/ujn8mooelrxoxg7xzvvfsdh4er8.png",
+          "https://habrastorage.org/r/w1560/webt/yk/bq/p4/ykbqp4ivabirkgahd2d7l_9gjny.png",
+          "https://habrastorage.org/r/w1560/webt/7s/5n/to/7s5ntogguqr1yb6fu2l5pchaob8.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.489993",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.491165",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: \u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.524955",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 2 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.526145",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 10 total images",
+        "metadata": [
+          "https://blog.embeddedexpert.io/wp-content/uploads/2022/01/Screen-Shot-2022-01-17-at-7.01.57-AM-1024x240.png",
+          "https://blog.embeddedexpert.io/wp-content/uploads/2022/01/Screen-Shot-2022-01-17-at-7.04.30-AM-1024x529.png",
+          "https://blog.embeddedexpert.io/wp-content/uploads/2022/01/Screen-Shot-2022-01-17-at-7.11.06-AM-1024x355.png",
+          "https://blog.embeddedexpert.io/wp-content/uploads/2022/01/Screen-Shot-2022-01-17-at-6.39.56-AM-1024x774.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.527267",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.528547",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: STM32 SPI timing diagrams CR1 CR2...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.536902",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 4 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.538127",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 4 new images from 26 total images",
+        "metadata": [
+          "https://blog.embeddedexpert.io/wp-content/uploads/2023/03/AdobeStock_122425803-1024x683.jpeg",
+          "https://blog.embeddedexpert.io/wp-content/uploads/2023/03/Screenshot-2023-03-26-at-9.37.47-AM-1024x266.png",
+          "https://blog.embeddedexpert.io/wp-content/uploads/2022/12/Screenshot-2022-12-21-at-7.34.32-AM-1024x542.png",
+          "https://blog.embeddedexpert.io/wp-content/uploads/2023/03/Screenshot-2023-03-26-at-9.42.49-AM-1024x476.png"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.539327",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:16.540599",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: STM32 SPI configuration bits CR1 CR2...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:17.785250",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_content",
+        "output": "\ud83d\udcc4 Scraped 1 pages of content",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:17.786577",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_images",
+        "output": "\ud83d\uddbc\ufe0f Selected 0 new images from 0 total images",
+        "metadata": []
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:17.795010",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "scraping_complete",
+        "output": "\ud83c\udf10 Scraping complete",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:17.796413",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "fetching_query_content",
+        "output": "\ud83d\udcda Getting relevant content based on query: STM32 SPI controller registers CR1 CR2 configuration...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:25.670355",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "research_step_finalized",
+        "output": "Finalized research step.\n\ud83d\udcb8 Total Research Costs: $0.024113580000000003",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:15:25.680764",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "writing_report",
+        "output": "\u270d\ufe0f Writing report for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b'...",
+        "metadata": null
+      }
+    },
+    {
+      "timestamp": "2026-10-10T12:23:01.506449",
+      "type": "event",
+      "data": {
+        "type": "logs",
+        "content": "report_written",
+        "output": "\ud83d\udcdd Report written for '\u0421\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u0433\u043e SPI \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1/CR2, \u0431\u0438\u0442\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b'",
+        "metadata": null
+      }
+    }
+  ],
+  "content": {
+    "query": "",
+    "sources": [],
+    "context": [
+      "Source: https://www.youtube.com/watch?v=3UWMAJzSWeE\nTitle: How To Write An STM32 SPI Driver (Full-Duplex Master Mode) - YouTube\nContent: How To Write An STM32 SPI Driver (Full-Duplex Master Mode) - YouTube\n\u0410\u049b\u043f\u0430\u0440\u0430\u0442\n\u0411\u04b1\u049b\u0430\u0440\u0430\u043b\u044b\u049b \u0430\u049b\u043f\u0430\u0440\u0430\u0442 \u049b\u04b1\u0440\u0430\u043b\u0434\u0430\u0440\u044b\n\u0410\u0432\u0442\u043e\u0440\u043b\u044b\u049b \u049b\u04b1\u049b\u044b\u049b\n\u0411\u0456\u0437\u0433\u0435 \u0445\u0430\u0431\u0430\u0440\u043b\u0430\u0441\u044b\u04a3\u044b\u0437\n\u0410\u0432\u0442\u043e\u0440\u043b\u0430\u0440\n\u0416\u0430\u0440\u043d\u0430\u043c\u0430\n\u04d8\u0437\u0456\u0440\u043b\u0435\u0443\u0448\u0456\u043b\u0435\u0440\n\u0428\u0430\u0440\u0442\u0442\u0430\u0440\n\u049a\u04b1\u043f\u0438\u044f\u043b\u044b\u049b\n\u0421\u0430\u044f\u0441\u0430\u0442 \u0436\u04d9\u043d\u0435 \u049b\u0430\u0443\u0456\u043f\u0441\u0456\u0437\u0434\u0456\u043a\nYouTube-\u0442\u0456\u04a3 \u0436\u04b1\u043c\u044b\u0441 \u043f\u0440\u0438\u043d\u0446\u0438\u043f\u0442\u0435\u0440\u0456\n\u0416\u0430\u04a3\u0430 \u0444\u0443\u043d\u043a\u0446\u0438\u044f\u043b\u0430\u0440\u0434\u044b \u0441\u044b\u043d\u0430\u0443\n\u00a9 2026 Google LLC\n Source: https://community.st.com/stm32-mcus-products-25/spi-timing-117617\nTitle: SPI timing | Community\nContent: SPI timing | Community\nSkip to main content\nCreate topic\nLogin\nSTMicroelectronics Community\nDiscussions\nProduct forums\nSTM32 MCUs\nSTM32 MCUs Products\nSPI timing\nbsakas\nAssociate II\nForum|Forum|3 years ago\nJune 23, 2023\nHello,\nI am familiarizing myself with the SPI controller on a NUCLEO-F303K8 development board using the CMSIS device headers. I have written a program to send and receive a single byte using polling or interrupts. While functionally it appears correct, I am a bit confused on the timing diagrams generated by my logic analyzer.\nOverall configuration: System clock is HSI at 8MHz. SPI clock has default prescaler of 2, so 4MHz.\nThe above is the result for a polling transaction.\nInterval 0: SPI enable to CS low, 6 cycles - makes sense\nInterval 1: CS low to shift register filled with tx data, 3 cycles (1 CPU cycle to store, 1 SPI cycle to put it on the line?)\nInterval 2: Shift register filled with tx data to transaction start, 3 cycles - not sure what happens here\n\nSource: https://blog.embeddedexpert.io?p=708\nTitle: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nContent: ) we can grab the initialization function for the SPI clock, pins as following:\n#define ch3 (0x03<<25) #define AF05 (0x05) //enable clock for GPIOA RCC->AHB1ENR|=RCC_AHB1ENR_GPIOAEN; //set PA5, PA6 and PA7 to alternate function mode GPIOA->MODER|=GPIO_MODER_MODE5_1|GPIO_MODER_MODE6_1|GPIO_MODER_MODE7_1; //set which type of alternate function is GPIOA->AFR[0]|=(AF05<<20)|(AF05<<24)|(AF05<<28); //enable clock access to SPI1 RCC->APB2ENR|=RCC_APB2ENR_SPI1EN; //set software slave managment SPI1->CR1|=SPI_CR1_SSM|SPI_CR1_SSI; //set SPI in master mode SPI1->CR1|=SPI_CR1_MSTR; SPI1->CR1|=SPI_CR1_BR_0|SPI_CR1_CPHA|SPI_CR1_CPOL;\nFrom control register 2 (CR2) we can enable DMA for TX and RX as following:\n//enable DMA_TX DMA_RX buffer SPI1->CR2|=SPI_CR2_TXDMAEN|SPI_CR2_RXDMAEN;\nAnd finally enable SPI\n//enable SPI peripheral SPI1->CR1|=SPI_CR1_SPE;\n2. DMA configuration:\nBefore we start configuring the DMA, we need to check which channel and stream for the SPI_TX and SPI_RX.\n\nSource: https://community.st.com/stm32-mcus-products-25/spi-timing-117617\nTitle: SPI timing | Community\nContent: 1 reply\nLike\nReply\nbsakas\nAuthor\nAssociate II\nForum|Forum|3 years ago\nJune 23, 2023\nI have only used the HSI as system clock in my projects, so I would need to look into how to use the PLL. However, according to JW's response, if I ran the CPU at 72MHz and SPI at 36MHz, I would see delays proportional to the delays above (just scaled down) with added flash fetch delays. If I ran the CPU at 72MHz and kept SPI at say, 4MHz, then the delays should be much smaller. It looks like it is just intrinsic to the architecture.\nLike\nReply\nSTOne-32\nST Technical Moderator\nForum|Forum|3 years ago\nJune 23, 2023\nDear\n@bsakas\n,\nFirst, thank you the initial post which is very instructive on the way to debug the timings for the SPI and match with the inline direct C registers access with CPU cycles ( either the main or IRQ). Big Thanks also\n@waclawek.jan\n. Indeed the right correspondence should be using generated assembly code and so you can map : C / Assembly / SPI signals.\n\nSource: https://community.st.com/stm32-mcus-products-25/spi-timing-117617\nTitle: SPI timing | Community\nContent: } /* * Polled SPI transaction */\nvoid spi_tx_rx_poll(void)\n{ GPIOB->BRR = GPIO_BRR_BR_6; *((volatile uint8_t*)&SPI1->DR) = 0xAA; while (!(SPI1->SR & SPI_SR_RXNE)) {} uint8_t rx = *((volatile uint8_t*)&SPI1->DR); GPIOB->BSRR = GPIO_BSRR_BS_6;\n} /* * Interrupt SPI transaction */\nvoid spi_tx_rx_int(void)\n{ SPI1->CR2 |= SPI_CR2_RXNEIE; NVIC_EnableIRQ(SPI1_IRQn); GPIOB->BRR = GPIO_BRR_BR_6; *((volatile uint8_t*)&SPI1->DR) = 0xAA;\n} void SPI1_IRQHandler(void)\n{ uint8_t rx = *((volatile uint8_t*)&SPI1->DR); GPIOB->BSRR = GPIO_BSRR_BS_6;\n} int main(void)\n{ RCC->AHBENR = RCC_AHBENR_GPIOAEN | RCC_AHBENR_GPIOBEN; RCC->APB2ENR = RCC_APB2ENR_SPI1EN; gpio_init(); spi_init(); spi_tx_rx_poll(); spi_tx_rx_int(); while (1) {}\n}\nThanks in advance for any clarification on these timings, and let me know if there's any other information I can provide or experiments I could run.\nSTM32F3 series\nLike\nReply\nFollow\nThis topic has been closed for replies.\nBest answer by\nwaclawek.jan\n\nSource: https://blog.embeddedexpert.io?p=708\nTitle: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nContent: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nHome\nAll posts\nEmbedded Systems\nWorking with STM32 and SPI: Full Duplex Mode...\nWorking with STM32 and SPI: Full Duplex Mode with DMA\nPosted\nJanuary 17, 2022\nby\nHusamuldeen\nin\nEmbedded Systems\n,\nPeripheral Drivers\n,\nSTM32\nIn the previous guide (\nhere\n), we took a look at the SPI transmit mode using DMA. In this guide, we shall use DMA to send and receive data from slave device (MPU9250) in this case using only DMA.\nIn the guide we will cover the following:\nSPI configuration for DMA\nDMA cofinguration\nSPI-TX and SPI-RX code\nConnection\nCode\nDemo\n1. SPI configuration for DMA:\nFrom the previous guide (\nWorking with STM32 and SPI : Send bytes using DMA\n) we can grab the initialization function for the SPI clock, pins as following:\n\nSource: https://blog.embeddedexpert.io?p=708\nTitle: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nContent: //SPI_RX void dma2_stream2_ch3_init(void) { RCC->AHB1ENR|=RCC_AHB1ENR_DMA2EN; DMA2_Stream2->CR&=~DMA_SxCR_EN; while((DMA2_Stream2->CR)&DMA_SxCR_EN){;} DMA2_Stream2->CR=ch3|DMA_SxCR_MINC|DMA_SxCR_TCIE |DMA_SxCR_HTIE|DMA_SxCR_TEIE|DMA_SxCR_DMEIE; DMA2_Stream2->FCR |= DMA_SxFCR_DMDIS; DMA2_Stream2->FCR |= (DMA_SxFCR_FTH_0 | DMA_SxFCR_FTH_1); NVIC_EnableIRQ(DMA2_Stream2_IRQn); }\n3. SPI_TX and SPI_RX code:\nFor transferring data, first declare a function that takes two arguments:\nSource\nLength\nvoid spi_transfer_dma(uint32_t src,uint32_t len){\nInside the function, first clear all pending flags:\nDMA2->LIFCR |=DMA_LIFCR_CTCIF3|DMA_LIFCR_CHTIF3|DMA_LIFCR_CTEIF3|DMA_LIFCR_CDMEIF3|DMA_LIFCR_CFEIF3;\nThen set the peripheral address to be SPI->DR\nDMA2_Stream3->PAR= (uint32_t)&(SPI1->DR);\nMemory0 location to be the source (src):\nDMA2_Stream3->M0AR=src;\nNumber of transfer to be length:\nDMA2_Stream3->NDTR=len;\nFinally enable the stream\nDMA2_Stream3->CR|=DMA_SxCR_EN;\n}\nFor SPI_RX, the code shall be:\n\nSource: https://blog.embeddedexpert.io?p=708\nTitle: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nContent: You may download the code from here:\nSPI_DMA\nDownload\n6. Demo:\nAfter you compile and upload the code. Add acc_x,acc_y,acc_z to watch window you should get similar results to the video when rotation the MPU9250 (This is for the acceleration part only).\nHappy coding \ud83d\ude42\nPost Views:\n1,117\nAbout\nHusamuldeen\nRelated Posts\nGetting Started with BLE on the STM32WB55: Part 3\nUART Based Sensor Emulation Part 3: Developing the Communication Protocol\n4 Comments\nH.S.Raghavendra Rao\nPosted\nSeptember 25, 2023\n4:37 am\nDear Sir,\nGood Morning,\nIn this STM32F411RE\u2019s SPI-DMA-Example,\nWhile Comparing the same code with STM32L053, Same Routine\nhas the following lines (1-4) Missing,\nwhat is the sanctity behind adding these Lines,\nPlease Let me know,\nIf I am wrongly comparing two different MCU\u2019s.\nthanks with regards,\nHSR-Rao.\nvoid MPU9250_beginAccel(uint8_t mode) {\nswitch(mode) {\ncase ACC_FULL_SCALE_2_G: accelRange = 2.0; break;\ncase ACC_FULL_SCALE_4_G: accelRange = 4.0; break;\n\nSource: https://blog.embeddedexpert.io?p=708\nTitle: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nContent: From the DMA section table 28 in reference manual of STM32F411, we can find which stream and channel.\nSine we have multiple streams and channel, we shall use Stream2 and Stream3 and the channel shall be 3.\nHence we create symbolic name for channel3 as following:\n#define ch3 (0x03<<25)\nFor SPI_TX we shall use DM2_Stream3\nFor DMA configuration, we need to configure the DMA with the following paramters:\nChannel: Channel 3.\nMemory and Peripheral size to 8-bit.\nMemory increment.\nDirection: Memory to peripheral.\nEnable transfer complete, half transfer transfer error and direct mode error interrupt and we don\u2019t need to enable the Stream yet.\n//SPI_TX\n\nSource: https://blog.embeddedexpert.io?p=708\nTitle: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nContent: //SPI_TX\nvoid dma2_stream3_ch3_init(void) { RCC->AHB1ENR|=RCC_AHB1ENR_DMA2EN; DMA2_Stream3->CR&=~DMA_SxCR_EN; while((DMA2_Stream3->CR)&DMA_SxCR_EN){;} DMA2_Stream3->CR=ch3|DMA_SxCR_MINC|DMA_SxCR_DIR_0|DMA_SxCR_TCIE |DMA_SxCR_HTIE|DMA_SxCR_TEIE|DMA_SxCR_DMEIE; DMA2_Stream3->FCR |= DMA_SxFCR_DMDIS; DMA2_Stream3->FCR |= (DMA_SxFCR_FTH_0 | DMA_SxFCR_FTH_1); NVIC_EnableIRQ(DMA2_Stream3_IRQn); }\nFor SPI_RX we shall use Stream2 with the following configuration:\nChannel: Channel 3.\nMemory and Peripheral size to 8-bit.\nMemory increment.\nDirection: Peripheral to memory\n.Enable transfer complete, half transfer transfer error and direct mode error interrupt and we don\u2019t need to enable the Stream yet.\n\nSource: https://blog.embeddedexpert.io?p=708\nTitle: Working with STM32 and SPI: Full Duplex Mode with DMA \u2013 EmbeddedExpertIO\nContent: 4. Connection:\nRequired parts:\nSTM32F411RE Nucleo\nMPU9250 breakout\nhookup wires\nFor the connection of MPU9250 in the SPI mode, the module breakout shall be connect as following:\n5. Code:\nIn order to read from MPU9250 we need to initialize it first as following:\nuint8_t data[2];\ndouble accelRange,gyroRange;\n#define maximum_transfer 6\nstatic uint8_t dummy_buffer[maximum_transfer];\nchar accelBuf[maximum_transfer+1];\nvolatile uint8_t tx_finished,rx_finished;\n Source: https://community.st.com/stm32-mcus-products-25/spi-cr1-bit-spe-will-not-set-142775\nTitle: SPI CR1 bit SPE will not set | Community\nContent: }\nSTM32L0 series\nSPI\nLike\nReply\nFollow\nThis topic has been closed for replies.\nBest answer by\ngbm\n1. Start by reading this:\nhttps://community.st.com/t5/stm32-mcus-products/regarding-function-calls-when-performing-spi-communication-in/m-p/738412#M265178\n- to understand why your TransmitReceive is incorrect.\n2. Replace the funny sequences of &=, |= with single assignment to CR1. To setup the SPI, write 0 to CR1 (or maube not if it wasn't configured before) then write all the bits you want to set together with SPE with a single assignment.\n3. SPE must be set after writing to CR2, but in your case there is no need to write to CR2 at all.\ngbm\nBest answer\nSuper User\nForum|Forum|1 year ago\nNovember 13, 2024\n1. Start by reading this:\nhttps://community.st.com/t5/stm32-mcus-products/regarding-function-calls-when-performing-spi-communication-in/m-p/738412#M265178\n- to understand why your TransmitReceive is incorrect.\n\nSource: https://www.eevblog.com/forum/microcontrollers/stm32-spi-extra-clock-cycle\nTitle: stm32 SPI - extra clock cycle - Page 1\nContent: stm32 SPI - extra clock cycle - Page 1\nEEVblog\u00ae Electronics Community Forum\nA Free & Open Forum For Electronics Enthusiasts & Professionals\nWelcome,\nGuest\n. Please\nlogin\nor\nregister\n.\nDid you miss your\nactivation email\n?\n1 Hour\n1 Day\n1 Week\n1 Month\nForever\nLogin with username, password and session length\nThis topic\nThis board\nEntire forum\nGoogle\nBing\nHome\nHelp\nSearch\nAbout us\nLinks\nLogin\nRegister\nEEVblog\u00ae Electronics Community Forum\n\u00bb\nElectronics\n\u00bb\nMicrocontrollers\n\u00bb\nstm32 SPI - extra clock cycle\n\u00ab previous\nnext \u00bb\nPrint\nSearch\nPages: [\n1\n]\nGo Down\nAuthor\nTopic: stm32 SPI - extra clock cycle (Read 3006 times)\n0 Members and 1 Guest are viewing this topic.\ngpr\nContributor\nPosts: 43\nCountry:\nstm32 SPI - extra clock cycle\n\u00ab\non:\nApril 02, 2023, 09:02:41 pm \u00bb\nHi.\nI'm writing a piece of code which sends data via SPI from stm32l432kc, spi mode 2 (cpol = 1, phase = 0, 16 bits).\nI don't use any library for that, just cmsis (bare metal).\nSPI initialization:\nCode:\n[Select]\nAD_SPI->CR1 = 0;\n\nSource: https://community.st.com/stm32-mcus-products-25/spi-cr1-bit-spe-will-not-set-142775\nTitle: SPI CR1 bit SPE will not set | Community\nContent: SPI CR1 bit SPE will not set | Community\nSkip to main content\nCreate topic\nLogin\nSTMicroelectronics Community\nDiscussions\nProduct forums\nSTM32 MCUs\nSTM32 MCUs Products\nSPI CR1 bit SPE will not set\nJ\nJustSomeGuy\nSenior\nForum|Forum|1 year ago\nNovember 13, 2024\nI am writing my own SPI driver, and using two B-L072Z-LRWAN1 boards to test them; one as an SPI master and one as a slave. On the master device, whenever I enable the SPE bit in the function SPI_Transmit(), it never actually sets to '1', even though the configuration registers are set to the programmed values. Why is this?\nHere is the initialization function for the slave device. I am using the HAL SPI handlers so I could debug the SPI registers:\nvoid SPI2_Init_Slave(SPI_HandleTypeDef * hspi)\n\nSource: https://blog.embeddedexpert.io?p=1659\nTitle: Getting Started with STM32F103: SPI Transmit using DMA \u2013 EmbeddedExpertIO\nContent: Getting Started with STM32F103: SPI Transmit using DMA \u2013 EmbeddedExpertIO\nHome\nAll posts\nEmbedded Systems\nGetting Started with STM32F103: SPI Transmit...\nGetting Started with STM32F103: SPI Transmit using DMA\nPosted\nMarch 26, 2023\nby\nHusamuldeen\nin\nEmbedded Systems\n,\nPeripheral Drivers\n,\nSTM32\nIn the previous guide (\nhere\n), we took a look how to configure the SPI to transmit data using polling mode. In this guide, we shall use DMA to transfer data over SPI bus.\nIn this guide, we shall cover the following:\nEnable TXDMA for SPI.\nConfigure the DMA.\nSend data over DMA.\nCode.\nResults.\n1. Enable TXDMA:\nIn order to enable DMA transmission for SPI, we need to set TXDMA bit in CR2 register as following:\n/*Set TXDMA bit in CR2*/ SPI1->CR2|=SPI_CR2_TXDMAEN;\nThe rest on the initialization is the same as polling mode.\n\nSource: https://blog.3mdeb.com/2023/2023-07-28-optimizing-spi-on-stm32\nTitle: Thoughts dereferenced from the scratchpad noise.  | Optimizing SPI communication on STM32 MCUs: a comprehensive guide to high-frequency communication\nContent: MISO is left floating (we have SPI v1.3 on STM32L4)\nwe introduce additional delay by re-configuring SPI\nFixing SPI\nWe decided to continue the tests using only HAL and STM32CubeIDE (we plan to\nport the solution back to Zephyr). From earlier tests, we already know that HAL\nalso does not work correctly, but it is easier to roll out a custom solution.\nSo, I created a new STM32CubeMX project and set up the SPI2 controller through\nthe graphical configuration manager. Basic settings involve configuring SPI as a\nFull-Duplex Slave, configuring NSS (Chip Select) pin as input, setting 8-bit\nframe length (as required by TPM spec), and setting up DMA channels. All other\nsettings are left at their defaults.\nSTM32CubeMX generates code that performs hardware initialization, and we are\nready to do SPI transactions using the\nHAL_SPI_TransmitReceive_DMA\nfunction.\nLet\u2019s look at the implementation:\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n\nSource: https://blog.3mdeb.com/2023/2023-07-28-optimizing-spi-on-stm32\nTitle: Thoughts dereferenced from the scratchpad noise.  | Optimizing SPI communication on STM32 MCUs: a comprehensive guide to high-frequency communication\nContent: Thoughts dereferenced from the scratchpad noise. | Optimizing SPI communication on STM32 MCUs: a comprehensive guide to high-frequency communication\nOptimizing SPI communication on STM32 MCUs: a comprehensive guide to high-frequency communication\nSTM32 MCUs come with various peripherals, one of them is SPI (Serial Peripheral\nInterface) which is a simple serial bus interface commonly used for\nshort-distance communication between various devices. SPI is one of the\ninterfaces used by TPM chips for communication with PC motherboard. SPI uses 4\nlines for communication: MOSI, MISO, SCK, SS, which are described down below.\nThe device must implement the TPM protocol to work as a TPM module. TPM protocol\nworks by transmitting variable-length frames over SPI. The 4-byte TPM header\ncontains fields describing the length of the data payload, the address of the\ntarget TPM register, and the transfer direction (read or write). TPM protocol\n\nSource: https://www.eevblog.com/forum/microcontrollers/stm32-spi-extra-clock-cycle\nTitle: stm32 SPI - extra clock cycle - Page 1\nContent: SPI initialization:\nCode:\n[Select]\nAD_SPI->CR1 = 0;\nconstexpr uint32_t cr1 = (0b111 << SPI_CR1_BR_Pos) | SPI_CR1_MSTR_Msk | SPI_CR1_CPOL_Msk;\nAD_SPI->CR1 = cr1;\nAD_SPI->CR2 |= ~(SPI_CR2_DS_Msk) | (0b1111 << SPI_CR2_DS_Pos);\nAD_SPI->CR1 = cr1 | SPI_CR1_SPE;\nWriting to SPI:\nCode:\n[Select]\nwhile(! (spi_->SR & SPI_SR_TXE)) {}\nspi_->DR = data;\nwhile(! (spi_->SR & SPI_SR_RXNE)) {}\nconst uint16_t r = spi_->DR;\nAttached is a scope screenshot of writing 0xC003 just to test, (two 1's at the beginning and at the end of 16 bits of data). Protocol decoder shows 0xE001, looks like extra 1 is added at the beginning, and the last bit is lost.\nTried to change different SPI settings, and SPI-writing code, it really doesn't change anything. I use the slowest SPI speed, clocks freq is about 15kHz, it doesn't look like signal integrity issue at all. Will try to test on another stm32 in a few days, but for now I'm stuck.\nAny ideas what is happening there?\nScreenshot attached, channels are SCK, MOSI, NSS.\n\nSource: https://blog.embeddedexpert.io?p=1659\nTitle: Getting Started with STM32F103: SPI Transmit using DMA \u2013 EmbeddedExpertIO\nContent: The rest on the initialization is the same as polling mode.\n//Enable SPI Clock RCC->APB2ENR |= RCC_APB2ENR_SPI1EN; //Mode: Master SPI1->CR1 |= SPI_CR1_MSTR; //Baud rate to (8MHz / 2 = 4MHz) SPI1->CR1 &= ~SPI_CR1_BR; //MSB first SPI1->CR1 &= ~(SPI_CR1_LSBFIRST); //Full duplex (Transmit/Receive) SPI1->CR1 &= ~(SPI_CR1_RXONLY); //Data format 8-bit SPI1->CR1 &= ~(SPI_CR1_DFF); //Software Slave select SPI1->CR1 |= SPI_CR1_SSI; SPI1->CR1 |= SPI_CR1_SSM; /*Set TXDMA bit in CR2*/ SPI1->CR2|=SPI_CR2_TXDMAEN; //SPI Enable SPI1->CR1 |= SPI_CR1_SPE; //Clear initial flags (void)SPI1->SR;\n2. Configure the DMA:\nBefore we start configuring the DMA, we need to enable clock access to it. To find which bus the DMA is connected to, we need to check the block diagram of STM32F103 in the datasheet which states that DMA is connected to AHB bus:\nHence, we can enable it as following:\n/*DMA Configuration*/ RCC->AHBENR|=RCC_AHBENR_DMA1EN;\nNow, we need to know which DMA channel is related to SPI1_TX:\n\nSource: https://www.eevblog.com/forum/microcontrollers/stm32-spi-extra-clock-cycle\nTitle: stm32 SPI - extra clock cycle - Page 1\nContent: Posts: 43\nCountry:\nRe: stm32 SPI - extra clock cycle\n\u00ab\nReply #6 on:\nApril 03, 2023, 02:23:33 pm \u00bb\nLooking at the signal itself, looks like scope's decoding is correct. And its decoder has a knob to sample on raising/falling edge, at least on my scope, and it was set correctly.\nI suspect SPI was in TI mode or something like that, because I was writing crap to CR2\nLogged\nDavidAlfa\nSuper Contributor\nPosts: 6924\nCountry:\nRe: stm32 SPI - extra clock cycle\n\u00ab\nReply #7 on:\nApril 03, 2023, 08:58:03 pm \u00bb\nThe correct way would be:\nCode:\n[Select]\nAD_SPI->CR2 = (AD_SPI->CR2 & ~(SPI_CR2_DS_Msk)) | (0b1111 << SPI_CR2_DS_Pos);\nOr using cmsis macro:\nCode:\n[Select]\nMODIFY_REG(AD_SPI->CR2, SPI_CR2_DS_Msk, 0b1111 << SPI_CR2_DS_Pos);\nBut since SPI_CR2_DS_Msk is the same value as 0b1111 << SPI_CR2_DS_Pos:\nCode:\n[Select]\n#define SPI_CR2_DS_Msk (0xFUL << SPI_CR2_DS_Pos) /*!< 0x00000F00 */#\nYou can simply do:\nCode:\n[Select]\nAD_SPI->CR2 |= SPI_CR2_DS_Msk;\n\nSource: https://blog.3mdeb.com/2023/2023-07-28-optimizing-spi-on-stm32\nTitle: Thoughts dereferenced from the scratchpad noise.  | Optimizing SPI communication on STM32 MCUs: a comprehensive guide to high-frequency communication\nContent: ,\n0xc6\n,\n0x78\n,\n0x73\n,\n0x09\n,\n0xe6\n,\n0xd8\n,\n0xc5\n,\n0x0e\n,\n0xba\n,\n};\nvoid\nmain\n(\nvoid\n) { spi_dev\n=\ndevice_get_binding(DEVICE_DT_NAME(DT_NODELABEL(spi2)));\nif\n(\n!\ndevice_is_ready(spi_dev)) { printk(\n\"SPI controller is not ready!\n\\n\n\"\n);\nreturn\n; }\nstruct\nspi_buf spi_tx_buf\n=\n{ .buf\n=\n(\nvoid\n*\n)testdata, .len\n=\nsizeof\ntestdata, };\nstruct\nspi_buf_set spi_tx_buf_set\n=\n{ .buffers\n=\n&\nspi_tx_buf, .count\n=\n1\n, };\nwhile\n(\ntrue\n) {\nint\nret\n=\nspi_write(spi_dev,\n&\nspi_cfg,\n&\nspi_tx_buf_set);\nif\n(ret\n<\n0\n) printk(\n\"spi_write failed: %d\n\\n\n\"\n, ret);\nelse\nprintk(\n\"spi transfer complete\n\\n\n\"\n); }\n}\nIt is necessary to enable some configs:\n1\n2\n3\n4\nCONFIG_GPIO\n=\ny\nCONFIG_SPI\n=\ny\nCONFIG_SPI_SLAVE\n=\ny\nCONFIG_SPI_STM32_DMA\n=\ny\nAnd configure DMA channels:\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n&dma1\n{\nstatus\n=\n\"okay\"\n;\n}\n; &spi1\n{\nstatus\n=\n\"disabled\"\n;\n}\n; &spi2\n{\n/* * See https://docs.zephyrproject.org/3.0.0/reference/devicetree/bindings/dma/st%2Cstm32-dma-v2.html */\ndmas\n=\n<&dma1\n5\n1\n Source: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\nTitle: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nContent: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nLearning about Electronics\n\ufeff\nHome\nArticles\nProjects\nProgramming\nCalculators\nContact\nC Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nIn this article, we show the C structure code of the SPI register map of an STM32F407xx microcontroller board, so that we can reference each of the SPI registers.\nWe then will be able to do things such set up SPI communication with another device.\nThis code can go into the device specific header file.\nInstead of looking up the address of each of the SPI registers in order to reference them, you can create a C structure that contains all of the SPI registers.\nThis is the best practice way of referencing elements in an STM32 board.\nBelow is the SPI register map of the STM32F407xx board.\n\nSource: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\nTitle: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nContent: of 0x00. This register must come first or else the structure will be wrong.\nThe second register is the CR2 register, or the SPI control register 2. This register has an address offset of 0x04. This register must come next, as order is vital for a C structure representing registers.\nThe third register is the SR register, or the SPI status register. This register has an address offset of 0x08.\nNotice how each subsequent register increases by an address offset of 4. This is because each register is composed of 4 bytes (32-bit registers).\nSo this continues in our program all the way down to the register, I2SPR.\nWe refer to this C structure as, SPI_RegDef_t\nThis is a fitting name, because it forms the register definition for each of the SPI registers.\n(SPI_RegDef_t*) represents the pointer to this general structure we created. We then have to initialize this definition to the base address of the SPI registers.\n\nSource: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\nTitle: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nContent: SPI_RegDef_t *pSPI5= ((SPI_RegDef_t*)SPI5_BASEADDR);\nSPI_RegDef_t *pSPI6= ((SPI_RegDef_t*)SPI6_BASEADDR); #define SPI1 ((SPI_RegDef_t*)SPI1_BASEADDR)\n#define SPI2 ((SPI_RegDef_t*)SPI2_BASEADDR)\n#define SPI3 ((SPI_RegDef_t*)SPI3_BASEADDR)\n#define SPI4 ((SPI_RegDef_t*)SPI4_BASEADDR)\n#define SPI5 ((SPI_RegDef_t*)SPI5_BASEADDR)\n#define SPI6 ((SPI_RegDef_t*)SPI6_BASEADDR) #endif /* INC_STM32F407XX_H_ */\nSo let's now go over the code.\nSo first we create a C macro, which contain the base address of the SPI registers.\nAs best practice, you want all of these registers to be volatile, as they may be subject to frequent change within a program. All of these registers are 32-bit registers, so we initialize them with uint32_t.\nAs you can see, we follow the SPI register map. You must put everything in order, as is displayed in the memory map.\nThe first register of the SPI port registers is the CR1 register, or the SPI control register 1. This has an address offset\n\nSource: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\nTitle: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nContent: Below is the SPI register map of the STM32F407xx board.\nSo you can see it has quite a number of registers, many of which we may have to reference in order to initialize values for any of the various programs that we write.\nInstead of looking up all of the addresses for each of these registers and manually assigning these addresses to variables we create, we can instead create a C structure that contains all of the SPI registers.\nWe do this in the C code below.\nWhat you want to do is you want to create a separate header file and it's good practice to name this file by the STM32 board you are working with. For example, if I am working with the STM32F407xx board, I can name this file, stm32f407xx.h\nInside of this file, I will put the C structure that contains all of the RCC registers.\nBelow is the contents of the stm32f407xx.h file.\n#ifndef INC_STM32F407XX_H_\n#define INC_STM32F407XX_H_ #include\n#define PERIPH_BASEADDR 0x40000000U\n#define APB1PERIPH_BASEADDR PERIPH_BASEADDR\n\nSource: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\nTitle: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nContent: }\nSo one of the most important things is you must include the header file at the top of the C program. Otherwise, the C structure you created will not be tied in with your program.\nIf it states that the file is not found, then you must include the path for it, so that it can be found.\nWe then have our main function.\nWe now can reference any of the SPI registers and set any register equal to any value as we need to for our program to work.\nIn this code in this example, we set bit 11 of the SPI1 CR1 register to 1, setting the data frame format to 16 bits. We then set the baud rate equal to fPCLK/16\nSo this is the C structure code of the SPI register map of an STM32F407xx microcontroller board.\nRelated Resources\nHTML Comment Box\nis loading comments...\n\ufeff\nHome\n|\nArticles\n|\nProjects\n|\nProgramming\n|\nCalculators\n|\nContact\n\u00a9 2018 All Rights Reserved\n\nSource: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\nTitle: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nContent: This is done through the following line, SPI_RegDef_t *pSPI1= ((SPI_RegDef_t*)SPI1_BASEADDR);\nWe then define all the other SPI registers from SPI2 to SPI6.\nNow we can use this pSPI pointer variable in our C program to be able to reference any of the SPI registers.\nNext we have the line, #define SPI1 ((SPI_RegDef_t*)SPI1_BASEADDR)\nAnd then we create all the other subsequent SPI macro definitions.\nThis just allows us to have a macro version of the SPI pointer variable.\nWe are now finished creating our C structure.\nNow we can go to our main C program and now use this structure that we have created.\nThe code below is an example of this.\n#include \"stm32f407xx.h\" int main(void)\n{ //Sets the data frame format to 16-bit format pSPI1->CR1 |= (1 << 11); //Sets the baud rate to fPCLK/16 pSPI1->CR1 |= (0b011 << 3); /* Loop forever */ for(;;);\n}\n\nSource: http://www.learningaboutelectronics.com/Articles/C-structure-code-of-the-SPI-register-map-STM32F407xx.php\nTitle: C Structure Code of the SPI Register Map of an STM32F407xx Microcontroller Board\nContent: #define PERIPH_BASEADDR 0x40000000U\n#define APB1PERIPH_BASEADDR PERIPH_BASEADDR\n#define APB2PERIPH_BASEADDR 0x40010000U #define SPI2_BASEADDR (APB1PERIPH_BASEADDR + 0x3800)\n#define SPI3_BASEADDR (APB1PERIPH_BASEADDR + 0x3C00) #define SPI1_BASEADDR (APB2PERIPH_BASEADDR + 0x3000)\n#define SPI4_BASEADDR (APB2PERIPH_BASEADDR + 0x3400)\n#define SPI5_BASEADDR (APB2PERIPH_BASEADDR + 0x5000)\n#define SPI6_BASEADDR (APB2PERIPH_BASEADDR + 0x5400) typedef struct\n{ volatile uint32_t CR1; volatile uint32_t CR2; volatile uint32_t SR; volatile uint32_t DR; volatile uint32_t CRCPR; volatile uint32_t RXCRCR; volatile uint32_t TXCRCR; volatile uint32_t I2SCFGR; volatile uint32_t I2SPR; }SPI_RegDef_t; SPI_RegDef_t *pSPI1= ((SPI_RegDef_t*)SPI1_BASEADDR);\nSPI_RegDef_t *pSPI2= ((SPI_RegDef_t*)SPI2_BASEADDR);\nSPI_RegDef_t *pSPI3= ((SPI_RegDef_t*)SPI3_BASEADDR);\nSPI_RegDef_t *pSPI4= ((SPI_RegDef_t*)SPI4_BASEADDR);\nSPI_RegDef_t *pSPI5= ((SPI_RegDef_t*)SPI5_BASEADDR);\n Source: https://www.slideshare.net/slideshow/14-spi-stm32/83647425\nTitle: 14. SPI  STM32 | PPT\nContent: 2.\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044b SPI STM32\n3.\n3\n1. \u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435 \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430\nSPI.\n\u0418\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441 SPI (Serial Peripheral Interface \u2013\n\u043f\u043e\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u043f\u0435\u0440\u0438\u0444\u0435\u0440\u0438\u0439\u043d\u044b\u0439 \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441) \u044f\u0432\u043b\u044f\u0435\u0442\u0441\u044f\n\u0432\u044b\u0441\u043e\u043a\u043e\u0441\u043a\u043e\u0440\u043e\u0441\u0442\u043d\u044b\u043c \u0441\u0438\u043d\u0445\u0440\u043e\u043d\u043d\u044b\u043c \u043f\u043e\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u043d\u044b\u043c\n\u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u043e\u043c. \u041e\u043d \u043e\u0431\u0435\u0441\u043f\u0435\u0447\u0438\u0432\u0430\u0435\u0442 \u043e\u0431\u043c\u0435\u043d \u0434\u0430\u043d\u043d\u044b\u043c\u0438 \u043c\u0435\u0436\u0434\u0443\n\u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u043e\u043c \u0438 \u0440\u0430\u0437\u043b\u0438\u0447\u043d\u044b\u043c\u0438 \u043f\u0435\u0440\u0438\u0444\u0435\u0440\u0438\u0439\u043d\u044b\u043c\u0438\n\u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430\u043c\u0438, \u0442\u0430\u043a\u0438\u043c\u0438 \u043a\u0430\u043a \u0410\u0426\u041f, \u0426\u0410\u041f, \u0446\u0438\u0444\u0440\u043e\u0432\u044b\u0435\n\u043f\u043e\u0442\u0435\u043d\u0446\u0438\u043e\u043c\u0435\u0442\u0440\u044b, \u043a\u0430\u0440\u0442\u044b \u043f\u0430\u043c\u044f\u0442\u0438, \u0434\u0440\u0443\u0433\u0438\u0435 \u043c\u0438\u043a\u0440\u043e\u0441\u0445\u0435\u043c\u044b \u0438\n\u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u044b.\n4.\n4\n\u0421\u0445\u0435\u043c\u0430 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\n\u043f\u043e \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0443 SPI\n5.\n5\n\u0424\u0443\u043d\u043a\u0446\u0438\u043e\u043d\u0430\u043b\u044c\u043d\u0430\u044f \u0441\u0445\u0435\u043c\u0430 \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430\nSPI\n6.\n6\n\u0414\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u0430 \u0440\u0435\u0436\u0438\u043c\u043e\u0432 \u0440\u0430\u0431\u043e\u0442\u044b\n\u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430 SPI\n7.\n7\n\u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 SPI \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430\nSTM32\n8.\n8\n2. \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044b SPI\nSTM32.\n\u0420\u0435\u0433\u0438\u0441\u0442\u0440 SPI_CR1\n\u0420\u0435\u0433\u0438\u0441\u0442\u0440 SPI_CR2\n\u0420\u0435\u0433\u0438\u0441\u0442\u0440 \u0441\u0442\u0430\u0442\u0443\u0441\u0430 SPI_SR\n9.\n9\n\u0420\u0435\u0433\u0438\u0441\u0442\u0440 \u0434\u0430\u043d\u043d\u044b\u0445 SPI_DR\n\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044b\nSPI_CRCPR, SPI_RXCRCR \u0438 SPI_TXCRCR \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u044e\u0442\u0441\u044f\n\u0434\u043b\u044f \u0432\u044b\u0447\u0438\u0441\u043b\u0435\u043d\u0438\u044f \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044c\u043d\u043e\u0439 \u0441\u0443\u043c\u043c\u044b CRC \u0434\u043b\u044f \u043e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u0438\u044f \u043e\u0448\u0438\u0431\u043e\u043a\n\u043f\u0440\u0438 \u043f\u0440\u0438\u0451\u043c\u0435 \u0438 \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0435 \u0434\u0430\u043d\u043d\u044b\u0445.\n10.\n10\n\u0412\u043e\u043f\u0440\u043e\u0441\u044b?\n\nSource: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\nTitle: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\nContent: \u041f\u043e\u0441\u043b\u0435 \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f \u0432\u044b\u0432\u043e\u0434\u043e\u0432 \u043f\u0440\u0438\u0441\u0442\u0443\u043f\u0430\u0435\u043c \u043a \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044e SPI (\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b CR1, CR2). \u0414\u043b\u044f \u043e\u0431\u044b\u0447\u043d\u043e\u0433\u043e \u0440\u0435\u0436\u0438\u043c\u0430 \u0440\u0430\u0431\u043e\u0442\u044b \u0431\u043e\u043b\u044c\u0448\u0438\u043d\u0441\u0442\u0432\u043e \u0431\u0438\u0442\u043e\u0432 \u043e\u0441\u0442\u0430\u0432\u043b\u044f\u044e\u0442\u0441\u044f \u043d\u0443\u043b\u0435\u0432\u044b\u043c\u0438. \u0423\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u044e\u0442\u0441\u044f \u0432 1 \u0431\u0438\u0442\u044b SPI_CR1_MSTR (\u0442\u0430\u043a \u043a\u0430\u043a SPI1 \u0431\u0443\u0434\u0435\u0442 \u0432\u0435\u0434\u0443\u0449\u0438\u043c), \u0432\u0441\u0435 \u0431\u0438\u0442\u044b \u0432 \u0431\u0438\u0442\u043e\u0432\u043e\u043c \u043f\u043e\u043b\u0435 SPI_CR1_BR \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c\u044e \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0438 (\u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u043c \u043c\u0430\u043a\u0441\u0438\u043c\u0430\u043b\u044c\u043d\u044b\u0439 \u0434\u0435\u043b\u0438\u0442\u0435\u043b\u044c \u0442\u0430\u043a\u0442\u043e\u0432\u043e\u0439 \u0447\u0430\u0441\u0442\u043e\u0442\u044b, 256 \u0438, \u0441\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0435\u043d\u043d\u043e - \u043c\u0438\u043d\u0438\u043c\u0430\u043b\u044c\u043d\u0443\u044e \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c - \u0434\u043b\u044f \u0446\u0435\u043b\u0435\u0439 \u043e\u0442\u043b\u0430\u0434\u043a\u0438 \u0437\u0434\u0435\u0441\u044c \u043d\u0435 \u043d\u0443\u0436\u043d\u0430 \u0432\u044b\u0441\u043e\u043a\u0430\u044f \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c). \u0412 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0435 CR2 \u0443\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u0435\u043c \u0442\u043e\u043b\u044c\u043a\u043e \u0431\u0438\u0442 SPI_CR2_SSOE, \u0447\u0442\u043e \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442, \u0447\u0442\u043e \u0432\u044b\u0432\u043e\u0434 NSS \u0431\u0443\u0434\u0435\u0442 \u0432\u044b\u0445\u043e\u0434\u043e\u043c (\u043e\u0431\u044b\u0447\u043d\u044b\u0439 \u0432\u0430\u0440\u0438\u0430\u043d\u0442 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u044f \u0432\u044b\u0432\u043e\u0434\u0430 NSS \u0432 \u0441\u043b\u0443\u0447\u0430\u0435 \u0432\u0435\u0434\u0443\u0449\u0435\u0433\u043e \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430).\n\u0422\u0435\u043f\u0435\u0440\u044c \u0432\u043a\u043b\u044e\u0447\u0430\u0435\u043c SPI1. \u0414\u043e \u0432\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f SPI, \u0432\u044b\u0445\u043e\u0434\u044b \u043d\u0430\u0445\u043e\u0434\u0438\u043b\u0438\u0441\u044c \u0432 Z-\u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0438, \u043f\u043e\u0441\u043b\u0435 \u0432\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f, \u043d\u0430 \u043d\u0438\u0445 \u0432\u044b\u0432\u043e\u0434\u0438\u0442\u0441\u044f \u0441\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0439 \u043d\u0430\u0447\u0430\u043b\u044c\u043d\u043e\u043c\u0443 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u044e \u0443\u0440\u043e\u0432\u0435\u043d\u044c. \u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440, \u043d\u0430 NSS \u0443\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u0435\u0442\u0441\u044f \u043d\u0438\u0437\u043a\u0438\u0439 \u0443\u0440\u043e\u0432\u0435\u043d\u044c, \u043d\u0430 SCK - \u0443\u0440\u043e\u0432\u0435\u043d\u044c, \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u044f\u0435\u043c\u044b\u0439 \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435\u043c CPOL.\n\nSource: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\nTitle: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\nContent: ]\n[\nSPI. \u041f\u0440\u0438\u043c\u0435\u0440. \u041f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0434\u0430\u043d\u043d\u044b\u0445 >>\n]\n\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\n\u041e\u0441\u043d\u043e\u0432\u043d\u0430\u044f \u0437\u0430\u0434\u0430\u0447\u0430, \u0441\u0442\u043e\u044f\u0449\u0430\u044f \u043f\u0435\u0440\u0435\u0434 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u043e\u0439 \u043f\u0440\u0438 \u043e\u0431\u043c\u0435\u043d\u0435 \u0438\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u0435\u0439 \u043f\u043e SPI - \u0441\u0432\u043e\u0435\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u0441\u0447\u0438\u0442\u044b\u0432\u0430\u0442\u044c \u043f\u0440\u0438\u043d\u0438\u043c\u0430\u0435\u043c\u044b\u0435 \u0434\u0430\u043d\u043d\u044b\u0435 (\u0432\u043e \u0438\u0437\u0431\u0435\u0436\u0430\u043d\u0438\u0435 \u043f\u043e\u0442\u0435\u0440\u044c \u043f\u0440\u0438\u0445\u043e\u0434\u044f\u0449\u0438\u0445 \u0444\u0440\u0435\u0439\u043c\u043e\u0432) \u0438 \u0441\u0432\u043e\u0435\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u0437\u0430\u043f\u0438\u0441\u044b\u0432\u0430\u0442\u044c \u0432 SPI \u043f\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0435\u043c\u044b\u0435 \u0434\u0430\u043d\u043d\u044b\u0435 (\u0434\u043b\u044f \u0432\u0435\u0434\u0443\u0449\u0435\u0433\u043e \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430 \u044d\u0442\u043e \u0432\u0430\u0436\u043d\u043e \u0441 \u0442\u043e\u0447\u043a\u0438 \u0437\u0440\u0435\u043d\u0438\u044f \u0434\u043e\u0441\u0442\u0438\u0436\u0435\u043d\u0438\u044f \u0432\u044b\u0441\u043e\u043a\u043e\u0439 \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u0438 \u043e\u0431\u043c\u0435\u043d\u0430, \u0434\u043b\u044f \u0432\u0435\u0434\u043e\u043c\u043e\u0433\u043e \u043d\u0435\u0441\u0432\u043e\u0435\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u0430\u044f \u0437\u0430\u043f\u0438\u0441\u044c \u0433\u0440\u043e\u0437\u0438\u0442 \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439 \u043d\u0435\u0432\u0435\u0440\u043d\u043e\u0433\u043e \u0444\u0440\u0435\u0439\u043c\u0430). \u041d\u043e \u043f\u0440\u0435\u0436\u0434\u0435 \u0447\u0435\u043c \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0442\u044c \u0437\u0430\u043f\u0438\u0441\u044c \u0432 SPI, \u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u043d\u043e \u0441\u043b\u0435\u0434\u0443\u0435\u0442 \u0443\u0431\u0435\u0434\u0438\u0442\u044c\u0441\u044f \u0432 \u0442\u043e\u043c, \u0447\u0442\u043e \u0431\u0443\u0444\u0435\u0440\u043d\u044b\u0439 \u0440\u0435\u0433\u0438\u0441\u0442\u0440 \u0434\u043b\u044f \u043f\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0435\u043c\u044b\u0445 \u0434\u0430\u043d\u043d\u044b\u0445 \u0441\u0432\u043e\u0431\u043e\u0434\u0435\u043d (\u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d \u0444\u043b\u0430\u0433 TXE), \u0438\u043d\u0430\u0447\u0435 \u0431\u0443\u0434\u0443\u0442 \u043f\u0435\u0440\u0435\u0437\u0430\u043f\u0438\u0441\u0430\u043d\u044b \u0435\u0449\u0451 \u043d\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043d\u044b\u0435 \u0434\u0430\u043d\u043d\u044b\u0435. \u041f\u0440\u0435\u0436\u0434\u0435 \u0447\u0435\u043c \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0442\u044c \u0447\u0442\u0435\u043d\u0438\u0435 \u0438\u0437 SPI, \u0441\u043b\u0435\u0434\u0443\u0435\u0442 \u0434\u043e\u0436\u0434\u0430\u0442\u044c\u0441\u044f \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438 \u0444\u043b\u0430\u0433\u0430 RXNE, \u0441\u0438\u0433\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u044e\u0449\u0435\u0433\u043e \u043e \u0442\u043e\u043c, \u0447\u0442\u043e \u0434\u0430\u043d\u043d\u044b\u0435 \u0443\u0436\u0435 \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u044b, \u043d\u0430\u0445\u043e\u0434\u044f\u0442\u0441\u044f \u0432 \u0431\u0443\u0444\u0435\u0440\u043d\u043e\u043c \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0435 \u0434\u043b\u044f \u0432\u0445\u043e\u0434\u044f\u0449\u0438\u0445 \u0434\u0430\u043d\u043d\u044b\u0445 \u0438 \u0433\u043e\u0442\u043e\u0432\u044b \u0434\u043b\u044f \u0441\u0447\u0438\u0442\u044b\u0432\u0430\u043d\u0438\u044f.\n\nSource: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\nTitle: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\nContent: \u041f\u043e\u0434\u0442\u044f\u0436\u043a\u0430 \u0434\u043b\u044f \u0432\u0445\u043e\u0434\u043e\u0432 \u0434\u0430\u043d\u043d\u044b\u0445 \u043d\u0435\u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u043d\u0430, \u043d\u043e \u0438 \u043d\u0435 \u043f\u043e\u043c\u0435\u0448\u0430\u0435\u0442.\n\u041f\u043e\u0441\u043b\u0435 \u0442\u043e\u0433\u043e, \u043a\u0430\u043a \u043d\u0430\u0441\u0442\u0440\u043e\u0435\u043d\u044b \u0432\u044b\u0432\u043e\u0434\u044b, \u0441\u043b\u0435\u0434\u0443\u0435\u0442 \u0432\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0443 SPI. \u0423\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430 SPI \u0432 \u043f\u0440\u0435\u0434\u043b\u0430\u0433\u0430\u0435\u043c\u044b\u0445 \u043f\u0440\u0438\u043c\u0435\u0440\u0430\u0445 \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u0443\u044e\u0442\u0441\u044f \u0441\u0445\u043e\u0434\u043d\u044b\u043c \u043e\u0431\u0440\u0430\u0437\u043e\u043c, \u043e\u0442\u043b\u0438\u0447\u0438\u044f \u043a\u0430\u0441\u0430\u044e\u0442\u0441\u044f \u043b\u0438\u0448\u044c \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430 CR2, \u0438\u043d\u0438\u0446\u0438\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u044f \u043a\u043e\u0442\u043e\u0440\u043e\u0433\u043e \u0437\u0430\u0432\u0438\u0441\u0438\u0442 \u043e\u0442 \u0442\u043e\u0433\u043e, \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u044e\u0442\u0441\u044f \u043b\u0438 \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u044f \u0438 \u0437\u0430\u043f\u0440\u043e\u0441\u044b DMA. \u0420\u0435\u0433\u0438\u0441\u0442\u0440 CR1 \u0438\u043d\u0438\u0446\u0438\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u0435\u0442\u0441\u044f \u0432\u0435\u0437\u0434\u0435 \u043e\u0434\u0438\u043d\u0430\u043a\u043e\u0432\u043e, \u0441 \u0435\u0433\u043e \u043f\u043e\u043c\u043e\u0449\u044c\u044e: \u0434\u043b\u044f SPI1 \u0443\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u0435\u043c \u0431\u0438\u0442 \u0440\u0435\u0436\u0438\u043c\u0430 \u0432\u0435\u0434\u0443\u0449\u0435\u0433\u043e \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430; \u0437\u0430\u0434\u0430\u0451\u0442\u0441\u044f \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c (\u0432 \u0446\u0435\u043b\u044f\u0445 \u0442\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f \u0437\u0434\u0435\u0441\u044c \u0443\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u0435\u0442\u0441\u044f \u043c\u0430\u043a\u0441\u0438\u043c\u0430\u043b\u044c\u043d\u044b\u0439 \u0434\u0435\u043b\u0438\u0442\u0435\u043b\u044c \u0434\u043b\u044f \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u0438\u044f \u0442\u0430\u043a\u0442\u043e\u0432\u043e\u0433\u043e \u0441\u0438\u0433\u043d\u0430\u043b\u0430 SPI, \u0441\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0435\u043d\u043d\u043e \u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c \u0431\u0443\u0434\u0435\u0442 \u043c\u0438\u043d\u0438\u043c\u0430\u043b\u044c\u043d\u043e\u0439); \u0437\u0430\u0434\u0430\u0451\u043c \u043f\u043e\u043b\u044f\u0440\u043d\u043e\u0441\u0442\u044c \u0438 \u0444\u0430\u0437\u0443 \u0442\u0430\u043a\u0442\u043e\u0432\u043e\u0433\u043e \u0441\u0438\u0433\u043d\u0430\u043b\u0430 SPI. \u0414\u043b\u044f SPI2 \u0442\u043e\u043b\u044c\u043a\u043e \u0437\u0430\u0434\u0430\u0451\u043c \u043f\u043e\u043b\u044f\u0440\u043d\u043e\u0441\u0442\u044c \u0438 \u0444\u0430\u0437\u0443 \u0442\u0430\u043a\u0442\u043e\u0432\u043e\u0433\u043e \u0441\u0438\u0433\u043d\u0430\u043b\u0430 SPI, \u0432\u0441\u0435 \u043e\u0441\u0442\u0430\u043b\u044c\u043d\u044b\u0435 \u0431\u0438\u0442\u044b \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430 CR1 \u0443\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u0435\u043c \u043d\u0443\u043b\u0435\u0432\u044b\u043c\u0438.\n\nSource: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\nTitle: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\nContent: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\n[\nHome\n]\n[\nDonate!\n] [\n\u041a\u043e\u043d\u0442\u0430\u043a\u0442\u044b\n]\n[\n<< \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u043f\u0440\u0438 \u0440\u0430\u0431\u043e\u0442\u0435 \u0441 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430\u043c\u0438 STM32F100xx\n]\n[\nSPI. \u041f\u0440\u0438\u043c\u0435\u0440. \u041f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0434\u0430\u043d\u043d\u044b\u0445 >>\n]\n\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\n\nSource: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\nTitle: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\nContent: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u043c\u043e\u0435 \u043e\u0431\u043e\u0440\u0443\u0434\u043e\u0432\u0430\u043d\u0438\u0435.\n\u0412\u0441\u0435 \u043f\u0440\u0438\u0432\u0435\u0434\u0451\u043d\u043d\u044b\u0435 \u043f\u0440\u0438\u043c\u0435\u0440\u044b \u043f\u0440\u0435\u0434\u043f\u043e\u043b\u0430\u0433\u0430\u044e\u0442 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430 STM32F100RB (\u0437\u0430\u043f\u0443\u0441\u043a\u0430\u043b\u0438\u0441\u044c \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u043b\u0438\u0441\u044c \u043d\u0430 \u044d\u0442\u043e\u043c \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0435), \u043e\u0434\u043d\u0430\u043a\u043e, \u043d\u0435 \u0434\u043e\u043b\u0436\u043d\u043e \u0432\u043e\u0437\u043d\u0438\u043a\u043d\u0443\u0442\u044c \u043f\u0440\u043e\u0431\u043b\u0435\u043c, \u0435\u0441\u043b\u0438 \u0437\u0430\u043c\u0435\u043d\u0438\u0442\u044c \u0435\u0433\u043e \u043d\u0430 \u0434\u0440\u0443\u0433\u043e\u0439 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440 \u0438\u0437 \u0441\u0435\u043c\u0435\u0439\u0441\u0442\u0432\u0430 STM32F100xx, \u0438\u043c\u0435\u044e\u0449\u0438\u0439 2 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430 SPI. \u0411\u0435\u0437 \u0442\u0440\u0443\u0434\u0430 \u043f\u0440\u0438\u043c\u0435\u0440\u044b \u043c\u043e\u0436\u043d\u043e \u0430\u0434\u0430\u043f\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u043f\u043e\u0434 \u043b\u044e\u0431\u043e\u0439 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440 STM32 \u0431\u043b\u0430\u0433\u043e\u0434\u0430\u0440\u044f \u0432\u044b\u0441\u043e\u043a\u043e\u0439 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u043d\u043e\u0439 \u0441\u043e\u0432\u043c\u0435\u0441\u0442\u0438\u043c\u043e\u0441\u0442\u0438 \u043f\u0435\u0440\u0438\u0444\u0435\u0440\u0438\u0439\u043d\u044b\u0445 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432 \u0432 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430\u0445 STM \u0440\u0430\u0437\u043d\u044b\u0445 \u043c\u043e\u0434\u0435\u043b\u0435\u0439.\n\u041a\u0430\u043a \u0443\u0436\u0435 \u043e\u0442\u043c\u0435\u0447\u0430\u043b\u043e\u0441\u044c, \u0434\u043b\u044f \u0443\u0434\u043e\u0431\u0441\u0442\u0432\u0430 \u0440\u0430\u0431\u043e\u0442\u044b, \u0432 \u043f\u0440\u0438\u043c\u0435\u0440\u0430\u0445 \u043f\u0440\u043e\u0438\u0441\u0445\u043e\u0434\u0438\u0442 \u043e\u0431\u043c\u0435\u043d \u0434\u0430\u043d\u043d\u044b\u043c\u0438 \u043c\u0435\u0436\u0434\u0443 \u0434\u0432\u0443\u043c\u044f \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430\u043c\u0438 SPI, \u043d\u0430\u0445\u043e\u0434\u044f\u0449\u0438\u043c\u0438\u0441\u044f \u0432 \u043e\u0434\u043d\u043e\u043c \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0435 (SPI1, SPI2). \u0421\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0435 \u0432\u044b\u0432\u043e\u0434\u044b \u044d\u0442\u0438\u0445 \u0434\u0432\u0443\u0445 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432 \u0434\u043e\u043b\u0436\u043d\u044b \u0431\u044b\u0442\u044c \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u044b \u043c\u0435\u0436\u0434\u0443 \u0441\u043e\u0431\u043e\u0439:\nSPI1_MOSI - SPI2_MOSI;\nSPI1_MISO - SPI2_MISO;\nSPI1_SCK - SPI2_SCK;\nSPI1_NSS - SPI2_NSS.\nSPI1 \u043d\u0430\u0441\u0442\u0440\u0430\u0438\u0432\u0430\u0435\u0442\u0441\u044f \u043a\u0430\u043a \u0432\u0435\u0434\u0443\u0449\u0435\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u043e, \u0430 SPI2 - \u043a\u0430\u043a \u0432\u0435\u0434\u043e\u043c\u043e\u0435.\n\u041a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u043e\u043d\u043d\u044b\u0439 \u043a\u043e\u0434.\n\nSource: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\nTitle: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\nContent: \u0422\u0430\u043a\u0438\u043c \u043e\u0431\u0440\u0430\u0437\u043e\u043c, \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u043e\u043c \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0434\u0430\u043d\u043d\u044b\u0445 \u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442\u0441\u044f \u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u043b\u043e\u0436\u043d\u044b\u043c. \u0414\u043b\u044f \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439 \u0434\u0430\u043d\u043d\u044b\u0445 \u043c\u043e\u0433\u0443\u0442 \u0431\u044b\u0442\u044c \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u044b \u0442\u0440\u0438 \u043e\u0441\u043d\u043e\u0432\u043d\u044b\u0445 \u0432\u0430\u0440\u0438\u0430\u043d\u0442\u0430: \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u043d\u043e\u0435 \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439; \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u043f\u043e \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u044f\u043c; \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0441 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435\u043c DMA.\n\u041e\u0433\u043b\u0430\u0432\u043b\u0435\u043d\u0438\u0435\nSPI \u0432 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430\u0445 STM32. \u041e\u0441\u043d\u043e\u0432\u044b\nSPI \u0432 STM32. \u0420\u0430\u0431\u043e\u0442\u0430 \u0432 \u0432\u0435\u0434\u043e\u043c\u043e\u043c \u0438 \u0432\u0435\u0434\u0443\u0449\u0435\u043c \u0440\u0435\u0436\u0438\u043c\u0430\u0445\nSPI \u0432 STM32. \u0423\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439 \u0434\u0430\u043d\u043d\u044b\u0445\n\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044b SPI\n\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u043f\u0440\u0438 \u0440\u0430\u0431\u043e\u0442\u0435 \u0441 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430\u043c\u0438 STM32F100xx\n\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\n\u041f\u0440\u0438\u043c\u0435\u0440\u044b \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u044f SPI\n\u041e\u0431\u0449\u0438\u0435 \u0437\u0430\u043c\u0435\u0447\u0430\u043d\u0438\u044f\n\u041f\u0440\u043e\u0441\u0442\u0435\u0439\u0448\u0438\u0439 \u043f\u0440\u0438\u043c\u0435\u0440\n\u041f\u0440\u0438\u043c\u0435\u0440 1.\n\u041f\u0440\u0438\u043c\u0435\u0440 2.\n\u041f\u0440\u0438\u043c\u0435\u0440 3.\n\u041f\u0440\u0438\u043c\u0435\u0440\u044b \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u044f SPI\n\u0423\u043a\u0430\u0436\u0435\u043c \u0445\u0430\u0440\u0430\u043a\u0442\u0435\u0440\u043d\u044b\u0435 \u043e\u0441\u043e\u0431\u0435\u043d\u043d\u043e\u0441\u0442\u0438 \u043a\u0430\u0436\u0434\u043e\u0433\u043e \u0438\u0437 \u0432\u0430\u0440\u0438\u0430\u043d\u0442\u043e\u0432 \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439 \u0434\u0430\u043d\u043d\u044b\u0445 \u043f\u0440\u0438 \u0440\u0430\u0431\u043e\u0442\u0435 \u0441 SPI \u0438 \u043f\u0440\u0438\u0432\u0435\u0434\u0451\u043c \u043f\u0440\u043e\u0441\u0442\u044b\u0435 \u043f\u0440\u0438\u043c\u0435\u0440\u044b, \u0438\u043b\u043b\u044e\u0441\u0442\u0440\u0438\u0440\u0443\u044e\u0449\u0438\u0435 \u043e\u0441\u043d\u043e\u0432\u043d\u044b\u0435 \u0438\u0434\u0435\u0438 \u043f\u043e \u0440\u0435\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u0438 \u043a\u0430\u0436\u0434\u043e\u0433\u043e \u043f\u043e\u0434\u0445\u043e\u0434\u0430.\n\nSource: https://www.slideshare.net/slideshow/14-spi-stm32/83647425\nTitle: 14. SPI  STM32 | PPT\nContent: 14. SPI STM32 | PPT\nSkip to main content\nUploaded\nby\nKamlachPV\n217\nviews\n14. SPI STM32\nAI-enhanced description\n\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442 \u043e\u043f\u0438\u0441\u044b\u0432\u0430\u0435\u0442 \u043f\u043e\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441 SPI (Serial Peripheral Interface) \u0438 \u0435\u0433\u043e \u043f\u0440\u0438\u043c\u0435\u043d\u0435\u043d\u0438\u0435 \u0434\u043b\u044f \u043e\u0431\u043c\u0435\u043d\u0430 \u0434\u0430\u043d\u043d\u044b\u043c\u0438 \u043c\u0435\u0436\u0434\u0443 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u043e\u043c \u0438 \u043f\u0435\u0440\u0438\u0444\u0435\u0440\u0438\u0439\u043d\u044b\u043c\u0438 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430\u043c\u0438. \u0412 \u043d\u0435\u043c \u0440\u0430\u0441\u0441\u043c\u0430\u0442\u0440\u0438\u0432\u0430\u044e\u0442\u0441\u044f \u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 SPI \u043d\u0430 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430\u0445 STM32, \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044b \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u043e\u043c, \u0430 \u0442\u0430\u043a\u0436\u0435 \u0435\u0433\u043e \u0444\u0443\u043d\u043a\u0446\u0438\u043e\u043d\u0430\u043b\u044c\u043d\u0430\u044f \u0441\u0445\u0435\u043c\u0430 \u0438 \u0440\u0435\u0436\u0438\u043c\u044b \u0440\u0430\u0431\u043e\u0442\u044b. \u0422\u0430\u043a\u0436\u0435 \u043f\u0440\u0438\u0432\u043e\u0434\u0438\u0442\u0441\u044f \u0438\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f \u043e \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0445 \u0434\u043b\u044f \u0432\u044b\u0447\u0438\u0441\u043b\u0435\u043d\u0438\u044f \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044c\u043d\u043e\u0439 \u0441\u0443\u043c\u043c\u044b \u0438 \u043e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u0438\u044f \u043e\u0448\u0438\u0431\u043e\u043a.\nEducation\n\u25e6\nRead more\n0\nSave\nShare\nEmbed\n1\n/ 10\n2\n/ 10\n3\n/ 10\n4\n/ 10\n5\n/ 10\n6\n/ 10\n7\n/ 10\n8\n/ 10\n9\n/ 10\n10\n/ 10\nRecommended\nPPT\n12. usart STM32\nby\nKamlachPV\n14 slides\n208\nviews\nPPT\n13. I2C STM32\nby\nKamlachPV\n14 slides\n223\nviews\nPPT\n17. \u0418\u043d\u0434\u0438\u043a\u0430\u0446\u0438\u044f\nby\nKamlachPV\n11 slides\n295\nviews\nPPT\n06. \u041f\u0430\u043c\u044f\u0442\u044c Cortex-M3(4)\nby\nKamlachPV\n26 slides\n206\nviews\nPPT\n09. \u0410\u0426\u041f STM32(2)\nby\nKamlachPV\n23 slides\n201\nviews\nPPT\n12. spi\nby\nKamlachPV\n8 slides\n164\nviews\nPPT\n\nSource: https://habr.com/ru/companies/skyeng/articles/456094\nTitle: \u0427\u0438\u0442\u0430\u0435\u043c \u0434\u0430\u0442\u0430\u0448\u0438\u0442\u044b 2: SPI \u043d\u0430 STM32; \u0428\u0418\u041c, \u0442\u0430\u0439\u043c\u0435\u0440\u044b \u0438 \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u044f \u043d\u0430 STM8 / \u0425\u0430\u0431\u0440\nContent: \u0427\u0438\u0442\u0430\u0435\u043c \u0434\u0430\u0442\u0430\u0448\u0438\u0442\u044b 2: SPI \u043d\u0430 STM32; \u0428\u0418\u041c, \u0442\u0430\u0439\u043c\u0435\u0440\u044b \u0438 \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u044f \u043d\u0430 STM8 / \u0425\u0430\u0431\u0440\n4K+\n\u041e\u0445\u0432\u0430\u0442 \u0437\u0430 30 \u0434\u043d\u0435\u0439\nSkyeng\n4,53\n\u041e\u0446\u0435\u043d\u043a\u0430 \u0440\u0430\u0431\u043e\u0442\u043e\u0434\u0430\u0442\u0435\u043b\u044f\n89,48\n\u0420\u0435\u0439\u0442\u0438\u043d\u0433\n53\u202f345\n\u041f\u043e\u0434\u043f\u0438\u0441\u0447\u0438\u043a\u0438\n\u041f\u043e\u0434\u043f\u0438\u0441\u0430\u0442\u044c\u0441\u044f\nOntaelio\n14 \u0438\u044e\u043d 2019 \u0432 12:28\n\u041e\u0431\u044a\u044f\u0441\u043d\u0438\u0442\u044c \u0441\n\u0427\u0438\u0442\u0430\u0435\u043c \u0434\u0430\u0442\u0430\u0448\u0438\u0442\u044b 2: SPI \u043d\u0430 STM32; \u0428\u0418\u041c, \u0442\u0430\u0439\u043c\u0435\u0440\u044b \u0438 \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u044f \u043d\u0430 STM8\n24 \u043c\u0438\u043d\n53K\n\u0411\u043b\u043e\u0433 \u043a\u043e\u043c\u043f\u0430\u043d\u0438\u0438 Skyeng\n\u041f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0435 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u043e\u0432\n*\n\u0427\u0438\u0442\u0430\u043b\u044c\u043d\u044b\u0439 \u0437\u0430\u043b\n\u042d\u043b\u0435\u043a\u0442\u0440\u043e\u043d\u0438\u043a\u0430 \u0434\u043b\u044f \u043d\u0430\u0447\u0438\u043d\u0430\u044e\u0449\u0438\u0445\n\u0422\u0443\u0442\u043e\u0440\u0438\u0430\u043b\n\u0412\n\u043f\u0435\u0440\u0432\u043e\u0439 \u0447\u0430\u0441\u0442\u0438\n\u044f \u043f\u043e\u043f\u0440\u043e\u0431\u043e\u0432\u0430\u043b \u0440\u0430\u0441\u0441\u043a\u0430\u0437\u0430\u0442\u044c \u0445\u043e\u0431\u0431\u0438-\u044d\u043b\u0435\u043a\u0442\u0440\u043e\u043d\u0449\u0438\u043a\u0430\u043c, \u0432\u044b\u0440\u043e\u0441\u0448\u0438\u043c \u0438\u0437 \u0448\u0442\u0430\u043d\u0438\u0448\u0435\u043a \u0410\u0440\u0434\u0443\u0438\u043d\u043e, \u043a\u0430\u043a \u0438 \u0437\u0430\u0447\u0435\u043c \u0438\u043c \u0441\u0442\u043e\u0438\u0442 \u0447\u0438\u0442\u0430\u0442\u044c \u0434\u0430\u0442\u0430\u0448\u0438\u0442\u044b \u0438 \u043f\u0440\u043e\u0447\u0443\u044e \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u0430\u0446\u0438\u044e \u043a \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430\u043c. \u0422\u0435\u043a\u0441\u0442 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u0441\u044f \u0431\u043e\u043b\u044c\u0448\u043e\u0439, \u043f\u043e\u044d\u0442\u043e\u043c\u0443 \u044f \u043f\u043e\u043e\u0431\u0435\u0449\u0430\u043b \u043f\u0440\u0430\u043a\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u043f\u0440\u0438\u043c\u0435\u0440\u044b \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0432 \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e\u0439 \u0441\u0442\u0430\u0442\u044c\u0435. \u041d\u0443 \u0447\u0442\u043e \u0436\u0435, \u043d\u0430\u0437\u0432\u0430\u043b\u0441\u044f \u0433\u0440\u0443\u0437\u0434\u0435\u043c...\n\nSource: https://www.rotr.info/electronics/mcu/stm32f100/stm32_spi/spi_examples.htm\nTitle: \u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 SPI \u0432 STM32F100xx. \u041f\u0440\u0438\u043c\u0435\u0440\u044b\nContent: SPI1 \u043d\u0430\u0441\u0442\u0440\u0430\u0438\u0432\u0430\u0435\u0442\u0441\u044f \u043a\u0430\u043a \u0432\u0435\u0434\u0443\u0449\u0435\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u043e, \u0430 SPI2 - \u043a\u0430\u043a \u0432\u0435\u0434\u043e\u043c\u043e\u0435.\n\u041a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u043e\u043d\u043d\u044b\u0439 \u043a\u043e\u0434.\n\u041f\u0440\u0438\u043c\u0435\u0440\u044b \u0441\u043e\u0434\u0435\u0440\u0436\u0430\u0442 \u0437\u043d\u0430\u0447\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u043e\u0431\u044a\u0451\u043c \u0441\u0445\u043e\u0434\u043d\u043e\u0433\u043e \u043a\u043e\u0434\u0430, \u0441\u043b\u0443\u0436\u0430\u0449\u0435\u0433\u043e \u0434\u043b\u044f \u0438\u043d\u0438\u0446\u0438\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u0438 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430: \u0432\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435 \u0442\u0430\u043a\u0442\u043e\u0432\u043e\u0433\u043e \u0441\u0438\u0433\u043d\u0430\u043b\u0430 \u0437\u0430\u0434\u0435\u0439\u0441\u0442\u0432\u043e\u0432\u0430\u043d\u043d\u044b\u0445 \u0432 \u0440\u0430\u0431\u043e\u0442\u0435 \u043f\u0435\u0440\u0438\u0444\u0435\u0440\u0438\u0439\u043d\u044b\u0445 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432 \u043c\u0438\u043a\u0440\u043e\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u0430; \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0435 \u0432\u044b\u0432\u043e\u0434\u043e\u0432, \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u043c\u044b\u0445 \u0432 \u043a\u0430\u0447\u0435\u0441\u0442\u0432\u0435 \u0432\u044b\u0432\u043e\u0434\u043e\u0432 SPI; \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0430 \u0441\u0430\u043c\u0438\u0445 SPI.\n\u0422\u0430\u043a\u0442\u043e\u0432\u044b\u0439 \u0441\u0438\u0433\u043d\u0430\u043b \u0432\u043a\u043b\u044e\u0447\u0430\u0435\u043c \u0434\u043b\u044f SPI1, SPI2, GPIOA (\u0447\u0442\u043e\u0431\u044b \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c \u0432\u044b\u0432\u043e\u0434\u044b SPI1), GPIOB (\u0434\u043b\u044f \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u044f \u0432\u044b\u0432\u043e\u0434\u043e\u0432 SPI2). \u0415\u0441\u043b\u0438 \u0442\u0440\u0435\u0431\u0443\u044e\u0442\u0441\u044f \u0434\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430 (\u0434\u043e\u043f\u0443\u0441\u0442\u0438\u043c, DMA) - \u0442\u043e \u0438 \u0434\u043b\u044f \u043d\u0438\u0445.\n\u0417\u0430\u0442\u0435\u043c \u0441\u043b\u0435\u0434\u0443\u0435\u0442 \u0441\u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0432\u044b\u0432\u043e\u0434\u044b, \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u043c\u044b\u0435 \u043a\u0430\u043a \u0432\u044b\u0432\u043e\u0434\u044b SPI. \u0422\u0430\u043a \u043a\u0430\u043a \u0434\u043e\u0433\u043e\u0432\u043e\u0440\u0438\u043b\u0438\u0441\u044c, \u0447\u0442\u043e SPI1 - \u0432\u0435\u0434\u0443\u0449\u0435\u0435, SPI2 - \u0432\u0435\u0434\u043e\u043c\u043e\u0435, \u0442\u043e \u0432\u043e \u0432\u0441\u0435\u0445 \u043f\u0440\u0438\u043c\u0435\u0440\u0430\u0445 \u0432\u044b\u0432\u043e\u0434\u044b \u043a\u043e\u043d\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u0443\u044e\u0442\u0441\u044f \u043e\u0434\u0438\u043d\u0430\u043a\u043e\u0432\u043e:\n\u0432\u044b\u0445\u043e\u0434\u044b (MOSI, SCK, NSS \u0434\u043b\u044f SPI1; MISO \u0434\u043b\u044f SPI2) - \u043a\u0430\u043a \u0434\u0432\u0443\u0445\u0442\u0430\u043a\u0442\u043d\u044b\u0435 \u0432\u044b\u0445\u043e\u0434\u044b \u0434\u043b\u044f \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u043e\u0439 \u0444\u0443\u043d\u043a\u0446\u0438\u0438;\n\u0432\u0445\u043e\u0434\u044b (MISO \u0434\u043b\u044f SPI1; MOSI, SCK, NSS \u0434\u043b\u044f SPI2) - \u043a\u0430\u043a \u0432\u0445\u043e\u0434\u044b \u0441 \u043f\u043e\u0434\u0442\u044f\u0436\u043a\u043e\u0439.\n"
+    ],
+    "report": "",
+    "costs": 0.0,
+    "type": "report",
+    "content": "selected_images",
+    "output": "9. Habr. (2026). \u0427\u0438\u0442\u0430\u0435\u043c \u0434\u0430\u0442\u0430\u0448\u0438\u0442\u044b 2: SPI \u043d\u0430 STM32; \u0428\u0418\u041c, \u0442\u0430\u0439\u043c\u0435\u0440\u044b \u0438 \u043f\u0440\u0435\u0440\u044b\u0432\u0430\u043d\u0438\u044f \u043d\u0430 STM8. Retrieved from [https://habr.com](https://habr.com)",
+    "metadata": [
+      "http://www.learningaboutelectronics.com/images/mobile.png",
+      "http://www.learningaboutelectronics.com/images/STM32F407G-discovery-board.png",
+      "http://www.learningaboutelectronics.com/images/SPI-register-map-STM32F407xx.png",
+      "https://habrastorage.org/r/w1560/webt/zz/sh/fd/zzshfdfytuphbmlregcazfpxo2a.jpeg",
+      "https://habrastorage.org/r/w1560/webt/uj/n8/mo/ujn8mooelrxoxg7xzvvfsdh4er8.png",
+      "https://habrastorage.org/r/w1560/webt/yk/bq/p4/ykbqp4ivabirkgahd2d7l_9gjny.png",
+      "https://habrastorage.org/r/w1560/webt/7s/5n/to/7s5ntogguqr1yb6fu2l5pchaob8.png",
+      "https://blog.embeddedexpert.io/wp-content/uploads/2022/01/Screen-Shot-2022-01-17-at-7.01.57-AM-1024x240.png",
+      "https://blog.embeddedexpert.io/wp-content/uploads/2022/01/Screen-Shot-2022-01-17-at-7.04.30-AM-1024x529.png",
+      "https://blog.embeddedexpert.io/wp-content/uploads/2022/01/Screen-Shot-2022-01-17-at-7.11.06-AM-1024x355.png"
+    ]
+  }
+}
