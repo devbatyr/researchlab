@@ -244,6 +244,11 @@ rg_new_7a = """    # Synchronize language based on user query and headers
         content = f"{content}\\n\\nCRITICAL ENGINEERING & REPORTING DIRECTIVES:\\n{instructions}"
     if not agent_role_prompt and isinstance(headers, dict):
         agent_role_prompt = headers.get("agent_role_prompt", "")
+    if websocket and hasattr(websocket, "send_json"):
+        try:
+            await websocket.send_json({"context": context})
+        except Exception:
+            pass
     try:"""
 apply(rg_path, "patch_7a_report_gen_context_and_directives", rg_old_7a, rg_new_7a)
 
@@ -270,7 +275,12 @@ rg_new_7b = """async def write_report_introduction(
     _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))
     _max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
     if isinstance(context, str) and len(context) > _max_ctx_chars:
-        context = context[:_max_ctx_chars]"""
+        context = context[:_max_ctx_chars]
+    if websocket and hasattr(websocket, "send_json"):
+        try:
+            await websocket.send_json({"context": context})
+        except Exception:
+            pass"""
 apply(rg_path, "patch_7b_intro_context_budget", rg_old_7b, rg_new_7b)
 
 rg_old_7c = """async def write_conclusion(
@@ -327,4 +337,71 @@ su_new_9 = """async def generate_report_files(report: str, filename: str) -> Dic
     return {"md": md_path}"""
 apply(su_path, "patch_9_markdown_only", su_old_9, su_new_9)
 
+# 10. Patch CustomLogsHandler in server_utils.py to capture and accumulate all writer context (R5)
+su_old_10 = """    async def send_json(self, data: Dict[str, Any]) -> None:
+        \"\"\"Store log data and send to websocket\"\"\"
+        # Send to websocket for real-time display
+        if self.websocket:
+            await self.websocket.send_json(data)
+            
+        # Read current log file
+        with open(self.log_file, 'r') as f:
+            log_data = json.load(f)
+            
+        # Update appropriate section based on data type
+        if data.get('type') == 'logs':
+            log_data['events'].append({
+                "timestamp": datetime.now().isoformat(),
+                "type": "event",
+                "data": data
+            })
+        else:
+            # Update content section for other types of data
+            log_data['content'].update(data)
+            
+        # Save updated log file
+        with open(self.log_file, 'w') as f:
+            json.dump(log_data, f, indent=2)
+        logger.debug(f"Log entry written to: {self.log_file}")"""
+
+su_new_10 = """    async def send_json(self, data: Dict[str, Any]) -> None:
+        \"\"\"Store log data and send to websocket\"\"\"
+        # Read current log file
+        with open(self.log_file, 'r') as f:
+            log_data = json.load(f)
+            
+        # Update appropriate section based on data type
+        if data.get('type') == 'logs':
+            log_data['events'].append({
+                "timestamp": datetime.now().isoformat(),
+                "type": "event",
+                "data": data
+            })
+            if self.websocket:
+                await self.websocket.send_json(data)
+        elif 'context' in data:
+            current_ctx = log_data['content'].get('context') or []
+            if isinstance(current_ctx, str):
+                current_ctx = [current_ctx]
+            new_ctx = data['context']
+            if isinstance(new_ctx, list):
+                for item in new_ctx:
+                    if item not in current_ctx:
+                        current_ctx.append(item)
+            elif isinstance(new_ctx, str) and new_ctx not in current_ctx:
+                current_ctx.append(new_ctx)
+            log_data['content']['context'] = current_ctx
+        else:
+            # Update content section for other types of data
+            log_data['content'].update(data)
+            if self.websocket:
+                await self.websocket.send_json(data)
+            
+        # Save updated log file
+        with open(self.log_file, 'w') as f:
+            json.dump(log_data, f, indent=2)
+        logger.debug(f"Log entry written to: {self.log_file}")"""
+apply(su_path, "patch_10_logs_handler_context_capture", su_old_10, su_new_10)
+
 print("All patches successfully processed.")
+

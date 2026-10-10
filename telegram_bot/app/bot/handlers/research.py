@@ -432,10 +432,19 @@ async def execute_research_flow(
                     report_chars=report_len,
                     sources=list(last_snapshot.sources),
                     artifacts=result.organized_files,
-                    quality={"passed": True},
+                    quality={"passed": True, "grounding": result.grounding},
                 )
             except Exception as e:
                 logger.warning("Could not update completed run in store: %s", e)
+
+        grounding_line = ""
+        if result.grounding:
+            ungrounded_cnt = result.grounding.get("ungrounded_count", 0)
+            rate = result.grounding.get("rate")
+            if ungrounded_cnt > 0:
+                grounding_line = f"⚠️ <b>Проверка фактов:</b> {ungrounded_cnt} неподтверждённых значений (помечены в файле отчёта)\n"
+            elif rate is not None:
+                grounding_line = "🛡️ <b>Проверка фактов:</b> все регистры и числа подтверждены источниками (100%)\n"
 
         try:
             await bot.edit_message_text(
@@ -444,13 +453,15 @@ async def execute_research_flow(
                 text=(
                     f"✅ <b>Исследование завершено!</b>\n"
                     f"📌 <b>Тема:</b> <i>«{escape_html(req.query)}»</i>\n"
-                    f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n\n"
+                    f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n"
+                    f"{grounding_line}\n"
                     f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю выжимку и файл..."
                 ),
                 parse_mode="HTML"
             )
         except Exception as e:
             logger.warning(f"Could not edit completion message: {e}")
+
 
         # Send summary preview formatted as safe Telegram HTML, with fallback to raw markdown without formatting (P30)
         summary = extract_summary(result.report_content, max_chars=settings.preview_max_chars)
