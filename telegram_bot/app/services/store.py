@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -118,6 +119,27 @@ class RunORM(Base):
         )
 
 
+def normalize_artifact_path(path: str) -> str:
+    """Normalize artifact path to be strictly relative to outputs/."""
+    if not path:
+        return path
+    p_str = str(path).replace("\\", "/")
+    if "/outputs/" in p_str:
+        return p_str.split("/outputs/", 1)[1].lstrip("/")
+    if p_str.startswith("outputs/"):
+        return p_str[len("outputs/"):].lstrip("/")
+    m = re.search(r"(\d{4}-\d{2}-\d{2}/.+)$", p_str)
+    if m:
+        return m.group(1).lstrip("/")
+    return p_str.lstrip("/")
+
+
+def normalize_artifacts(artifacts: Optional[Dict[str, str]]) -> Optional[Dict[str, str]]:
+    if not artifacts:
+        return artifacts
+    return {ext: normalize_artifact_path(p) for ext, p in artifacts.items()}
+
+
 class StoreService:
     def __init__(self, database_url: str) -> None:
         self.raw_url = database_url
@@ -182,6 +204,7 @@ class StoreService:
     async def create_run(self, run: RunRecord) -> RunRecord:
         now = datetime.now(timezone.utc)
         created_at = run.created_at or now
+        norm_artifacts = normalize_artifacts(run.artifacts)
         async with self.session_factory() as session:
             obj = RunORM(
                 run_id=run.run_id,
@@ -196,7 +219,7 @@ class StoreService:
                 finished_at=run.finished_at,
                 sources=run.sources,
                 report_chars=run.report_chars,
-                artifacts=run.artifacts,
+                artifacts=norm_artifacts,
                 quality=run.quality,
                 error=run.error,
             )
@@ -206,6 +229,8 @@ class StoreService:
             return obj.to_domain()
 
     async def update_run(self, run_id: str, **fields: Any) -> Optional[RunRecord]:
+        if "artifacts" in fields and fields["artifacts"]:
+            fields["artifacts"] = normalize_artifacts(fields["artifacts"])
         async with self.session_factory() as session:
             stmt = (
                 update(RunORM)

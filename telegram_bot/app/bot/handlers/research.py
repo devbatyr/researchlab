@@ -323,11 +323,6 @@ async def execute_research_flow(
         if not result.success:
             if store and req.run_id:
                 try:
-                    rel_artifacts = {
-                        ext: os.path.relpath(p, settings.outputs_dir)
-                        for ext, p in result.organized_files.items()
-                    } if result.organized_files else None
-
                     await store.update_run(
                         req.run_id,
                         status=RunStatus.FAILED.value,
@@ -335,7 +330,7 @@ async def execute_research_flow(
                         finished_at=datetime.now(timezone.utc),
                         error=result.error_message,
                         sources=list(last_snapshot.sources),
-                        artifacts=rel_artifacts,
+                        artifacts=result.organized_files,
                     )
                 except Exception as e:
                     logger.warning("Could not update failed run in store: %s", e)
@@ -355,10 +350,6 @@ async def execute_research_flow(
 
         # Success!
         report_len = result.report_chars if result.report_chars > 0 else len(strip_yaml_frontmatter(result.report_content).strip())
-        rel_artifacts = {
-            ext: os.path.relpath(p, settings.outputs_dir)
-            for ext, p in result.organized_files.items()
-        } if result.organized_files else None
 
         if store and req.run_id:
             try:
@@ -369,7 +360,7 @@ async def execute_research_flow(
                     finished_at=datetime.now(timezone.utc),
                     report_chars=report_len,
                     sources=list(last_snapshot.sources),
-                    artifacts=rel_artifacts,
+                    artifacts=result.organized_files,
                     quality={"passed": True},
                 )
             except Exception as e:

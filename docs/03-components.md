@@ -64,7 +64,7 @@ flowchart TB
 | `services/progress.py` | Чистая функция: этап только растёт; счётчики подзапросов, источников, разделов | Счётчики считаются, но в статусе пока не показываются |
 | `services/artifacts.py` | `outputs/task_*.ext` → `outputs/YYYY-MM-DD/HH-MM_<тема>_<id>/report.ext`, пересборка `CATALOG.md` | `CATALOG.md` содержит только MD и JSON ссылки |
 | `services/store.py` | Настройки пользователя, CRUD прогонов, `mark_interrupted`, медианы длительности | Миграции — Alembic (`migrations/`) |
-| `domain/profiles/` | YAML-конфиги 5 профилей, тональная матрица (директивы поиска и отчёта), динамическая сборка инженерных правил (смягчение NO FALSE BALANCE для Objective, ZERO FLUFF для Explanatory, формулы LaTeX) | Загрузка YAML при старте / по требованию, fallback на `systems` |
+| `domain/profiles/` | YAML-конфиги 5 профилей, тональная матрица (директивы поиска и отчёта), динамическая сборка инженерных правил (смягчение NO FALSE BALANCE для Objective, ZERO FLUFF для Explanatory, формулы LaTeX) | Загрузка YAML при старте / по требованию, fail-fast (RuntimeError при повреждении/отсутствии профилей) |
 | `bot.py`, `organizer.py`, `profiles.py` в корне `telegram_bot/` | Обёртки для обратной совместимости | Приложение их не использует |
 
 ## 3.2 Контейнер `gpt-researcher` (апстрим + патчи)

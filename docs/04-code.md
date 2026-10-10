@@ -56,6 +56,7 @@ classDiagram
         +report_content: str
         +organized_files: dict
         +duration_s: float
+        +report_chars: int
     }
 
     class Stage {
@@ -188,13 +189,15 @@ erDiagram
 Для обратной совместимости `RESEARCH_PROFILES` в `domain/profiles/__init__.py` предоставляет словарный интерфейс.
 
 Каждый профиль содержит:
+- `report_requirements_ru` / `report_requirements_en`: специфичные требования профиля к отчёту (ссылки на первичные источники, таблицы регистров/P99/уязвимостей, формулы);
+- `base_subquery_guidance`: базовые директивы планирования подзапросов (строго на английском, P20);
 - `recommended_tone`: рекомендуемый тон (Systems → Analytical, Hardware → Objective, Local AI → Explanatory, Due Diligence → Critical, General → Analytical);
-- `tones`: матрица 4 тонов (Objective, Critical, Explanatory, Analytical) с полями `hint_ru/en`, `when_ru/en`, `search_directive_ru/en`, `report_directive_ru/en`.
+- `tones`: матрица 4 тонов (Objective, Critical, Explanatory, Analytical) с полями `hint_ru/en`, `when_ru/en`, `search_directive` (строго на английском, P20), `report_directive_ru/en`.
 
 | Поле в результате `get_profile` | Куда уходит |
 |---|---|
 | `title`, `name`, `short_desc`, `focus_areas`, `tone_info` | Только UI бота (кнопки, подсказки тона) |
 | `agent_name`, `role_prompt` | `headers` → патч 3 → роль агента в ядре |
-| `subquery_guidance` (базовые директивы + директива тона `search_directive`) | `headers` → патчи 4, 5 → планирование подзапросов |
-| `report_instructions` (директива тона `report_directive` + универсальные правила) | `headers.report_instructions` → патч 7 → конец промпта отчёта |
+| `subquery_guidance` (`base_subquery_guidance` + директива тона `search_directive`, строго на английском) | `headers` → патчи 4, 5 → планирование подзапросов |
+| `report_instructions` (требования профиля `report_requirements_ru/en` + директива тона `report_directive_ru/en` + универсальные правила `build_universal_rules`) | `headers.report_instructions` → патч 7 → конец промпта отчёта |
 | Динамические универсальные правила | «Без ложного баланса» выключено для Objective; «Без определений» смягчено для Explanatory; формулы LaTeX разрешены во всех отчётах |

@@ -6,7 +6,14 @@ import pytest
 from sqlalchemy import delete, func
 
 from app.domain.models import RunRecord, RunStatus, Stage, UserPrefs, generate_run_id
-from app.services.store import RunORM, StoreService, UserPrefsORM, normalize_db_url
+from app.services.store import (
+    RunORM,
+    StoreService,
+    UserPrefsORM,
+    normalize_artifact_path,
+    normalize_artifacts,
+    normalize_db_url,
+)
 
 TEST_DB_URL = os.environ.get(
     "DATABASE_URL",
@@ -80,7 +87,85 @@ def test_models_to_domain():
     assert isinstance(run, RunRecord)
     assert run.run_id == "test1234"
     assert run.stage == Stage.PLANNING.value
+ 
+ 
+def test_normalize_artifact_path():
+    assert normalize_artifact_path("/app/outputs/2026-10-10/08-38_topic_123/report.md") == "2026-10-10/08-38_topic_123/report.md"
+    assert normalize_artifact_path("/home/arendator/workspace/repos/researchlab/outputs/2026-10-10/08-38_topic_123/trace.json") == "2026-10-10/08-38_topic_123/trace.json"
+    assert normalize_artifact_path("outputs/2026-10-10/08-38_topic_123/report.md") == "2026-10-10/08-38_topic_123/report.md"
+    assert normalize_artifact_path("2026-10-10/08-38_topic_123/report.md") == "2026-10-10/08-38_topic_123/report.md"
+    assert normalize_artifact_path("") == ""
 
+
+def test_normalize_artifacts():
+    raw = {
+        "md": "/app/outputs/2026-10-10/task_1/report.md",
+        "json": "/home/user/outputs/2026-10-10/task_1/trace.json",
+    }
+    norm = normalize_artifacts(raw)
+    assert norm == {
+        "md": "2026-10-10/task_1/report.md",
+        "json": "2026-10-10/task_1/trace.json",
+    }
+    assert normalize_artifacts(None) is None
+
+
+@pytest.mark.asyncio
+async def test_store_normalizes_artifacts_on_create_and_update():
+    """P25: Absolute artifact paths must never reach the database; must be normalized to relative."""
+    class FakeSession:
+        def __init__(self):
+            self.added = []
+
+        def add(self, obj):
+            self.added.append(obj)
+
+        async def commit(self):
+            pass
+
+        async def refresh(self, obj):
+            pass
+
+    store = StoreService("postgresql://dummy:dummy@localhost:5432/dummy")
+    now = datetime.now(timezone.utc)
+    run = RunRecord(
+        run_id="test_p25",
+        user_id=100,
+        chat_id=100,
+        status_msg_id=1,
+        request={"query": "test"},
+        status=RunStatus.RUNNING.value,
+        stage=Stage.PLANNING.value,
+        created_at=now,
+        artifacts={
+            "md": "/app/outputs/2026-10-10/08-00_test_p25/report.md",
+            "json": "/custom/path/outputs/2026-10-10/08-00_test_p25/trace.json",
+        },
+    )
+
+    fake_session = FakeSession()
+
+    class MockContext:
+        async def __aenter__(self):
+            return fake_session
+
+        async def __aexit__(self, *args):
+            pass
+
+    store.session_factory = lambda: MockContext()  # type: ignore[assignment]
+    created = await store.create_run(run)
+
+    # In created RunRecord
+    assert created.artifacts is not None
+    assert created.artifacts["md"] == "2026-10-10/08-00_test_p25/report.md"
+    assert created.artifacts["json"] == "2026-10-10/08-00_test_p25/trace.json"
+    assert not created.artifacts["md"].startswith("/")
+    assert not created.artifacts["json"].startswith("/")
+
+    # In ORM object added to session
+    orm_obj = fake_session.added[0]
+    assert orm_obj.artifacts["md"] == "2026-10-10/08-00_test_p25/report.md"
+    assert orm_obj.artifacts["json"] == "2026-10-10/08-00_test_p25/trace.json"
 
 @pytest.mark.skipif(not is_postgres_available(), reason="PostgreSQL not reachable")
 class TestPostgresIntegration:
