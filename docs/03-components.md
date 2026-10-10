@@ -35,8 +35,8 @@ flowchart TB
 
     subgraph DOM["domain/ и config"]
         models["models.py<br/>ResearchRequest, RunResult,<br/>ProgressSnapshot, RunRecord"]
-        profiles["profiles/<br/>5 YAML-профилей, тональная матрица, RU/EN-правила"]
-        lang["language.py"]
+        profiles["profiles/<br/>5 YAML-профилей, тональная матрица, EN-правила"]
+        lang["language.py<br/>REPORT_LANGUAGE=english"]
         cfg["config.py<br/>Settings (pydantic-settings)"]
     end
 

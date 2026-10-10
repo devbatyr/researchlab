@@ -118,17 +118,17 @@ def test_b4_annotation_first_occurrence_and_brackets():
     ungrounded = ["BR", "DS"]
     annotated = annotate_report_with_grounding(report, ungrounded)
 
-    # Top banner lists ungrounded facts in backticks
-    assert "> ⚠️ **Проверка фактов:** 2 значений не найдено в собранных источниках: `BR`, `DS`" in annotated
+    # Top banner lists ungrounded facts in backticks (English, E4)
+    assert "> ⚠️ **Fact check:** 2 values not found in the collected sources: `BR`, `DS`" in annotated
 
     # Brackets handled cleanly: `BR[2:0] ⚠️...`, NOT `BR ⚠️...[2:0]`
-    assert "BR[2:0] ⚠️[не найдено в источниках]" in annotated
-    assert "DS[3:0] ⚠️[не найдено в источниках]" in annotated
-    assert "BR ⚠️[не найдено в источниках][2:0]" not in annotated
+    assert "BR[2:0] ⚠️[not found in sources]" in annotated
+    assert "DS[3:0] ⚠️[not found in sources]" in annotated
+    assert "BR ⚠️[not found in sources][2:0]" not in annotated
 
     # Only first occurrence marked: (BR=0, BR=1) inside the row must remain unannotated
     assert "(BR=0, BR=1)" in annotated
-    assert annotated.count("⚠️[не найдено в источниках]") == 2
+    assert annotated.count("⚠️[not found in sources]") == 2
 
 
 def test_b5_baseline_regression_fixtures():
@@ -247,14 +247,29 @@ def test_annotate_report_with_grounding():
     ungrounded = ["0x30200C00", "TXP"]
     annotated = annotate_report_with_grounding(report, ungrounded)
 
-    # Banner at top
-    assert "> ⚠️ **Проверка фактов:** 2 значений не найдено в собранных источниках" in annotated
-    # Marked tokens
-    assert "`0x30200C00` ⚠️[не найдено в источниках]" in annotated
-    assert "`TXP` ⚠️[не найдено в источниках]" in annotated
+    # Banner at top (English, E4)
+    assert "> ⚠️ **Fact check:** 2 values not found in the collected sources:" in annotated
+    # Marked tokens (English, E4)
+    assert "`0x30200C00` ⚠️[not found in sources]" in annotated
+    assert "`TXP` ⚠️[not found in sources]" in annotated
     # URL must remain clean
     assert "https://st.com/docs/txp/manual" in annotated
     assert "https://st.com/docs/txp ⚠️" not in annotated
+
+
+def test_strip_grounding_annotations_legacy_and_english():
+    """Verify strip_grounding_annotations removes both legacy Russian and English banners/markers."""
+    sample_ru = (
+        "> ⚠️ **Проверка фактов:** 1 значений не найдено в собранных источниках: `TXP` (подробности помечены в тексте).\n\n"
+        "Бит `TXP` ⚠️[не найдено в источниках] активен.\n"
+    )
+    assert strip_grounding_annotations(sample_ru) == "Бит `TXP` активен.\n"
+
+    sample_en = (
+        "> ⚠️ **Fact check:** 1 values not found in the collected sources: `TXP` (marked in text).\n\n"
+        "Bit `TXP` ⚠️[not found in sources] active.\n"
+    )
+    assert strip_grounding_annotations(sample_en) == "Bit `TXP` active.\n"
 
 
 def test_ensure_sources_section_appends_when_missing():
@@ -262,7 +277,7 @@ def test_ensure_sources_section_appends_when_missing():
     sources = ["https://espressif.com/trm.pdf", "https://st.com/rm0008.pdf"]
 
     result = ensure_sources_section(report, sources)
-    assert "## Источники (собраны автоматически)" in result
+    assert "## Sources (collected automatically)" in result
     assert "1. https://espressif.com/trm.pdf" in result
     assert "2. https://st.com/rm0008.pdf" in result
 
@@ -272,7 +287,7 @@ def test_ensure_sources_section_noop_when_present():
     sources = ["https://espressif.com/trm.pdf"]
 
     result = ensure_sources_section(report, sources)
-    assert "## Источники (собраны автоматически)" not in result
+    assert "## Sources (collected automatically)" not in result
     assert "https://existing.org" in result
 
 
@@ -292,17 +307,17 @@ def test_c4_function_extraction_and_bold_sources_section():
 
     # Annotate report when i2c_set_filter is ungrounded
     annotated = annotate_report_with_grounding(report, ["i2c_set_filter"])
-    assert "`i2c_set_filter()` ⚠️[не найдено в источниках]" in annotated
+    assert "`i2c_set_filter()` ⚠️[not found in sources]" in annotated
 
     # Bold sources heading (**Ссылки**) must not produce duplicate sources section
     result_sources = ensure_sources_section(report, ["https://example.com/auto"])
-    assert "## Источники (собраны автоматически)" not in result_sources
+    assert "## Sources (collected automatically)" not in result_sources
     assert "**Ссылки**" in result_sources
 
     # Check bold variant **Источники:**
     report_bold_colon = "Текст\n\n**Источники:**\n1. https://src.org"
     res_colon = ensure_sources_section(report_bold_colon, ["https://example.com/auto"])
-    assert "## Источники (собраны автоматически)" not in res_colon
+    assert "## Sources (collected automatically)" not in res_colon
 
     # Check deduplication when both ## Ссылки and **Список литературы** exist
     report_dual = (
@@ -313,6 +328,47 @@ def test_c4_function_extraction_and_bold_sources_section():
     res_dual = ensure_sources_section(report_dual, ["https://example.com/auto"])
     assert "**Список литературы**" not in res_dual
     assert "## Ссылки" in res_dual
+
+
+def test_d3_sources_heading_levels_trap_and_dedup():
+    """Rule D3: #{1,6} matching, trap headings preserved, second sources section cleanly removed."""
+    # 1. Level 4 heading: #### Список использованных источников
+    report_h4 = (
+        "## Core Implementation\nRegister details here.\n\n"
+        "#### Список использованных источников\n"
+        "1. https://example.com/spec.pdf\n"
+    )
+    res_h4 = ensure_sources_section(report_h4, ["https://extra.com"])
+    assert "## Sources (collected automatically)" not in res_h4
+    assert "#### Список использованных источников" in res_h4
+
+    # 2. Trap heading in middle of text: ## Ссылки на документацию
+    report_trap = (
+        "# Overview\nIntro text.\n\n"
+        "## Ссылки на документацию\n"
+        "Документация доступна в корпоративном репозитории.\n\n"
+        "## Next Section\nMore details here.\n"
+    )
+    res_trap = ensure_sources_section(report_trap, ["https://auto.org/doc"])
+    assert "## Ссылки на документацию" in res_trap
+    assert "Документация доступна в корпоративном репозитории." in res_trap
+    assert "## Next Section" in res_trap
+    assert "More details here." in res_trap
+    assert "## Sources (collected automatically)" in res_trap
+
+    # 3. Duplicate sources heading with subsequent content preserved
+    report_dual_with_appendix = (
+        "## Main Architecture\nOverview details.\n\n"
+        "## Sources\n1. https://s1.org\n\n"
+        "### References\n1. https://s2.org\n\n"
+        "## Appendix\nExtra engineering analysis.\n"
+    )
+    res_dual_app = ensure_sources_section(report_dual_with_appendix, ["https://extra.org"])
+    assert "## Main Architecture" in res_dual_app
+    assert "## Sources" in res_dual_app
+    assert "### References" not in res_dual_app
+    assert "## Appendix" in res_dual_app
+    assert "Extra engineering analysis." in res_dual_app
 
 
 def test_c5_short_hex_and_proximity():

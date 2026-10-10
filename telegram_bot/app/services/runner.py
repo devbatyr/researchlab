@@ -13,10 +13,8 @@ from ..domain.grounding import (
     annotate_report_with_grounding,
     count_cjk_fragments,
     ensure_sources_section,
-    mark_cjk_fragments,
     verify_grounding,
 )
-from ..domain.language import detect_language
 from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunStatus, Stage, generate_run_id
 from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
@@ -127,7 +125,7 @@ class ResearchRunner:
     ) -> RunResult:
         user_id = req.user_id
         start_time = time.time()
-        lang = detect_language(req.query)
+        lang = self.settings.report_language
         profile = get_profile(req.profile_id, language=lang, tone=req.tone)
         snapshot = ProgressSnapshot(stage=Stage.IDLE)
 
@@ -228,19 +226,19 @@ class ResearchRunner:
 
                 all_sources = list(snapshot.sources) or trace_sources
 
-                # Rule C2: Translate CJK blocks via FAST model
-                report_md_content, cjk_before, cjk_after = await self.translate_report_cjk(
-                    report_md_content, target_lang=lang
-                )
+                # D4: Count CJK fragments as metric (C2 translation removed)
+                cjk_count = count_cjk_fragments(report_md_content)
+                cjk_before = cjk_count
+                cjk_after = cjk_count
 
-                # Grounding verification and inline annotations (R1-R3, R7, C2)
+                # Grounding verification and inline annotations (R1-R3, R7, E4)
                 grounding_res = verify_grounding(report_md_content, context_chunks)
-                if grounding_res.ungrounded_facts or cjk_after > 0:
+                if grounding_res.ungrounded_facts:
                     report_md_content = annotate_report_with_grounding(
-                        report_md_content, grounding_res.ungrounded_facts, cjk_count_after=cjk_after
+                        report_md_content, grounding_res.ungrounded_facts
                     )
 
-                # Deterministic sources list appended if missing (R4/P15, C4)
+                # Deterministic sources list appended if missing (R4/P15, C4, D3)
                 report_md_content = ensure_sources_section(report_md_content, all_sources)
 
                 grounding_dict = {
@@ -341,65 +339,3 @@ class ResearchRunner:
                 tasks_to_wait.append(task)
         if tasks_to_wait:
             await asyncio.wait(tasks_to_wait, timeout=5.0)
-
-    async def translate_report_cjk(
-        self,
-        report_md: str,
-        target_lang: str = "russian",
-    ) -> Tuple[str, int, int]:
-        """Rule C2: Translate paragraphs/cells with CJK using the FAST model."""
-        cjk_before = count_cjk_fragments(report_md)
-        if cjk_before == 0:
-            return report_md, 0, 0
-
-        logger.info(
-            f"Report contains {cjk_before} CJK fragments; "
-            f"translating via FAST model ({self.settings.fast_llm_model})"
-        )
-        blocks = report_md.split("\n\n")
-        new_blocks = []
-
-        lang_name = "русский язык" if target_lang == "russian" else "English"
-        system_prompt = (
-            f"Переведи следующий фрагмент отчёта на {lang_name}. "
-            "Сохраняй технические термины, регистры, имена функций, код и Markdown-разметку без изменений. "
-            "Верни ТОЛЬКО переведённый текст без каких-либо пояснений и вводных слов."
-        )
-
-        async with aiohttp.ClientSession() as session:
-            for block in blocks:
-                if count_cjk_fragments(block) > 0 and not block.strip().startswith("```"):
-                    try:
-                        payload = {
-                            "model": self.settings.fast_llm_model,
-                            "messages": [
-                                {"role": "system", "content": system_prompt},
-                                {"role": "user", "content": block},
-                            ],
-                            "stream": False,
-                        }
-                        url = f"{self.settings.ollama_base_url.rstrip('/')}/api/chat"
-                        async with session.post(
-                            url,
-                            json=payload,
-                            timeout=aiohttp.ClientTimeout(total=90),
-                        ) as resp:
-                            if resp.status == 200:
-                                res_json = await resp.json()
-                                translated_text = res_json.get("message", {}).get("content", "").strip()
-                                if translated_text:
-                                    block = translated_text
-                            else:
-                                logger.warning(f"Ollama translation returned HTTP {resp.status}")
-                    except Exception as e:
-                        logger.warning(f"Failed to translate CJK block with FAST model: {e}")
-
-                new_blocks.append(block)
-
-        translated_md = "\n\n".join(new_blocks)
-        cjk_after = count_cjk_fragments(translated_md)
-        if cjk_after > 0:
-            translated_md = mark_cjk_fragments(translated_md)
-
-        logger.info(f"CJK translation completed: {cjk_before} -> {cjk_after} fragments")
-        return translated_md, cjk_before, cjk_after

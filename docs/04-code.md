@@ -147,8 +147,8 @@ classDiagram
 | `services/quality.py` | `check_report_quality(text, min_chars)` | Пустой или короче 500 символов — ошибка |
 | `services/delivery.py` | `escape_html`, `clip`, `extract_summary`, `markdown_to_telegram_html`, `split_telegram_message` | Безопасный HTML для Telegram, извлечение заключения, конвертер Markdown, разбивка |
 | `domain/heuristics.py` | `check_system_design`, `check_multi_topic` | Проверка запроса на синтез архитектуры и разбиение на несколько исследований (P16) |
-| `domain/profiles/` | `get_profile(id, language, tone)`, `get_all_profiles()`, `build_universal_rules(language, tone)` | Загрузка YAML-профилей, объединение базовых директив с директивами выбранного тона, генерация универсальных инженерных правил |
-| `domain/language.py` | `detect_language(text)` | Есть кириллица — `russian`, иначе `english` |
+| `domain/profiles/` | `get_profile(id, language, tone)`, `get_all_profiles()`, `build_universal_rules(language, tone)` | Загрузка YAML-профилей, объединение базовых директив с директивами выбранного тона, генерация английских инженерных правил (E2) |
+| `domain/language.py` | `detect_language(text)` | Вспомогательное определение языка (отчёты формируются на английском, `REPORT_LANGUAGE=english`) |
 
 ## 4.2 База данных (миграция `0001_initial_schema`)
 
@@ -190,15 +190,15 @@ erDiagram
 Для обратной совместимости `RESEARCH_PROFILES` в `domain/profiles/__init__.py` предоставляет словарный интерфейс.
 
 Каждый профиль содержит:
-- `report_requirements_ru` / `report_requirements_en`: специфичные требования профиля к отчёту (ссылки на первичные источники, таблицы регистров/P99/уязвимостей, формулы);
+- `report_requirements_en`: специфичные требования профиля к отчёту строго на английском (ссылки на первичные источники, таблицы регистров/P99/уязвимостей, формулы LaTeX);
 - `base_subquery_guidance`: базовые директивы планирования подзапросов (строго на английском, P20);
 - `recommended_tone`: рекомендуемый тон (Systems → Analytical, Hardware → Objective, Local AI → Explanatory, Due Diligence → Critical, General → Analytical);
-- `tones`: матрица 4 тонов (Objective, Critical, Explanatory, Analytical) с полями `hint_ru/en`, `when_ru/en`, `search_directive` (строго на английском, P20), `report_directive_ru/en`.
+- `tones`: матрица 4 тонов (Objective, Critical, Explanatory, Analytical) с полями интерфейса `hint_ru/en`, `when_ru/en`, поисковой директивой `search_directive` (строго на английском, P20) и директивой отчёта `report_directive_en`.
 
 | Поле в результате `get_profile` | Куда уходит |
 |---|---|
 | `title`, `name`, `short_desc`, `focus_areas`, `tone_info` | Только UI бота (кнопки, подсказки тона) |
 | `agent_name`, `role_prompt` | `headers` → патч 3 → роль агента в ядре |
 | `subquery_guidance` (`base_subquery_guidance` + директива тона `search_directive`, строго на английском) | `headers` → патчи 4, 5 → планирование подзапросов |
-| `report_instructions` (требования профиля `report_requirements_ru/en` + директива тона `report_directive_ru/en` + универсальные правила `build_universal_rules`) | `headers.report_instructions` → патч 7 → конец промпта отчёта |
+| `report_instructions` (требования профиля `report_requirements_en` + директива тона `report_directive_en` + универсальные правила `build_universal_rules("english")`) | `headers.report_instructions` → патч 7 → конец промпта отчёта |
 | Динамические универсальные правила | «Без ложного баланса» выключено для Objective; «Без определений» смягчено для Explanatory; формулы LaTeX разрешены во всех отчётах |

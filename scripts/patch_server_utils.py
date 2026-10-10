@@ -72,12 +72,10 @@ agent_new = """        self.headers = headers or {}
                 self.agent = self.headers.get("agent_name", self.agent)
             if not self.role:
                 self.role = self.headers.get("agent_role_prompt", self.role)
-        # Automatic language detection & sync with config
+        # Automatic language detection & sync with config (E1/E3)
         req_lang = self.headers.get("language") if self.headers else None
         if req_lang:
             self.cfg.language = req_lang
-        elif any("\\u0400" <= c <= "\\u04ff" for c in (self.query or "")) or any("\\u0400" <= c <= "\\u04ff" for c in (self.parent_query or "")):
-            self.cfg.language = "russian"
         else:
             self.cfg.language = getattr(self.cfg, "language", "english")
         self.research_costs = 0.0"""
@@ -106,8 +104,40 @@ researcher_new = """        role_prompt = self.researcher.role
             report_type=self.researcher.report_type,
             cost_callback=self.researcher.add_costs,
             headers=self.researcher.headers,
+            websocket=self.researcher.websocket,
         )"""
 apply(researcher_path, "patch_4_researcher_subquery_guidance", researcher_old, researcher_new)
+
+# 4b. Patch researcher.py to import re and filter Cyrillic/CJK queries from sub_queries (D1)
+res_import_old = "import asyncio"
+res_import_new = "import asyncio\nimport re"
+apply(researcher_path, "patch_4_import_re", res_import_old, res_import_new)
+
+res_old_vs = """        sub_queries = await self.plan_research(query)
+        # If this is not part of a sub researcher, add original query to research for better results
+        if self.researcher.report_type != "subtopic_report":
+            sub_queries.append(query)"""
+res_new_vs = """        sub_queries = await self.plan_research(query)
+        # If this is not part of a sub researcher, add original query to research for better results
+        if self.researcher.report_type != "subtopic_report":
+            if not re.search(r"[\\u4e00-\\u9fff\\u3400-\\u4dbf\\u3000-\\u303f\\uff00-\\uffef\\uac00-\\ud7af\\u0400-\\u04ff]", query):
+                sub_queries.append(query)"""
+apply(researcher_path, "patch_4b_d1_vs_filter_query", res_old_vs, res_new_vs)
+
+res_old_ws = """        sub_queries = await self.plan_research(query, query_domains)
+        self.logger.info(f"Generated sub-queries: {sub_queries}")
+        
+        # If this is not part of a sub researcher, add original query to research for better results
+        if self.researcher.report_type != "subtopic_report":
+            sub_queries.append(query)"""
+res_new_ws = """        sub_queries = await self.plan_research(query, query_domains)
+        self.logger.info(f"Generated sub-queries: {sub_queries}")
+        
+        # If this is not part of a sub researcher, add original query to research for better results
+        if self.researcher.report_type != "subtopic_report":
+            if not re.search(r"[\\u4e00-\\u9fff\\u3400-\\u4dbf\\u3000-\\u303f\\uff00-\\uffef\\uac00-\\ud7af\\u0400-\\u04ff]", query):
+                sub_queries.append(query)"""
+apply(researcher_path, "patch_4c_d1_ws_filter_query", res_old_ws, res_new_ws)
 
 # 5. Patch query_processing.py to pass role, headers, and apply C1 & C6 filtering
 qp_path = "/usr/src/app/gpt_researcher/actions/query_processing.py"
@@ -134,6 +164,7 @@ qp_new_5a_sig = """async def plan_research_outline(
     report_type: str,
     cost_callback: callable = None,
     headers: Dict[str, Any] = None,
+    websocket: Any = None,
 ) -> List[str]:"""
 apply(qp_path, "patch_5a_sig_plan_outline", qp_old_5a_sig, qp_new_5a_sig)
 
@@ -154,6 +185,7 @@ qp_new_5a = """    sub_queries = await generate_sub_queries(
         cost_callback,
         agent_role_prompt=agent_role_prompt,
         headers=headers,
+        websocket=websocket,
     )"""
 apply(qp_path, "patch_5a_plan_outline_agent_role", qp_old_5a, qp_new_5a)
 
@@ -174,6 +206,7 @@ qp_new_5b = """async def generate_sub_queries(
     cost_callback: callable = None,
     agent_role_prompt: str = None,
     headers: Dict[str, Any] = None,
+    websocket: Any = None,
 ) -> List[str]:"""
 apply(qp_path, "patch_5b_gen_sub_signature", qp_old_5b, qp_new_5b)
 
@@ -225,16 +258,21 @@ qp_new_5f = """    raw_sub_queries = json_repair.loads(response)
     if not isinstance(raw_sub_queries, list):
         raw_sub_queries = [raw_sub_queries] if raw_sub_queries else []
 
-    # Rule C1 & C6: Deterministically discard CJK and Cyrillic subqueries, prepend pinned subqueries
+    # Rule C1 & C6 & D2: Deterministically discard CJK and Cyrillic subqueries, prepend pinned subqueries
     sub_queries = []
     _CJK_RE = re.compile(r"[\\u4e00-\\u9fff\\u3400-\\u4dbf\\u3000-\\u303f\\uff00-\\uffef\\uac00-\\ud7af]")
     _CYR_RE = re.compile(r"[\\u0400-\\u04ff]")
+    dropped_c1 = 0
     for q in raw_sub_queries:
         if isinstance(q, str):
             q_clean = q.strip()
             if q_clean and not _CJK_RE.search(q_clean) and not _CYR_RE.search(q_clean):
                 if q_clean not in sub_queries:
                     sub_queries.append(q_clean)
+            else:
+                dropped_c1 += 1
+        else:
+            dropped_c1 += 1
 
     pinned = (headers.get("pinned_subqueries") if headers else None) or []
     for p in pinned:
@@ -246,15 +284,21 @@ qp_new_5f = """    raw_sub_queries = json_repair.loads(response)
         tokens = [t for t in re.findall(r"\\b[A-Za-z0-9_]+\\b", target_q) if not t.isdigit() and len(t) >= 2]
         t_str = " ".join(tokens) if tokens else "system architecture"
         fallbacks = [
-            f"{t_str} reference manual registers",
-            f"{t_str} technical reference manual architecture",
-            f"{t_str} implementation details specification",
+            f"{t_str} documentation",
+            f"{t_str} architecture internals",
+            f"{t_str} implementation details",
         ]
         for fb in fallbacks:
             if fb not in sub_queries:
                 sub_queries.append(fb)
             if len(sub_queries) >= 3:
                 break
+
+    if websocket and hasattr(websocket, "send_json"):
+        try:
+            await websocket.send_json({"c1_dropped_subqueries": dropped_c1})
+        except Exception:
+            pass
 
     return sub_queries"""
 apply(qp_path, "patch_5f_c1_c6_filter_augment", qp_old_5f, qp_new_5f)
@@ -285,12 +329,10 @@ rg_old_7a = """    if report_type == "subtopic_report":
     else:
         content = f"{generate_prompt(query, context, report_source, report_format=cfg.report_format, tone=tone, total_words=cfg.total_words, language=cfg.language)}"
     try:"""
-rg_new_7a = """    # Synchronize language based on user query and headers
+rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3)
     req_lang = headers.get("language") if isinstance(headers, dict) else None
     if req_lang:
         cfg.language = req_lang
-    elif any("\\u0400" <= c <= "\\u04ff" for c in (query or "")) or any("\\u0400" <= c <= "\\u04ff" for c in (main_topic or "")):
-        cfg.language = "russian"
     else:
         cfg.language = getattr(cfg, "language", "english")
 
@@ -313,10 +355,10 @@ rg_new_7a = """    # Synchronize language based on user query and headers
         "1. Facts, registers, bits, hex addresses, numbers, and limits MUST be taken ONLY from the gathered sources/context. "
         "Do NOT invent or recall unconfirmed hardware registers, bits, or numbers from model parametric memory.\\n"
         "2. If specific register names, addresses, or metrics are not present in the gathered sources, explicitly write the canonical phrase: "
-        "'В найденных источниках данные не приведены'. Do not extrapolate or guess.\\n"
-        "3. Translate all source quotes and technical statements into the report language (do not leave raw English sentences in a Russian report).\\n"
+        "'Not stated in the collected sources'. Do not extrapolate or guess.\\n"
+        "3. Translate all source quotes and technical statements into English.\\n"
         "4. Describe risks, failures, and concurrency issues ONLY if they are explicitly documented in the gathered sources "
-        "(do NOT invent speculative unreferenced failure modes such as 'память утечка').\\n"
+        "(do NOT invent speculative unreferenced failure modes such as 'memory leaks').\\n"
         "5. Do NOT make unverified engineering claims or conclusions beyond what the gathered sources state."
     )
     if instructions:
@@ -349,8 +391,7 @@ rg_new_7b = """async def write_report_introduction(
     websocket=None,
     cost_callback: callable = None
 ) -> str:
-    if any("\\u0400" <= c <= "\\u04ff" for c in (query or "")):
-        config.language = "russian"
+    config.language = "english"
     _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
     _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5))
     _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))
@@ -380,8 +421,7 @@ rg_new_7c = """async def write_conclusion(
     websocket=None,
     cost_callback: callable = None
 ) -> str:
-    if any("\\u0400" <= c <= "\\u04ff" for c in (query or "")):
-        config.language = "russian"
+    config.language = "english"
     _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
     _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5))
     _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))

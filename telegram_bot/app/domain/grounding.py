@@ -181,13 +181,6 @@ def count_cjk_fragments(text: str) -> int:
     return len(_CJK_FRAG_REGEX.findall(text))
 
 
-def mark_cjk_fragments(text: str) -> str:
-    """Mark remaining CJK fragments with inline warning marker (Rule C2)."""
-    if not text:
-        return text
-    return _CJK_FRAG_REGEX.sub(r"\g<0> ⚠️[CJK]", text)
-
-
 @dataclass
 class GroundingResult:
     total_facts: int
@@ -231,11 +224,11 @@ def parse_num_and_unit(fact: str) -> Tuple[float, str, str]:
 
 
 def strip_grounding_annotations(text: str) -> str:
-    """Remove previous grounding warning banner and inline markers idempotently."""
-    # Remove top banner
-    cleaned = re.sub(r"> ⚠️ \*\*Проверка фактов:\*\*.*?\n\n", "", text, flags=re.DOTALL)
-    # Remove inline markers
-    cleaned = re.sub(r"\s*⚠️\[не найдено в источниках\]", "", cleaned)
+    """Remove previous grounding warning banner and inline markers idempotently (E4)."""
+    # Remove top banners (Russian legacy and English)
+    cleaned = re.sub(r"> ⚠️ \*\*(?:Проверка фактов|Fact check|Проверка качества):\*\*.*?\n\n", "", text, flags=re.DOTALL)
+    # Remove inline markers (Russian legacy and English)
+    cleaned = re.sub(r"\s*⚠️\[(?:не найдено в источниках|not found in sources)\]", "", cleaned)
     cleaned = re.sub(r"\s*⚠️\[CJK\]", "", cleaned)
     return cleaned
 
@@ -520,17 +513,17 @@ def annotate_report_with_grounding(
     ungrounded_facts: Sequence[str],
     cjk_count_after: int = 0,
 ) -> str:
-    """Annotate report markdown with warning markers for ungrounded facts (Rule B4/C4).
+    """Annotate report markdown with warning markers for ungrounded facts (Rule B4/C4/E4).
 
-    - Inserts inline `⚠️[не найдено в источниках]` only at FIRST OCCURRENCE of each fact.
+    - Inserts inline `⚠️[not found in sources]` only at FIRST OCCURRENCE of each fact.
     - Handles function calls `func()` and bit slices `XX[n:m]` placing marker after bracket.
-    - Inserts top warning banner listing ungrounded facts and CJK remainder.
+    - Inserts top warning banner listing ungrounded facts.
     """
     clean_md = strip_grounding_annotations(report_md)
-    if not ungrounded_facts and cjk_count_after == 0:
+    if not ungrounded_facts:
         return clean_md
 
-    marker = " ⚠️[не найдено в источниках]"
+    marker = " ⚠️[not found in sources]"
     sorted_facts = sorted(set(ungrounded_facts), key=len, reverse=True)
 
     # Separate frontmatter if present
@@ -596,37 +589,48 @@ def annotate_report_with_grounding(
     shown = [f"`{f}`" for f in ungrounded_facts[:20]]
     facts_str = ", ".join(shown)
     if len(ungrounded_facts) > 20:
-        facts_str += f" (и ещё {len(ungrounded_facts) - 20})"
+        facts_str += f" (and {len(ungrounded_facts) - 20} more)"
 
-    cjk_suffix = f" Остаток CJK: {cjk_count_after} фрагм." if cjk_count_after > 0 else ""
-    if ungrounded_facts:
-        banner = (
-            f"> ⚠️ **Проверка фактов:** {len(ungrounded_facts)} значений не найдено "
-            f"в собранных источниках: {facts_str} (подробности помечены в тексте).{cjk_suffix}\n\n"
-        )
-    else:
-        banner = f"> ⚠️ **Проверка качества:**{cjk_suffix} (помечены в тексте).\n\n"
-
+    banner = (
+        f"> ⚠️ **Fact check:** {len(ungrounded_facts)} values not found "
+        f"in the collected sources: {facts_str} (marked in text).\n\n"
+    )
     return f"{frontmatter}{banner}{annotated_body}"
 
 
 def ensure_sources_section(report_md: str, sources: Sequence[str]) -> str:
     """Ensure report contains a sources section; append deterministic list if missing.
 
-    Recognizes standard Markdown headings as well as bold headings like `**Ссылки**` (Rule C4).
-    If multiple redundant sources sections are present, trims trailing duplicate sections.
+    D3: Matches headings #{1,6} and bold lines matching the title completely.
+    If multiple sources sections exist, removes only the second section (preserving text after it).
+    E4: Appends '## Sources (collected automatically)' if missing.
     """
     sources_pattern = re.compile(
-        r"(?im)^(?:#{1,3}\s+|\*{2}\s*)(?:Источники|Ссылки|Список литературы|Список источников|"
-        r"Список использованных источников|References|Sources|Bibliography):?\*{0,2}\b"
+        r"(?im)^(?:#{1,6}\s+|\*{2}\s*)(?:Sources|References|Bibliography|Источники|Ссылки|"
+        r"Список литературы|Список источников|Список использованных источников)\s*:?\*{0,2}\s*$"
     )
     matches = list(sources_pattern.finditer(report_md))
     if len(matches) > 1:
-        second_start = matches[1].start()
-        prefix = report_md[:second_start].rstrip()
+        m2 = matches[1]
+        m2_start = m2.start()
+        m2_header = m2.group(0).lstrip()
+        if m2_header.startswith("#"):
+            lvl = len(re.match(r"^#+", m2_header).group(0))
+        else:
+            lvl = 2
+        rest = report_md[m2.end():]
+        next_heading_pat = re.compile(rf"(?m)^#{{1,{lvl}}}\s+")
+        next_m = next_heading_pat.search(rest)
+        if next_m:
+            m2_end = m2.end() + next_m.start()
+        else:
+            m2_end = len(report_md)
+
+        prefix = report_md[:m2_start].rstrip()
         if prefix.endswith("---"):
             prefix = prefix[:-3].rstrip()
-        report_md = prefix + "\n"
+        suffix = report_md[m2_end:].lstrip("\n")
+        report_md = prefix + ("\n\n" + suffix if suffix else "\n")
 
     if sources_pattern.search(report_md):
         return report_md
@@ -635,7 +639,7 @@ def ensure_sources_section(report_md: str, sources: Sequence[str]) -> str:
         return report_md
 
     cleaned = report_md.rstrip()
-    lines = [cleaned, "", "## Источники (собраны автоматически)", ""]
+    lines = [cleaned, "", "## Sources (collected automatically)", ""]
     for i, s in enumerate(sources, 1):
         lines.append(f"{i}. {s}")
     lines.append("")

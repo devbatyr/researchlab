@@ -231,9 +231,9 @@ def test_c1_subquery_filtering_on_arqondog_list():
         tokens = [t for t in re.findall(r"\b[A-Za-z0-9_]+\b", query) if not t.isdigit() and len(t) >= 2]
         t_str = " ".join(tokens) if tokens else "hardware architecture"
         fallbacks = [
-            f"{t_str} reference manual registers",
-            f"{t_str} technical reference manual architecture",
-            f"{t_str} implementation details specification",
+            f"{t_str} documentation",
+            f"{t_str} architecture internals",
+            f"{t_str} implementation details",
         ]
         for fb in fallbacks:
             if fb not in sub_queries:
@@ -241,7 +241,7 @@ def test_c1_subquery_filtering_on_arqondog_list():
             if len(sub_queries) >= 3:
                 break
 
-    # Final subqueries must contain NO CJK, NO Cyrillic, and at least one reference manual query
+    # Final subqueries must contain NO CJK, NO Cyrillic, and at least one reference manual query from pinned
     assert len(sub_queries) >= 3
     for sq in sub_queries:
         assert not _CJK_RE.search(sq), f"Subquery must not contain CJK: {sq}"
@@ -249,14 +249,38 @@ def test_c1_subquery_filtering_on_arqondog_list():
     assert any("reference manual" in sq for sq in sub_queries)
 
 
-def test_c2_cjk_detection_and_marking():
-    """Rule C2: CJK fragments detection and marking helper."""
-    from app.domain.grounding import count_cjk_fragments, mark_cjk_fragments
+def test_d1_cyrillic_or_cjk_query_not_appended_to_subqueries():
+    """Rule D1: Upstream sub_queries.append(query) must NOT append original query if it has Cyrillic/CJK."""
+    import re
 
-    sample_cjk = "В отчёте есть 允许多个生产者 и ещё один 消费者 фрагмент."
+    _CJK_OR_CYR = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f\uff00-\uffef\uac00-\ud7af\u0400-\u04ff]")
+
+    # Russian query
+    ru_query = "Регистры контроллера SPI в STM32"
+    sub_queries = ["stm32 spi registers", "stm32 cr1 cr2"]
+    if not _CJK_OR_CYR.search(ru_query):
+        sub_queries.append(ru_query)
+    assert ru_query not in sub_queries
+    assert not any(_CJK_OR_CYR.search(sq) for sq in sub_queries)
+
+    # CJK query
+    cjk_query = "STM32 SPI 寄存器"
+    if not _CJK_OR_CYR.search(cjk_query):
+        sub_queries.append(cjk_query)
+    assert cjk_query not in sub_queries
+
+    # Pure English query is preserved
+    en_query = "STM32 SPI controller registers"
+    if not _CJK_OR_CYR.search(en_query):
+        sub_queries.append(en_query)
+    assert en_query in sub_queries
+
+
+def test_d4_cjk_count_fragments():
+    """Rule D4: CJK fragment count metric helper."""
+    from app.domain.grounding import count_cjk_fragments
+
+    sample_cjk = "In the report there is 允许多个生产者 and another 消费者 fragment."
     assert count_cjk_fragments(sample_cjk) == 2
-
-    marked = mark_cjk_fragments(sample_cjk)
-    assert "允许多个生产者 ⚠️[CJK]" in marked
-    assert "消费者 ⚠️[CJK]" in marked
+    assert count_cjk_fragments("Clean English report with no CJK.") == 0
 

@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     run_total_timeout_s: float = 14400.0
     ws_max_size_mb: int = 50
     min_report_chars: int = 500
+    report_language: str = "english"
 
     # UI & Telegram formatting
     status_edit_min_interval_s: float = 30.0

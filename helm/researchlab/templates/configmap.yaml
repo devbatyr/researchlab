@@ -35,3 +35,4 @@ data:
   RUN_TOTAL_TIMEOUT_S: {{ .Values.config.runTotalTimeoutS | default "14400" | quote }}
   MAX_CONCURRENT_RUNS: {{ .Values.config.maxConcurrentRuns | default "1" | quote }}
   MIN_REPORT_CHARS: {{ .Values.config.minReportChars | default "500" | quote }}
+  REPORT_LANGUAGE: {{ .Values.config.reportLanguage | default "english" | quote }}
