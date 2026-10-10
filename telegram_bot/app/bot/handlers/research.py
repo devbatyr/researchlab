@@ -13,12 +13,26 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 from ...config import Settings
 from ...domain.models import ProgressSnapshot, ResearchRequest, RunRecord, RunStatus, Stage, generate_run_id
 from ...domain.profiles import get_profile
-from ...services.delivery import clip, escape_html, prepare_preview, strip_yaml_frontmatter
+from ...services.delivery import (
+    clip,
+    escape_html,
+    extract_summary,
+    markdown_to_telegram_html,
+    split_telegram_message,
+    strip_yaml_frontmatter,
+)
 from ...services.runner import ResearchRunner
 from ...services.store import StoreService
-from ..keyboards import REPORT_TYPE_LABELS, get_config_keyboard
+from ..keyboards import (
+    REPORT_TYPE_LABELS,
+    get_config_keyboard,
+    get_delivery_keyboard,
+    get_profiles_keyboard,
+)
 from ..progress_view import format_progress_message
 from ..states import ResearchFlow
+from ..texts import PROFILES_MENU_TEXT
+from .config import build_config_text
 
 logger = logging.getLogger("researchlab-handlers-research")
 router = Router()
@@ -75,12 +89,11 @@ async def handle_query(
     }
 
     await state.set_state(ResearchFlow.configuring)
-    profile = get_profile(prev_profile)
+    profile = get_profile(prev_profile, tone=chosen_tone)
+    text, has_warn = await build_config_text(user_configs[user_id], profile, store)
     await message.reply(
-        f"🎯 <b>Тема исследования:</b>\n<i>«{escape_html(query)}»</i>\n\n"
-        f"Профиль: <b>{escape_html(profile['title'])}</b>\n"
-        f"Настройте параметры ниже и нажмите <b>«Начать исследование»</b>:",
-        reply_markup=get_config_keyboard(user_configs[user_id]),
+        text,
+        reply_markup=get_config_keyboard(user_configs[user_id], profile, has_warn),
         parse_mode="HTML"
     )
 
@@ -206,6 +219,7 @@ async def execute_research_flow(
     state: FSMContext,
     store: Optional[StoreService] = None,
 ) -> None:
+    started_at = time.time()
     last_edit_time = 0.0
     last_status_text = ""
     last_stage: Optional[Stage] = None
@@ -231,7 +245,13 @@ async def execute_research_flow(
         nonlocal last_edit_time, last_status_text, last_stage, last_db_stage, last_snapshot
         now = time.time()
         last_snapshot = snapshot
-        new_text = format_progress_message(req.query, profile["title"], snapshot)
+        elapsed_s = now - started_at
+        new_text = format_progress_message(
+            req.query,
+            profile["title"],
+            snapshot,
+            elapsed_s=elapsed_s,
+        )
 
         # Update run in database when stage changes
         if snapshot.stage != last_db_stage and store and req.run_id:
@@ -374,24 +394,34 @@ async def execute_research_flow(
                     f"✅ <b>Исследование завершено!</b>\n"
                     f"📌 <b>Тема:</b> <i>«{escape_html(req.query)}»</i>\n"
                     f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n\n"
-                    f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю файл..."
+                    f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю выжимку и файл..."
                 ),
                 parse_mode="HTML"
             )
         except Exception as e:
             logger.warning(f"Could not edit completion message: {e}")
 
-        # Send preview text
-        preview = prepare_preview(result.report_content, max_chars=settings.preview_max_chars)
-        try:
-            await bot.send_message(
-                chat_id=req.chat_id,
-                text=f"📋 Выжимка отчета:\n\n{preview}"
-            )
-        except Exception as e:
-            logger.warning(f"Could not send preview text: {e}")
+        # Send summary preview formatted as safe Telegram HTML
+        summary = extract_summary(result.report_content, max_chars=settings.preview_max_chars)
+        summary_html = markdown_to_telegram_html(summary)
+        chunks = split_telegram_message(summary_html, max_len=4000)
+        for idx, chunk in enumerate(chunks):
+            prefix = "📋 <b>Выжимка отчёта:</b>\n\n" if idx == 0 else ""
+            try:
+                await bot.send_message(
+                    chat_id=req.chat_id,
+                    text=f"{prefix}{chunk}",
+                    parse_mode="HTML",
+                )
+            except Exception as e:
+                logger.warning("Could not send preview chunk in HTML: %s. Falling back to plain text", e)
+                await bot.send_message(
+                    chat_id=req.chat_id,
+                    text=f"{prefix}{clip(chunk, 4000)}",
+                )
 
-        # Send Markdown report file
+        # Send Markdown report file with delivery keyboard
+        delivery_kb = get_delivery_keyboard(req.run_id) if req.run_id else None
         md_file = result.organized_files.get("md") if result.organized_files else None
         if md_file and os.path.exists(md_file):
             try:
@@ -399,20 +429,148 @@ async def execute_research_flow(
                 await bot.send_document(
                     chat_id=req.chat_id,
                     document=doc,
-                    caption=f"📎 Отчёт: {os.path.basename(md_file)}"
+                    caption=f"📎 Отчёт: {os.path.basename(md_file)}",
+                    reply_markup=delivery_kb,
                 )
             except Exception as e:
                 logger.error(f"Error sending md file: {e}")
                 await bot.send_message(
                     chat_id=req.chat_id,
-                    text="⚠️ Файл отчета сгенерирован на сервере, но не удалось отправить его в Telegram. Проверьте папку outputs/."
+                    text="⚠️ Файл отчета сгенерирован на сервере, но не удалось отправить его в Telegram. Проверьте папку outputs/.",
+                    reply_markup=delivery_kb,
                 )
         else:
             await bot.send_message(
                 chat_id=req.chat_id,
-                text="⚠️ Файл отчета сгенерирован на сервере, но не удалось отправить его в Telegram. Проверьте папку outputs/."
+                text="⚠️ Файл отчета сгенерирован на сервере, но не удалось отправить его в Telegram. Проверьте папку outputs/.",
+                reply_markup=delivery_kb,
             )
 
     finally:
         runner.remove_task(req.user_id)
         await state.clear()
+
+
+@router.callback_query(F.data.startswith("repeat_critical_"))
+async def cb_repeat_critical(
+    callback: CallbackQuery,
+    state: FSMContext,
+    settings: Settings,
+    user_configs: dict,
+    store: Optional[StoreService] = None,
+):
+    run_id = callback.data.replace("repeat_critical_", "")
+    user_id = callback.from_user.id
+    query = ""
+    profile_id = settings.default_research_profile
+    mode = "detailed_report"
+    source = "web"
+
+    if store:
+        try:
+            run = await store.get_run(run_id)
+            if run and run.request:
+                query = run.request.get("query", "")
+                profile_id = run.request.get("profile_id", profile_id)
+                mode = run.request.get("report_type", mode)
+                source = run.request.get("report_source", source)
+        except Exception as e:
+            logger.debug("Failed to get run %s from store: %s", run_id, e)
+
+    if not query:
+        cfg = user_configs.get(user_id, {})
+        query = cfg.get("query", "")
+
+    if not query:
+        await callback.answer("Тема не найдена в истории", show_alert=True)
+        return
+
+    profile = get_profile(profile_id, tone="Critical")
+    user_configs[user_id] = {
+        "query": query,
+        "profile": profile_id,
+        "report_type": mode,
+        "tone": "Critical",
+        "tone_manually_set": True,
+        "report_source": source,
+    }
+    await state.set_state(ResearchFlow.configuring)
+    text, has_warn = await build_config_text(user_configs[user_id], profile, store)
+    await callback.message.reply(
+        text,
+        reply_markup=get_config_keyboard(user_configs[user_id], profile, has_warn),
+        parse_mode="HTML",
+    )
+    await callback.answer("Выбран тон Critical")
+
+
+@router.callback_query(F.data.startswith("repeat_profile_"))
+async def cb_repeat_profile(
+    callback: CallbackQuery,
+    state: FSMContext,
+    settings: Settings,
+    user_configs: dict,
+    store: Optional[StoreService] = None,
+):
+    run_id = callback.data.replace("repeat_profile_", "")
+    user_id = callback.from_user.id
+    query = ""
+    profile_id = settings.default_research_profile
+
+    if store:
+        try:
+            run = await store.get_run(run_id)
+            if run and run.request:
+                query = run.request.get("query", "")
+                profile_id = run.request.get("profile_id", profile_id)
+        except Exception as e:
+            logger.debug("Failed to get run %s from store: %s", run_id, e)
+
+    if not query:
+        cfg = user_configs.get(user_id, {})
+        query = cfg.get("query", "")
+
+    if not query:
+        await callback.answer("Тема не найдена в истории", show_alert=True)
+        return
+
+    cfg = user_configs.setdefault(user_id, {})
+    cfg["query"] = query
+    await state.set_state(ResearchFlow.configuring)
+    await callback.message.reply(
+        PROFILES_MENU_TEXT,
+        reply_markup=get_profiles_keyboard(profile_id),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("show_sources_"))
+async def cb_show_sources(
+    callback: CallbackQuery,
+    store: Optional[StoreService] = None,
+):
+    run_id = callback.data.replace("show_sources_", "")
+    sources = []
+    if store:
+        try:
+            run = await store.get_run(run_id)
+            if run and run.sources:
+                sources = run.sources
+        except Exception as e:
+            logger.debug("Failed to get sources for run %s from store: %s", run_id, e)
+
+    if not sources:
+        await callback.answer("Источники не найдены для этого исследования.", show_alert=True)
+        return
+
+    lines = [f"📂 <b>Источники исследования ({len(sources)}):</b>\n"]
+    for idx, s in enumerate(sources, 1):
+        s_esc = escape_html(s)
+        lines.append(f"{idx}. <a href=\"{s_esc}\">{s_esc}</a>")
+
+    full_text = "\n".join(lines)
+    chunks = split_telegram_message(full_text, max_len=4000)
+    for c in chunks:
+        await callback.message.reply(c, parse_mode="HTML", disable_web_page_preview=True)
+    await callback.answer()

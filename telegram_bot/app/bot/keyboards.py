@@ -1,17 +1,25 @@
+from typing import Any, Dict, Optional
+
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from ..domain.profiles import get_all_profiles
+from ..domain.profiles import VALID_TONES, get_all_profiles, get_profile
 
 REPORT_TYPE_LABELS = {
     "detailed_report": "Детальный отчёт",
-    "research_report": "Стандартный отчёт",
-    "outline_report": "Структурный план"
+    "research_report": "Краткий отчёт (Summary)",
+    "outline_report": "Структурный план",
 }
 
 REPORT_SOURCE_LABELS = {
     "web": "🌐 Интернет",
-    "my_docs": "📁 Мои документы"
+    "my_docs": "📁 Мои документы",
 }
+
+REPORT_MODES = [
+    ("detailed_report", "Детальный"),
+    ("research_report", "Краткий"),
+    ("outline_report", "План"),
+]
 
 
 def get_profiles_keyboard(current_profile_id: str) -> InlineKeyboardMarkup:
@@ -25,28 +33,100 @@ def get_profiles_keyboard(current_profile_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
-def get_config_keyboard(cfg: dict) -> InlineKeyboardMarkup:
-    report_type = cfg.get("report_type", "detailed_report")
-    type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
+def get_config_keyboard(
+    cfg: Dict[str, Any],
+    profile: Optional[Dict[str, Any]] = None,
+    has_warning: bool = False,
+) -> InlineKeyboardMarkup:
+    profile_id = cfg.get("profile", "systems")
+    if profile is None:
+        profile = get_profile(profile_id)
 
-    tone = cfg.get("tone", "Analytical")
-    source = cfg.get("report_source", "web")
-    source_label = REPORT_SOURCE_LABELS.get(source, source)
+    profile_title = profile.get("title", profile_id)
+    rec_tone = profile.get("recommended_tone", "Analytical")
+    cur_tone = cfg.get("tone", rec_tone)
+    cur_mode = cfg.get("report_type", "detailed_report")
+    cur_source = cfg.get("report_source", "web")
 
+    buttons = []
+
+    # Row 1: Profile selector
+    buttons.append([
+        InlineKeyboardButton(
+            text=f"🎯 Профиль: {profile_title}",
+            callback_data="menu_profiles",
+        )
+    ])
+
+    # Row 2: Mode selector row (Detailed, Summary, Outline)
+    mode_buttons = []
+    for mode_id, mode_label in REPORT_MODES:
+        active_mark = " ✓" if cur_mode == mode_id else ""
+        mode_buttons.append(
+            InlineKeyboardButton(
+                text=f"{mode_label}{active_mark}",
+                callback_data=f"set_mode_{mode_id}",
+            )
+        )
+    buttons.append(mode_buttons)
+
+    # Row 3 & 4: Tone buttons in 2x2 grid with ★ on recommended tone
+    tone_row_1 = []
+    tone_row_2 = []
+    for idx, tone_name in enumerate(VALID_TONES):
+        star = "★ " if tone_name == rec_tone else ""
+        check = " ✓" if tone_name == cur_tone else ""
+        btn = InlineKeyboardButton(
+            text=f"{star}{tone_name}{check}",
+            callback_data=f"set_tone_{tone_name}",
+        )
+        if idx < 2:
+            tone_row_1.append(btn)
+        else:
+            tone_row_2.append(btn)
+    buttons.append(tone_row_1)
+    buttons.append(tone_row_2)
+
+    # Row 5: Source selector row (Web vs My Docs)
+    src_buttons = [
+        InlineKeyboardButton(
+            text=f"🌐 Интернет{' ✓' if cur_source == 'web' else ''}",
+            callback_data="set_source_web",
+        ),
+        InlineKeyboardButton(
+            text=f"📁 Мои документы{' ✓' if cur_source == 'my_docs' else ''}",
+            callback_data="set_source_my_docs",
+        ),
+    ]
+    buttons.append(src_buttons)
+
+    # Row 6: Action buttons (Launch, Reformulate if warning)
+    action_row = [
+        InlineKeyboardButton(text="🚀 Начать исследование", callback_data="start_research"),
+    ]
+    if has_warning:
+        action_row.append(
+            InlineKeyboardButton(text="✍️ Переформулировать", callback_data="reformulate_query")
+        )
+    buttons.append(action_row)
+
+    # Row 7: Cancel
+    buttons.append([
+        InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_config")
+    ])
+
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def get_delivery_keyboard(run_id: str) -> InlineKeyboardMarkup:
+    """Action buttons attached to finished report: Repeat Critical, Change profile, Sources."""
     buttons = [
         [
-            InlineKeyboardButton(text=f"📊 Режим: {type_label}", callback_data="cycle_type"),
+            InlineKeyboardButton(text="🛡 Повторить с Critical", callback_data=f"repeat_critical_{run_id}"),
+            InlineKeyboardButton(text="🎯 Другой профиль", callback_data=f"repeat_profile_{run_id}"),
         ],
         [
-            InlineKeyboardButton(text=f"🎭 Тон: {tone}", callback_data="cycle_tone"),
-            InlineKeyboardButton(text=f"📂 Источник: {source_label}", callback_data="cycle_source"),
+            InlineKeyboardButton(text="📂 Источники", callback_data=f"show_sources_{run_id}"),
         ],
-        [
-            InlineKeyboardButton(text="🎯 Сменить исследовательский профиль", callback_data="menu_profiles")
-        ],
-        [
-            InlineKeyboardButton(text="🚀 Начать исследование", callback_data="start_research"),
-            InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_config")
-        ]
     ]
     return InlineKeyboardMarkup(inline_keyboard=buttons)

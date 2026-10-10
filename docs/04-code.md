@@ -145,7 +145,8 @@ classDiagram
 | `services/artifacts.py` | `organize_research_task(query, file_paths, outputs_dir, run_id)` | Переносит файлы ядра в каталог прогона, не перезаписывает существующие |
 | `services/artifacts.py` | `update_catalog(outputs_dir)` | Пересобирает `outputs/CATALOG.md` |
 | `services/quality.py` | `check_report_quality(text, min_chars)` | Пустой или короче 500 символов — ошибка |
-| `services/delivery.py` | `escape_html`, `clip`, `prepare_preview` | Безопасный HTML для Telegram, обрезка, превью |
+| `services/delivery.py` | `escape_html`, `clip`, `extract_summary`, `markdown_to_telegram_html`, `split_telegram_message` | Безопасный HTML для Telegram, извлечение заключения, конвертер Markdown, разбивка |
+| `domain/heuristics.py` | `check_system_design`, `check_multi_topic` | Проверка запроса на синтез архитектуры и разбиение на несколько исследований (P16) |
 | `domain/profiles/` | `get_profile(id, language, tone)`, `get_all_profiles()`, `build_universal_rules(language, tone)` | Загрузка YAML-профилей, объединение базовых директив с директивами выбранного тона, генерация универсальных инженерных правил |
 | `domain/language.py` | `detect_language(text)` | Есть кириллица — `russian`, иначе `english` |
 

@@ -71,3 +71,60 @@ def test_format_yaml_metadata():
     assert 'sources_count: 12' in meta
     assert 'duration_seconds: 345' in meta
     assert 'smart: "deepseek-r1:14b"' in meta
+
+
+def test_extract_summary_conclusion_found():
+    from app.services.delivery import extract_summary
+    text = (
+        "---\nquery: test\n---\n\n"
+        "# Big Report\n\n"
+        "Some background section with lots of text...\n\n"
+        "## Заключение\n\n"
+        "Вот основные выводы исследования: технология X превосходит Y по пропускной способности на 40%.\n"
+        "Рекомендуется изолированное использование."
+    )
+    summary = extract_summary(text)
+    assert "## Заключение" in summary
+    assert "технология X превосходит Y" in summary
+    assert "Big Report" not in summary
+
+
+def test_extract_summary_fallback_top_paragraphs():
+    from app.services.delivery import extract_summary
+    text = (
+        "# Заголовок отчёта\n\n"
+        "Вводный параграф отчёта без явного раздела заключения.\n\n"
+        "Второй параграф с деталями исследования."
+    )
+    summary = extract_summary(text)
+    assert "Вводный параграф отчёта" in summary
+    assert "# Заголовок отчёта" not in summary
+
+
+def test_markdown_to_telegram_html():
+    from app.services.delivery import markdown_to_telegram_html
+    md = (
+        "## Заголовок\n\n"
+        "Текст с **жирным** и *курсивом*, а также `inline code` и [ссылкой](https://example.com).\n\n"
+        "```python\ndef test():\n    return 1 < 2\n```"
+    )
+    html_out = markdown_to_telegram_html(md)
+    assert "<b>Заголовок</b>" in html_out
+    assert "<b>жирным</b>" in html_out
+    assert "<i>курсивом</i>" in html_out
+    assert "<code>inline code</code>" in html_out
+    assert '<a href="https://example.com">ссылкой</a>' in html_out
+    assert "<pre><code>def test():\n    return 1 &lt; 2</code></pre>" in html_out
+
+
+def test_split_telegram_message():
+    from app.services.delivery import split_telegram_message
+    short = "Hello world"
+    assert split_telegram_message(short, 100) == [short]
+
+    long_text = "Paragraph 1\n\n" + ("A" * 60) + "\n\nParagraph 3"
+    chunks = split_telegram_message(long_text, max_len=50)
+    assert len(chunks) >= 2
+    for c in chunks:
+        assert len(c) <= 60
+

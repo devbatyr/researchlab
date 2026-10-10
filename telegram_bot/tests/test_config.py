@@ -78,7 +78,7 @@ def test_config_defaults():
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock
-from app.bot.handlers.config import cb_set_profile, cb_cycle_tone
+from app.bot.handlers.config import cb_set_profile, cb_set_tone
 from app.bot.handlers.research import handle_query
 
 
@@ -104,18 +104,19 @@ async def test_p21_cb_set_profile_applies_recommended_tone():
 
 
 @pytest.mark.asyncio
-async def test_p21_cb_cycle_tone_marks_manual():
-    """P21: Cycling tone flags tone_manually_set=True."""
+async def test_p21_cb_set_tone_marks_manual():
+    """P21: Setting tone flags tone_manually_set=True."""
     settings = Settings(telegram_bot_token="test")
-    user_configs = {100: {"tone": "Objective"}}
+    user_configs = {100: {"tone": "Objective", "query": "Test query"}}
     user_id = 100
 
     callback = MagicMock()
     callback.from_user.id = user_id
-    callback.message.edit_reply_markup = AsyncMock()
+    callback.data = "set_tone_Critical"
+    callback.message.edit_text = AsyncMock()
     callback.answer = AsyncMock()
 
-    await cb_cycle_tone(callback=callback, settings=settings, user_configs=user_configs, store=None)
+    await cb_set_tone(callback=callback, settings=settings, user_configs=user_configs, store=None)
 
     assert user_configs[user_id]["tone"] == "Critical"
     assert user_configs[user_id]["tone_manually_set"] is True
@@ -149,3 +150,61 @@ async def test_p21_handle_query_defaults_to_recommended_tone():
     # Local AI recommended tone is Explanatory
     assert user_configs[user_id]["tone"] == "Explanatory"
     assert user_configs[user_id]["profile"] == "local_ai"
+
+
+@pytest.mark.asyncio
+async def test_cb_set_mode_and_source():
+    from app.bot.handlers.config import cb_set_mode, cb_set_source
+    settings = Settings(telegram_bot_token="test")
+    user_configs = {100: {"query": "Test", "report_type": "detailed_report", "report_source": "web"}}
+    user_id = 100
+
+    callback = MagicMock()
+    callback.from_user.id = user_id
+    callback.data = "set_mode_research_report"
+    callback.message.edit_text = AsyncMock()
+    callback.answer = AsyncMock()
+
+    await cb_set_mode(callback=callback, settings=settings, user_configs=user_configs, store=None)
+    assert user_configs[user_id]["report_type"] == "research_report"
+
+    callback.data = "set_source_my_docs"
+    await cb_set_source(callback=callback, settings=settings, user_configs=user_configs, store=None)
+    assert user_configs[user_id]["report_source"] == "my_docs"
+
+
+@pytest.mark.asyncio
+async def test_cb_reformulate_query():
+    from app.bot.handlers.config import cb_reformulate_query
+    user_configs = {100: {"query": "Старый плохой запрос"}}
+    callback = MagicMock()
+    callback.from_user.id = 100
+    callback.message.edit_text = AsyncMock()
+    callback.answer = AsyncMock()
+    state = AsyncMock()
+
+    await cb_reformulate_query(callback=callback, state=state, user_configs=user_configs)
+    assert user_configs[100]["query"] == ""
+    state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_build_config_text_with_warnings_and_hints():
+    from app.bot.handlers.config import build_config_text
+    from app.domain.profiles import get_profile
+
+    # Canonical query - no warning
+    profile = get_profile("systems")
+    cfg = {"query": "Архитектура DPDK rte_ring", "report_type": "detailed_report", "tone": "Analytical"}
+    text, has_warn = await build_config_text(cfg, profile, store=None)
+    assert has_warn is False
+    assert "Внимание" not in text
+    assert "Подсказка тона" in text
+    assert "Оценка времени:</b> ~2 ч" in text
+
+    # System design query - should have warning
+    cfg_sd = {"query": "Спроектируй систему и топологию сервисов", "report_type": "research_report", "tone": "Objective"}
+    text_sd, has_warn_sd = await build_config_text(cfg_sd, profile, store=None)
+    assert has_warn_sd is True
+    assert "топология, слои" in text_sd
+

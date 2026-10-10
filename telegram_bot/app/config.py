@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     min_report_chars: int = 500
 
     # UI & Telegram formatting
-    status_edit_min_interval_s: float = 4.0
+    status_edit_min_interval_s: float = 30.0
     preview_max_chars: int = 3500
     upload_max_mb: int = 20
     upload_allowed_ext: Annotated[Set[str], NoDecode] = Field(

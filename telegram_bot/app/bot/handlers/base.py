@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 from aiogram import Router
 from aiogram.filters import Command
@@ -7,9 +8,10 @@ from aiogram.types import Message
 
 from ...config import Settings
 from ...domain.profiles import get_profile
-from ...services.delivery import escape_html
+from ...services.delivery import clip, escape_html
 from ...services.health import check_health
 from ...services.runner import ResearchRunner
+from ...services.store import StoreService
 from ..keyboards import get_profiles_keyboard
 from ..texts import HELP_MESSAGE, START_MESSAGE
 
@@ -94,3 +96,51 @@ async def cmd_cancel(message: Message, state: FSMContext, runner: ResearchRunner
     else:
         await state.clear()
         await message.reply("В данный момент активных исследований нет.")
+
+
+@router.message(Command("history"))
+async def cmd_history(message: Message, store: Optional[StoreService] = None):
+    if not store:
+        await message.reply("⚠️ База данных недоступна, история не может быть загружена.")
+        return
+
+    runs = await store.list_runs(user_id=message.from_user.id, limit=10)
+    if not runs:
+        await message.reply("📂 <b>История исследований пуста.</b>", parse_mode="HTML")
+        return
+
+    from ..progress_view import format_duration
+    lines = ["📜 <b>Последние исследования:</b>\n"]
+    for r in runs:
+        req = r.request or {}
+        q = req.get("query", "—")
+        short_q = clip(q, 50)
+        prof = req.get("profile_id", "—")
+        tone = req.get("tone", "—")
+        if r.status in ("completed", "ok"):
+            status_icon = "✅"
+        elif r.status == "cancelled":
+            status_icon = "🛑"
+        elif r.status == "interrupted":
+            status_icon = "⚠️"
+        elif r.status in ("running", "queued"):
+            status_icon = "⏳"
+        else:
+            status_icon = "❌"
+
+        dur_str = ""
+        if r.started_at and r.finished_at:
+            dur_s = (r.finished_at - r.started_at).total_seconds()
+            dur_str = f" | {format_duration(dur_s)}"
+
+        chars_str = f" | {r.report_chars} симв." if r.report_chars else ""
+        date_str = r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else "—"
+
+        lines.append(
+            f"{status_icon} <code>{r.run_id}</code> ({date_str})\n"
+            f"<i>«{escape_html(short_q)}»</i>\n"
+            f"🎯 {prof} ({tone}){dur_str}{chars_str}\n"
+        )
+
+    await message.reply("\n".join(lines), parse_mode="HTML")
+

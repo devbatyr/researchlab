@@ -70,3 +70,33 @@ def test_progress_real_traces(trace_filename: str, expected_subqueries: int, min
     assert len(snap.sources) >= min_sources
     # Last log must not be empty
     assert len(snap.last_log) > 0
+
+
+def test_format_progress_message():
+    from app.bot.progress_view import format_duration, format_progress_message
+    assert format_duration(45) == "45 с"
+    assert format_duration(125) == "2 мин 05 с"
+    assert format_duration(3665) == "1 ч 01 мин 05 с"
+
+    snap = ProgressSnapshot(
+        stage=Stage.COLLECTING,
+        last_log="Fetching URL...",
+        subqueries_total=4,
+        subqueries_done=2,
+        sources=("https://kernel.org", "https://dpdk.org"),
+    )
+    msg = format_progress_message(
+        query="Тест DPDK",
+        profile_title="Systems & Data Eng",
+        snapshot=snap,
+        elapsed_s=75.0,
+    )
+    assert "Тест DPDK" in msg
+    assert "Systems &amp; Data Eng" in msg
+    assert "1 мин 15 с" in msg
+    assert "1. Планирование стратегии" in msg
+    assert "2. Сбор и анализ источников" in msg
+    assert "подзапросы: 2/4" in msg
+    assert "источников: 2" in msg
+    assert "3. Синтез и написание отчёта" in msg
+

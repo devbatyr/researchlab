@@ -62,7 +62,7 @@ telegramBot:
   enabled: true
   image:
     repository: "researchlab/telegram-bot"
-    tag: "0.4.2"
+    tag: "0.5.0"
   replicaCount: 1
   resources:
     requests:
