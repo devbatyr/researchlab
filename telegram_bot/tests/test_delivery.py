@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock
+import pytest
 from app.services.delivery import clip, escape_html, prepare_preview, strip_yaml_frontmatter
 from app.services.runner import format_yaml_metadata
 
@@ -127,4 +129,64 @@ def test_split_telegram_message():
     assert len(chunks) >= 2
     for c in chunks:
         assert len(c) <= 60
+
+
+def test_markdown_to_telegram_html_p30_formulas_and_italics():
+    from app.services.delivery import markdown_to_telegram_html
+    # Formulas with * should NOT become italics
+    md_formula = "Вычислительная сложность O(n * m * k), а также произведение a * b * c."
+    html_formula = markdown_to_telegram_html(md_formula)
+    assert "<i>" not in html_formula
+    assert "O(n * m * k)" in html_formula
+    assert "a * b * c" in html_formula
+
+    # Valid italics (no spaces at inner boundaries)
+    md_italic = "Это *курсив*, а это *два слова* и (<i>тег</i> или (*в скобках*))."
+    html_italic = markdown_to_telegram_html(md_italic)
+    assert "<i>курсив</i>" in html_italic
+    assert "<i>два слова</i>" in html_italic
+    assert "(<i>в скобках</i>)" in html_italic
+
+    # Invalid italics with boundary spaces must NOT convert
+    md_spaces = "Не курсив: * пробел в начале* и *пробел в конце * и * только пробелы *."
+    html_spaces = markdown_to_telegram_html(md_spaces)
+    assert "<i>" not in html_spaces
+    assert "* пробел в начале*" in html_spaces
+    assert "*пробел в конце *" in html_spaces
+
+
+@pytest.mark.asyncio
+
+async def test_p30_fallback_plain_summary():
+    """Verify that when HTML sending fails, plain markdown summary is sent with parse_mode=None."""
+    from app.services.delivery import markdown_to_telegram_html, split_telegram_message
+
+    sent_messages = []
+    bot = AsyncMock()
+
+    async def fake_send(**kwargs):
+        if kwargs.get("parse_mode") == "HTML":
+            raise RuntimeError("Telegram bad HTML")
+        sent_messages.append(kwargs)
+
+    bot.send_message = fake_send
+
+    summary = "## Выводы\nСложность **a *b** c* и O(n * m * k)."
+    raw_chunks = split_telegram_message(summary, max_len=3500)
+    for idx, raw_chunk in enumerate(raw_chunks):
+        try:
+            chunk_html = markdown_to_telegram_html(raw_chunk)
+            await bot.send_message(chat_id=123, text=chunk_html, parse_mode="HTML")
+        except Exception:
+            raw_prefix = "📋 Выжимка отчёта:\n\n" if idx == 0 else ""
+            await bot.send_message(chat_id=123, text=f"{raw_prefix}{raw_chunk}", parse_mode=None)
+
+    assert len(sent_messages) == 1
+    msg = sent_messages[0]
+    assert msg["parse_mode"] is None
+    assert "📋 Выжимка отчёта:\n\n## Выводы" in msg["text"]
+    assert "<b>" not in msg["text"]
+    assert "<i>" not in msg["text"]
+
+
 

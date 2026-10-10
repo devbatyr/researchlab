@@ -117,9 +117,10 @@ def markdown_to_telegram_html(text: str) -> str:
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
     text = re.sub(r"(?<!\w)__(.+?)__(?!\w)", r"<b>\1</b>", text)
 
-    # Convert italic (*text* or _text_)
-    text = re.sub(r"(?<!\*)\*([^\*\n]+?)\*(?!\*)", r"<i>\1</i>", text)
-    text = re.sub(r"(?<!\w)_([^_\n]+?)_(?!\w)", r"<i>\1</i>", text)
+    # Convert italic (*text* or _text_) - only without spaces at inner boundaries (P30)
+    text = re.sub(r"(?<!\*)\*(?!\s)([^\*\s\n](?:[^\*\n]*?[^\*\s\n])?)\*(?!\*)", r"<i>\1</i>", text)
+    text = re.sub(r"(?<!\w)_(?!\s)([^_\s\n](?:[^_\n]*?[^_\s\n])?)_(?!\w)", r"<i>\1</i>", text)
+
 
     # Restore links
     for idx, link_html in enumerate(links):

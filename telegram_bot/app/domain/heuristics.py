@@ -71,11 +71,13 @@ def check_multi_topic(query: str) -> Optional[str]:
         if pattern.search(query):
             return MULTI_TOPIC_WARNING
 
-    # Check for multiple question sentences with distinct substance
+    # Check for multiple question sentences with distinct substance (P28)
+    parts = query.split("?")
     question_sentences = [
-        s.strip() for s in query.split("?") if len(s.strip()) >= 15
+        s.strip() for s in parts[:-1] if len(s.strip()) >= 15
     ]
     if len(question_sentences) >= 2:
         return MULTI_TOPIC_WARNING
 
     return None
+

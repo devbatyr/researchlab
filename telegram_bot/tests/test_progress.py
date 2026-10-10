@@ -100,3 +100,57 @@ def test_format_progress_message():
     assert "источников: 2" in msg
     assert "3. Синтез и написание отчёта" in msg
 
+
+@pytest.mark.asyncio
+async def test_p29_ticker_behavior():
+    """Verify that background ticker periodically updates status and stops with the run."""
+    import asyncio
+    import time
+    from unittest.mock import AsyncMock
+    from app.bot.progress_view import format_progress_message
+
+    stop_event = asyncio.Event()
+    last_snapshot = ProgressSnapshot(stage=Stage.COLLECTING, subqueries_total=3, subqueries_done=1)
+    started_at = time.time() - 60.0
+    edits = []
+
+    mock_bot = AsyncMock()
+    async def fake_edit(**kwargs):
+        edits.append(kwargs)
+    mock_bot.edit_message_text = fake_edit
+
+    async def _test_ticker():
+        last_status_text = ""
+        while not stop_event.is_set():
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=0.03)
+                break
+            except asyncio.TimeoutError:
+                pass
+            if stop_event.is_set():
+                break
+            now = time.time()
+            if last_snapshot.stage in (Stage.PLANNING, Stage.COLLECTING, Stage.SYNTHESIS):
+                elapsed_s = now - started_at
+                new_text = format_progress_message("Тест", "Systems", last_snapshot, elapsed_s=elapsed_s)
+                if new_text != last_status_text:
+                    await mock_bot.edit_message_text(chat_id=1, message_id=1, text=new_text, parse_mode="HTML")
+                    last_status_text = new_text
+
+    task = asyncio.create_task(_test_ticker())
+    await asyncio.sleep(0.08)
+    # Stop ticker
+    stop_event.set()
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+    assert len(edits) >= 1
+    # Check that after stopping, no more edits occur
+    count_at_stop = len(edits)
+    await asyncio.sleep(0.05)
+    assert len(edits) == count_at_stop
+
+

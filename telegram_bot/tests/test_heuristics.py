@@ -38,3 +38,15 @@ def test_multi_topic_does_not_trigger_on_single_topic():
     assert check_multi_topic("Механизмы zero-copy передачи данных в ядре Linux: splice, vmsplice, io_uring") is None
     assert check_multi_topic("Спецификация аппаратного SPI контроллера STM32: регистры и лимиты частоты") is None
     assert check_multi_topic("Архитектура DeepSeek-V3 vs LLaMA 3.1: сравнение MLA и RoPE") is None
+
+
+def test_p28_single_question_with_elaboration_does_not_trigger():
+    # Table example: single question with follow-up clarification must NOT trigger warning
+    query = "Как работает rte_ring в DPDK? Объясни подробно на уровне cache line"
+    assert check_multi_topic(query) is None
+
+
+def test_p28_multiple_actual_questions_trigger():
+    query = "Как работает rte_ring в DPDK? Какова структура mempool в DPDK?"
+    assert check_multi_topic(query) == MULTI_TOPIC_WARNING
+

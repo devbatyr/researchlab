@@ -286,12 +286,63 @@ async def execute_research_flow(
             except Exception as e:
                 logger.debug(f"Status edit failed: {e}")
 
+    # Background status ticker every 30s during silent phases (P29)
+    ticker_stop_event = asyncio.Event()
+
+    async def _status_ticker() -> None:
+        nonlocal last_status_text, last_edit_time
+        interval = max(5.0, settings.status_edit_min_interval_s)
+        while not ticker_stop_event.is_set():
+            try:
+                await asyncio.wait_for(ticker_stop_event.wait(), timeout=interval)
+                break
+            except asyncio.TimeoutError:
+                pass
+
+            if ticker_stop_event.is_set():
+                break
+
+            now = time.time()
+            if last_snapshot.stage in (Stage.PLANNING, Stage.COLLECTING, Stage.SYNTHESIS):
+
+                elapsed_s = now - started_at
+                new_text = format_progress_message(
+                    req.query,
+                    profile["title"],
+                    last_snapshot,
+                    elapsed_s=elapsed_s,
+                )
+                if new_text != last_status_text:
+                    try:
+                        await bot.edit_message_text(
+                            chat_id=req.chat_id,
+                            message_id=req.status_msg_id,
+                            text=new_text,
+                            parse_mode="HTML",
+                        )
+                        last_status_text = new_text
+                        last_edit_time = now
+                    except TelegramRetryAfter as e:
+                        logger.warning(f"Ticker Telegram retry-after: wait {e.retry_after}s")
+                    except Exception as e:
+                        logger.debug(f"Ticker status edit failed: {e}")
+
+    ticker_task = asyncio.create_task(_status_ticker())
+
     try:
-        result = await runner.run_task(
-            req=req,
-            on_progress=on_progress,
-            on_queue_update=on_queue_update
-        )
+        try:
+            result = await runner.run_task(
+                req=req,
+                on_progress=on_progress,
+                on_queue_update=on_queue_update
+            )
+        finally:
+            ticker_stop_event.set()
+            ticker_task.cancel()
+            try:
+                await ticker_task
+            except asyncio.CancelledError:
+                pass
 
         if result.status == RunStatus.CANCELLED:
             if runner.is_shutting_down:
@@ -401,24 +452,27 @@ async def execute_research_flow(
         except Exception as e:
             logger.warning(f"Could not edit completion message: {e}")
 
-        # Send summary preview formatted as safe Telegram HTML
+        # Send summary preview formatted as safe Telegram HTML, with fallback to raw markdown without formatting (P30)
         summary = extract_summary(result.report_content, max_chars=settings.preview_max_chars)
-        summary_html = markdown_to_telegram_html(summary)
-        chunks = split_telegram_message(summary_html, max_len=4000)
-        for idx, chunk in enumerate(chunks):
-            prefix = "📋 <b>Выжимка отчёта:</b>\n\n" if idx == 0 else ""
+        raw_chunks = split_telegram_message(summary, max_len=3500)
+        for idx, raw_chunk in enumerate(raw_chunks):
+            html_prefix = "📋 <b>Выжимка отчёта:</b>\n\n" if idx == 0 else ""
             try:
+                chunk_html = markdown_to_telegram_html(raw_chunk)
                 await bot.send_message(
                     chat_id=req.chat_id,
-                    text=f"{prefix}{chunk}",
+                    text=f"{html_prefix}{chunk_html}",
                     parse_mode="HTML",
                 )
             except Exception as e:
-                logger.warning("Could not send preview chunk in HTML: %s. Falling back to plain text", e)
+                logger.warning("Could not send preview chunk in HTML: %s. Falling back to raw summary without formatting", e)
+                raw_prefix = "📋 Выжимка отчёта:\n\n" if idx == 0 else ""
                 await bot.send_message(
                     chat_id=req.chat_id,
-                    text=f"{prefix}{clip(chunk, 4000)}",
+                    text=f"{raw_prefix}{raw_chunk}",
+                    parse_mode=None,
                 )
+
 
         # Send Markdown report file with delivery keyboard
         delivery_kb = get_delivery_keyboard(req.run_id) if req.run_id else None

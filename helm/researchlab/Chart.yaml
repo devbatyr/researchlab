@@ -2,8 +2,8 @@ apiVersion: v2
 name: researchlab
 description: Helm chart for Autonomous Deep Research Lab (GPT-Researcher + Telegram Bot)
 type: application
-version: 0.5.0
-appVersion: "0.5.0"
+version: 0.5.1
+appVersion: "0.5.1"
 keywords:
   - ai
   - research
