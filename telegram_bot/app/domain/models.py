@@ -98,10 +98,11 @@ class ResearchRequest:
                     f"{tokens_str} technical reference manual",
                 ]
 
+        gptr_source = "local" if self.report_source == "my_docs" else self.report_source
         return {
             "task": self.query,
             "report_type": self.report_type,
-            "report_source": self.report_source,
+            "report_source": gptr_source,
             "source_urls": [],
             "document_urls": [],
             "tone": self.tone,

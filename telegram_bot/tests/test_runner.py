@@ -346,3 +346,31 @@ async def test_g5_truncated_report_detection_and_degraded_status(tmp_path):
         assert real_trunc is True
         assert "Missing Conclusion/Summary section" in real_reasons
 
+
+def test_p31_to_gptr_payload_maps_my_docs_to_local():
+    """P31: to_gptr_payload maps report_source 'my_docs' -> 'local' for GPTR, keeping request untouched."""
+    from app.domain.models import ResearchRequest
+
+    req_docs = ResearchRequest(
+        user_id=1,
+        chat_id=1,
+        status_msg_id=1,
+        query="Test query",
+        report_source="my_docs",
+    )
+    payload_docs = req_docs.to_gptr_payload({"id": "systems"}, "english")
+    assert payload_docs["report_source"] == "local"
+    assert req_docs.report_source == "my_docs"
+
+    req_web = ResearchRequest(
+        user_id=1,
+        chat_id=1,
+        status_msg_id=1,
+        query="Test query",
+        report_source="web",
+    )
+    payload_web = req_web.to_gptr_payload({"id": "systems"}, "english")
+    assert payload_web["report_source"] == "web"
+    assert req_web.report_source == "web"
+
+
