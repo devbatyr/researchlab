@@ -21,8 +21,9 @@
 ## Использование
 
 Бот `@batyrresearchbot`, доступ — только ID из `TELEGRAM_ALLOWED_USER_IDS`.
+Отчёты генерируются на английском языке (`REPORT_LANGUAGE=english`). Темы рекомендуется формулировать на английском языке (при кириллице конфигуратор выдаёт предупреждение).
 
-1. Отправить тему.
+1. Отправить тему (желательно на английском).
 2. В конфигураторе выбрать профиль, режим (Detailed / Standard / Outline), тон, источник (веб или `my-docs`).
 3. «🚀 Начать исследование». Статус обновляется в том же сообщении; в конце — превью и файл отчёта.
 
@@ -64,7 +65,7 @@ helm upgrade --install researchlab ./helm/researchlab -n researchlab --create-na
 | Параметр | Значение | Смысл |
 |---|---|---|
 | `OLLAMA_BASE_URL` | `http://192.168.1.20:11434` | GPU-сервер с Ollama |
-| `FAST_LLM` / `SMART_LLM` / `STRATEGIC_LLM` | `qwen3.5:9b` / `deepseek-r1:14b` / `deepseek-r1:14b` | Модели ядра |
+| `FAST_LLM` / `SMART_LLM` / `STRATEGIC_LLM` | `qwen3.5:9b` / `gemma4:12b` / `gemma4:12b` | Модели ядра |
 | `EMBEDDING_MODEL` | `ollama:nomic-embed-text` | Эмбеддинги |
 | `OLLAMA_NUM_CTX` | `32768` | Окно контекста |
 | `PROMPT_CONTEXT_SHARE`, `CHARS_PER_TOKEN` | `0.5`, `3.0` | Бюджет найденного контекста в промпте отчёта |

@@ -10,6 +10,7 @@ data:
   SCRAPER: {{ .Values.config.scraper | quote }}
   OLLAMA_BASE_URL: {{ .Values.config.ollamaBaseUrl | quote }}
   OLLAMA_NUM_CTX: {{ .Values.config.ollamaNumCtx | quote }}
+  OLLAMA_THINK: {{ .Values.config.ollamaThink | default "false" | quote }}
   FAST_LLM: {{ .Values.config.fastLlm | quote }}
   FAST_LLM_PROVIDER: {{ .Values.config.fastLlmProvider | quote }}
   FAST_LLM_MODEL: {{ .Values.config.fastLlmModel | quote }}
@@ -35,3 +36,4 @@ data:
   RUN_TOTAL_TIMEOUT_S: {{ .Values.config.runTotalTimeoutS | default "14400" | quote }}
   MAX_CONCURRENT_RUNS: {{ .Values.config.maxConcurrentRuns | default "1" | quote }}
   MIN_REPORT_CHARS: {{ .Values.config.minReportChars | default "500" | quote }}
+  REPORT_LANGUAGE: {{ .Values.config.reportLanguage | default "english" | quote }}

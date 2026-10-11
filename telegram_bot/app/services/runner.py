@@ -7,13 +7,18 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
-from ..domain.language import detect_language
+from ..domain.grounding import (
+    annotate_report_with_grounding,
+    count_cjk_fragments,
+    ensure_sources_section,
+    verify_grounding,
+)
 from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunStatus, Stage, generate_run_id
 from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
 from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
 from .progress import apply_event
-from .quality import check_report_quality
+from .quality import check_report_quality, check_report_truncated
 
 logger = logging.getLogger("researchlab-runner")
 
@@ -28,6 +33,8 @@ def format_yaml_metadata(
     models: Dict[str, str],
     sources_count: int,
     duration_seconds: int,
+    grounding: Optional[Dict[str, Any]] = None,
+    quality: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Generate YAML frontmatter for report.md."""
     lines = [
@@ -45,10 +52,22 @@ def format_yaml_metadata(
     lines.extend([
         f"sources_count: {sources_count}",
         f"duration_seconds: {duration_seconds}",
+    ])
+    if grounding:
+        lines.append("grounding:")
+        for k, v in grounding.items():
+            lines.append(f"  {k}: {json.dumps(v, ensure_ascii=False)}")
+    if quality:
+        lines.append("quality:")
+        for k, v in quality.items():
+            if k != "grounding":
+                lines.append(f"  {k}: {json.dumps(v, ensure_ascii=False)}")
+    lines.extend([
         "---",
         "",
     ])
     return "\n".join(lines)
+
 
 
 class ResearchRunner:
@@ -110,7 +129,7 @@ class ResearchRunner:
     ) -> RunResult:
         user_id = req.user_id
         start_time = time.time()
-        lang = detect_language(req.query)
+        lang = self.settings.report_language
         profile = get_profile(req.profile_id, language=lang, tone=req.tone)
         snapshot = ProgressSnapshot(stage=Stage.IDLE)
 
@@ -187,6 +206,69 @@ class ResearchRunner:
                         report_chars=raw_chars,
                     )
 
+                # Load gathered research context and sources from trace.json (R5)
+                context_chunks: List[str] = []
+                trace_sources: List[str] = []
+                trace_json_path = organized_files.get("json")
+                if trace_json_path and os.path.exists(trace_json_path):
+                    def _read_trace():
+                        with open(trace_json_path, "r", encoding="utf-8") as f:
+                            return json.load(f)
+                    try:
+                        trace_data = await asyncio.to_thread(_read_trace)
+                        if isinstance(trace_data, dict):
+                            raw_ctx = trace_data.get("content", {}).get("context")
+                            if isinstance(raw_ctx, list):
+                                context_chunks = [c for c in raw_ctx if isinstance(c, str)]
+                            elif isinstance(raw_ctx, str):
+                                context_chunks = [raw_ctx]
+                            raw_srcs = trace_data.get("content", {}).get("sources", []) or trace_data.get("sources", [])
+                            if isinstance(raw_srcs, list):
+                                trace_sources = [s for s in raw_srcs if isinstance(s, str)]
+                    except Exception as e:
+                        logger.warning(f"Could not load context from trace {trace_json_path}: {e}")
+
+                all_sources = list(snapshot.sources) or trace_sources
+
+                # D4: Count CJK fragments as metric (C2 translation removed)
+                cjk_count = count_cjk_fragments(report_md_content)
+                cjk_before = cjk_count
+                cjk_after = cjk_count
+
+                # G5: Check if report was truncated before sources / conclusions
+                is_truncated, trunc_reasons = check_report_truncated(report_md_content)
+                run_status = RunStatus.DEGRADED if is_truncated else RunStatus.COMPLETED
+
+                # Grounding verification and inline annotations (R1-R3, R7, E4, G5)
+                grounding_res = verify_grounding(report_md_content, context_chunks)
+                if grounding_res.ungrounded_facts or is_truncated:
+                    report_md_content = annotate_report_with_grounding(
+                        report_md_content,
+                        grounding_res.ungrounded_facts,
+                        cjk_count_after=cjk_after,
+                        is_truncated=is_truncated,
+                        truncation_reasons=trunc_reasons,
+                    )
+
+                # Deterministic sources list appended if missing (R4/P15, C4, D3)
+                report_md_content = ensure_sources_section(report_md_content, all_sources)
+
+                grounding_dict = {
+                    "rate": grounding_res.grounding_rate,
+                    "verified_count": len(grounding_res.verified_facts),
+                    "ungrounded_count": len(grounding_res.ungrounded_facts),
+                    "ungrounded_facts": grounding_res.ungrounded_facts[:50],
+                    "ungrounded_registers_hex": grounding_res.ungrounded_registers_hex[:50],
+                    "cjk_before": cjk_before,
+                    "cjk_after": cjk_after,
+                }
+                quality_dict = {
+                    "passed": True,
+                    "truncated": is_truncated,
+                    "truncation_reasons": trunc_reasons,
+                    "grounding": grounding_dict,
+                }
+
                 # Prepend YAML frontmatter if not already present (only for validated reports)
                 if report_md_path and os.path.exists(report_md_path):
                     if not report_md_content.strip().startswith("---"):
@@ -206,24 +288,36 @@ class ResearchRunner:
                             report_type=req.report_type,
                             date=now_iso,
                             models=models_dict,
-                            sources_count=len(snapshot.sources),
+                            sources_count=len(all_sources),
                             duration_seconds=duration,
+                            grounding={
+                                "rate": grounding_res.grounding_rate,
+                                "verified_count": len(grounding_res.verified_facts),
+                                "ungrounded_count": len(grounding_res.ungrounded_facts),
+                                "cjk_before": cjk_before,
+                                "cjk_after": cjk_after,
+                            },
+                            quality=quality_dict,
                         )
                         report_md_content = f"{frontmatter}\n{report_md_content}"
-                        def _write():
-                            with open(report_md_path, "w", encoding="utf-8") as f:
-                                f.write(report_md_content)
-                        await asyncio.to_thread(_write)
+
+                    def _write():
+                        with open(report_md_path, "w", encoding="utf-8") as f:
+                            f.write(report_md_content)
+                    await asyncio.to_thread(_write)
 
                 return RunResult(
                     success=True,
-                    status=RunStatus.COMPLETED,
+                    status=run_status,
                     report_content=report_md_content,
                     organized_files=organized_files,
                     raw_paths=file_paths,
                     duration_s=time.time() - start_time,
                     report_chars=raw_chars,
+                    grounding=grounding_dict,
+                    quality=quality_dict,
                 )
+
 
         except asyncio.CancelledError:
             logger.info(f"Research run for user {user_id} cancelled.")

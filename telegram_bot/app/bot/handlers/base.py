@@ -136,11 +136,22 @@ async def cmd_history(message: Message, store: Optional[StoreService] = None):
         chars_str = f" | {r.report_chars} симв." if r.report_chars else ""
         date_str = r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else "—"
 
+        gr = (r.quality or {}).get("grounding", {}) if isinstance(r.quality, dict) else {}
+        gr_str = ""
+        if gr:
+            ungrounded_cnt = gr.get("ungrounded_count", 0)
+            rate = gr.get("rate")
+            if ungrounded_cnt > 0:
+                gr_str = f" | ⚠️ {ungrounded_cnt} не подтв."
+            elif rate is not None:
+                gr_str = " | 🛡️ 100%"
+
         lines.append(
             f"{status_icon} <code>{r.run_id}</code> ({date_str})\n"
             f"<i>«{escape_html(short_q)}»</i>\n"
-            f"🎯 {prof} ({tone}){dur_str}{chars_str}\n"
+            f"🎯 {prof} ({tone}){dur_str}{chars_str}{gr_str}\n"
         )
+
 
     await message.reply("\n".join(lines), parse_mode="HTML")
 

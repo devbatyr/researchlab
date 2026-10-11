@@ -426,31 +426,49 @@ async def execute_research_flow(
             try:
                 await store.update_run(
                     req.run_id,
-                    status=RunStatus.COMPLETED.value,
+                    status=result.status.value,
                     stage=Stage.COMPLETED.value,
                     finished_at=datetime.now(timezone.utc),
                     report_chars=report_len,
                     sources=list(last_snapshot.sources),
                     artifacts=result.organized_files,
-                    quality={"passed": True},
+                    quality=result.quality or {"passed": True, "grounding": result.grounding},
                 )
             except Exception as e:
                 logger.warning("Could not update completed run in store: %s", e)
+
+        status_title = "✅ <b>Исследование завершено!</b>"
+        truncation_line = ""
+        if result.status == RunStatus.DEGRADED:
+            status_title = "⚠️ <b>Исследование завершено с предупреждением (отчёт обрезан):</b>"
+            truncation_line = "⚠️ <b>Внимание:</b> Генерация отчёта была оборвана досрочно (отсутствует заключение).\n"
+
+        grounding_line = ""
+        if result.grounding:
+            ungrounded_cnt = result.grounding.get("ungrounded_count", 0)
+            rate = result.grounding.get("rate")
+            if ungrounded_cnt > 0:
+                grounding_line = f"⚠️ <b>Проверка фактов:</b> {ungrounded_cnt} неподтверждённых значений (помечены в файле отчёта)\n"
+            elif rate is not None:
+                grounding_line = "🛡️ <b>Проверка фактов:</b> все регистры и числа подтверждены источниками (100%)\n"
 
         try:
             await bot.edit_message_text(
                 chat_id=req.chat_id,
                 message_id=req.status_msg_id,
                 text=(
-                    f"✅ <b>Исследование завершено!</b>\n"
+                    f"{status_title}\n"
                     f"📌 <b>Тема:</b> <i>«{escape_html(req.query)}»</i>\n"
-                    f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n\n"
+                    f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n"
+                    f"{truncation_line}"
+                    f"{grounding_line}\n"
                     f"📄 Отчёт сформирован и проверен ({report_len} симв.). Отправляю выжимку и файл..."
                 ),
                 parse_mode="HTML"
             )
         except Exception as e:
             logger.warning(f"Could not edit completion message: {e}")
+
 
         # Send summary preview formatted as safe Telegram HTML, with fallback to raw markdown without formatting (P30)
         summary = extract_summary(result.report_content, max_chars=settings.preview_max_chars)

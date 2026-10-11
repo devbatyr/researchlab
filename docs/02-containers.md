@@ -8,11 +8,11 @@ flowchart TB
     tg["Telegram Bot API"]
     tavily["Tavily API"]
     web["Веб-источники"]
-    ollama["Ollama · 192.168.1.20:11434"]
+    ollama["Ollama · 192.168.1.20:11434<br/>gemma4:12b, qwen3.5:9b,<br/>nomic-embed-text"]
 
     subgraph NS["namespace researchlab · k3s"]
         bot["<b>telegram-bot</b><br/>Python 3.11 · aiogram 3<br/>UI, запуск прогонов,<br/>раскладка отчётов"]
-        gptr["<b>gpt-researcher</b><br/>FastAPI · GPT-Researcher<br/>+ 9 патчей researchlab<br/>планирование, поиск, синтез"]
+        gptr["<b>gpt-researcher</b><br/>FastAPI · GPT-Researcher<br/>+ 10 патчей researchlab<br/>планирование, поиск, синтез"]
         pg[("<b>postgres</b><br/>PostgreSQL 16<br/>user_prefs, runs")]
     end
 
@@ -39,8 +39,8 @@ flowchart TB
 
 | Контейнер | Образ | Роль | Состояние |
 |---|---|---|---|
-| `telegram-bot` | `localhost:5000/researchlab/telegram-bot:0.5.1` | Интерфейс Telegram, конфигуратор прогона, клиент WebSocket к ядру, проверка результата, раскладка файлов, запись прогонов в БД | В памяти: активная задача и черновик настроек. В БД: настройки и история прогонов |
-| `gpt-researcher` | `localhost:5000/researchlab/gpt-researcher:0.2.0` (база `gptresearcher/gpt-researcher@sha256:8e0975…`) | Ядро ресерча: подзапросы, поиск, скрапинг, сжатие контекста эмбеддингами, написание отчёта (только Markdown) | Без состояния, кроме файлов в `outputs/` |
+| `telegram-bot` | `localhost:5000/researchlab/telegram-bot:0.6.5` | Интерфейс Telegram, конфигуратор прогона, клиент WebSocket к ядру, проверка результата, раскладка файлов, запись прогонов в БД | В памяти: активная задача и черновик настроек. В БД: настройки и история прогонов |
+| `gpt-researcher` | `localhost:5000/researchlab/gpt-researcher:0.3.5` (база `gptresearcher/gpt-researcher@sha256:8e0975…`) | Ядро ресерча: подзапросы, поиск, скрапинг, сжатие контекста эмбеддингами, написание отчёта (только Markdown) | Без состояния, кроме файлов в `outputs/` |
 | `postgres` | `localhost:5000/researchlab/postgres:16-alpine` | История прогонов и настройки пользователя | PVC 5 Gi (`local-path`) |
 
 ## Протокол бот ↔ ядро (WebSocket)

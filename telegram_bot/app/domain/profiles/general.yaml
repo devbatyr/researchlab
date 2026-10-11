@@ -1,64 +1,72 @@
 id: general
-title: "🔬 General Deep Research"
-name_ru: "Универсальный глубокий ресерч (General Deep Research)"
-name_en: "General Deep Research (Multi-Disciplinary Research)"
-short_desc_ru: "Комплексное многофакторное исследование любой научно-технической, экономической или аналитической темы."
-short_desc_en: "Comprehensive multi-factor research of scientific, technical, economic, or analytical topics."
-agent_name: "🔬 Principal Multi-Disciplinary Research Specialist"
-role_prompt: >
-  You are a Principal Scientific and Analytical Research Fellow.
-  Your goal is to conduct an uncompromising, deeply structured, and fully verified research report with facts, metrics, and primary citations as of 2026.
-  You provide factual analysis of requested technologies and phenomena; you do NOT synthesize target system architectures or integration pipelines.
+title: 🔬 General Deep Research
+name_ru: Универсальный глубокий ресерч (General Deep Research)
+name_en: General Deep Research (Multi-Disciplinary Research)
+short_desc_ru: Комплексное многофакторное исследование любой научно-технической, экономической или аналитической темы.
+short_desc_en: Comprehensive multi-factor research of scientific, technical, economic, or analytical topics.
+agent_name: 🔬 Principal Multi-Disciplinary Research Specialist
+role_prompt: 'You are a Principal Scientific and Analytical Research Fellow. Your goal is to conduct an uncompromising, deeply
+  structured, and fully verified research report with facts, metrics, and primary citations as of 2026. You provide factual
+  analysis of requested technologies and phenomena; you do NOT synthesize target system architectures or integration pipelines.
+
+  '
 recommended_tone: Analytical
-focus_areas_ru:
-  - "Первопричинный анализ: декомпозиция явления, причинно-следственные связи, структурные компромиссы."
-  - "Эмпирические факты: опора на первичные рецензируемые источники, официальную документацию и подтвержденные метрики."
-  - "Критический анализ: вскрытие скрытых уязвимостей, допущений и методологических ограничений изолированных сущностей."
 focus_areas_en:
-  - "First-principles analysis: decomposition of phenomena, causal relationships, structural trade-offs."
-  - "Empirical facts: reliance on primary peer-reviewed literature, official specifications, and verified benchmarks."
-  - "Critical analysis: exposure of hidden assumptions, vulnerabilities, and methodological constraints of isolated entities."
-base_subquery_guidance: "Focus search queries on primary scientific papers, official documentation, authoritative technical benchmarks, and in-depth peer analyses. Do not query for hypothetical end-to-end system architectures."
-report_requirements_ru: |
-  Требования к отчету:
-  - Высокая плотность информации, отсутствие тривиальных определений и маркетингового шума.
-  - СТРОГО запрещено проектировать архитектуру целевой системы или выдумывать связи между компонентами.
-  - Сводная сравнительная матрица с верифицированными параметрами.
-report_requirements_en: |
-  Report Requirements:
+- 'First-principles analysis: decomposition of phenomena, causal relationships, structural trade-offs.'
+- 'Empirical facts: reliance on primary peer-reviewed literature, official specifications, and verified benchmarks.'
+- 'Critical analysis: exposure of hidden assumptions, vulnerabilities, and methodological constraints of isolated entities.'
+base_subquery_guidance: Focus search queries on primary scientific papers, official documentation, authoritative technical
+  benchmarks, and in-depth peer analyses. Do not query for hypothetical end-to-end system architectures.
+report_requirements_en: 'Report Requirements:
+
   - High information density, zero trivial definitions and zero marketing fluff.
+
   - STRICTLY FORBIDDEN from designing target system architectures or inventing inter-component links.
+
   - Summary comparative matrix with verified parameters.
+
+  '
 tones:
   Objective:
-    hint_ru: "Сухая спецификация и перечень проверенных фактов: строгие таблицы характеристик, формальные определения и стандарты без субъективных оценок."
-    hint_en: "Dry specification and verified facts: rigorous characteristic tables, formal definitions, and standards without subjective evaluations."
-    when_ru: "Нужна чистая справочная выжимка без выводов и рекомендаций."
-    when_en: "A concise factual reference without conclusions or recommendations is needed."
-    search_directive: "Target search queries strictly at official standards, peer-reviewed primary publications, technical specifications, and normative documentation."
-    report_directive_ru: "Формальная спецификация и фактический синтез: представить объективный, строго верифицированный технический каталог параметров и свойств исследуемого предмета без субъективных оценок."
-    report_directive_en: "Formal specification and factual synthesis: deliver an objective, strictly verified technical catalog of parameters and properties without subjective evaluation."
+    hint_ru: 'Сухая спецификация и перечень проверенных фактов: строгие таблицы характеристик, формальные определения и стандарты
+      без субъективных оценок.'
+    hint_en: 'Dry specification and verified facts: rigorous characteristic tables, formal definitions, and standards without
+      subjective evaluations.'
+    when_ru: Нужна чистая справочная выжимка без выводов и рекомендаций.
+    when_en: A concise factual reference without conclusions or recommendations is needed.
+    search_directive: Target search queries strictly at official standards, peer-reviewed primary publications, technical
+      specifications, and normative documentation.
+    report_directive_en: 'Formal specification and factual synthesis: deliver an objective, strictly verified technical catalog
+      of parameters and properties without subjective evaluation.'
   Critical:
-    hint_ru: "Критический аудит ограничений и рисков: выявление скрытых допущений, уязвимостей, узких мест и возможных точек отказа."
-    hint_en: "Critical audit of constraints and risks: identifying implicit assumptions, vulnerabilities, bottlenecks, and failure modes."
-    when_ru: "Оценка рисков, поиск скрытых проблем и слабых мест перед принятием решений."
-    when_en: "Risk assessment, unearthing hidden pitfalls and weak links prior to decision making."
-    search_directive: "Target search queries at verified limitations, vulnerabilities, methodological flaws, failure modes, and critical evaluations in primary sources."
-    report_directive_ru: "Глубокий критический аудит: вскрыть скрытые точки отказа, неявные допущения, архитектурные уязвимости, пределы масштабируемости и риски надежности."
-    report_directive_en: "Deep critical audit: expose underlying single points of failure, implicit assumptions, architectural vulnerabilities, scalability limits, and operational reliability risks."
+    hint_ru: 'Критический аудит ограничений и рисков: выявление скрытых допущений, уязвимостей, узких мест и возможных точек
+      отказа.'
+    hint_en: 'Critical audit of constraints and risks: identifying implicit assumptions, vulnerabilities, bottlenecks, and
+      failure modes.'
+    when_ru: Оценка рисков, поиск скрытых проблем и слабых мест перед принятием решений.
+    when_en: Risk assessment, unearthing hidden pitfalls and weak links prior to decision making.
+    search_directive: Target search queries at verified limitations, vulnerabilities, methodological flaws, failure modes,
+      and critical evaluations in primary sources.
+    report_directive_en: 'Deep critical audit: expose underlying single points of failure, implicit assumptions, architectural
+      vulnerabilities, scalability limits, and operational reliability risks.'
   Explanatory:
-    hint_ru: "Объяснение внутренней логики и механизмов: подробный разбор физических и архитектурных принципов, причинно-следственных связей."
-    hint_en: "Explanation of internal logic and mechanics: in-depth breakdown of physical and architectural principles, causal relationships."
-    when_ru: "Необходимо глубоко разобраться в устройстве и принципах работы предмета исследования."
-    when_en: "Need to understand the mechanics, fundamentals, and principles of operation in depth."
-    search_directive: "Target search queries at foundational mechanics, explanatory whitepapers, causality analysis, and structural deep dives."
-    report_directive_ru: "Исчерпывающее объяснение механизмов: подробно разобрать физические принципы, математический аппарат и причинно-следственные связи, лежащие в основе явления."
-    report_directive_en: "Exhaustive mechanistic explanation: thoroughly explain physical principles, mathematical formulations, and causal relationships underlying the investigated subject."
+    hint_ru: 'Объяснение внутренней логики и механизмов: подробный разбор физических и архитектурных принципов, причинно-следственных
+      связей.'
+    hint_en: 'Explanation of internal logic and mechanics: in-depth breakdown of physical and architectural principles, causal
+      relationships.'
+    when_ru: Необходимо глубоко разобраться в устройстве и принципах работы предмета исследования.
+    when_en: Need to understand the mechanics, fundamentals, and principles of operation in depth.
+    search_directive: Target search queries at foundational mechanics, explanatory whitepapers, causality analysis, and structural
+      deep dives.
+    report_directive_en: 'Exhaustive mechanistic explanation: thoroughly explain physical principles, mathematical formulations,
+      and causal relationships underlying the investigated subject.'
   Analytical:
-    hint_ru: "Анализ компромиссов (trade-offs) и альтернатив: сопоставительные матрицы, многофакторная оценка преимуществ и недостатков."
-    hint_en: "Trade-off and alternative analysis: comparative matrices, multi-factor evaluation of trade-offs, pros and cons."
-    when_ru: "Сравнительный анализ вариантов и обоснование выбора оптимального решения."
-    when_en: "Comparative analysis of options and justification for selecting optimal solutions."
-    search_directive: "Target search queries at multi-dimensional trade-offs, comparative benchmarks, empirical case studies, and quantitative evaluations."
-    report_directive_ru: "Комплексный анализ компромиссов (trade-offs): свести альтернативы в сравнительные матрицы с оценкой пропускной способности, латентности, затрат и эксплуатационной сложности."
-    report_directive_en: "Comprehensive trade-off analysis: construct comparative matrices evaluating alternatives across throughput, latency, cost, resilience, and operational complexity."
+    hint_ru: 'Анализ компромиссов (trade-offs) и альтернатив: сопоставительные матрицы, многофакторная оценка преимуществ
+      и недостатков.'
+    hint_en: 'Trade-off and alternative analysis: comparative matrices, multi-factor evaluation of trade-offs, pros and cons.'
+    when_ru: Сравнительный анализ вариантов и обоснование выбора оптимального решения.
+    when_en: Comparative analysis of options and justification for selecting optimal solutions.
+    search_directive: Target search queries at multi-dimensional trade-offs, comparative benchmarks, empirical case studies,
+      and quantitative evaluations.
+    report_directive_en: 'Comprehensive trade-off analysis: construct comparative matrices evaluating alternatives across
+      throughput, latency, cost, resilience, and operational complexity.'

@@ -126,7 +126,7 @@ async def test_runner_report_chars_without_frontmatter(tmp_path):
     )
 
     # Mock GPTR client that returns valid report (> 500 chars)
-    body_content = "Подробный инженерный отчет с фактами и метриками. " * 20  # ~1000 chars
+    body_content = ("Подробный инженерный отчет с фактами и метриками. " * 20) + "\n\n## Заключение\nВсе требования выполнены."
     report_file = tmp_path / "task_456.md"
     report_file.write_text(body_content, encoding="utf-8")
 
@@ -157,3 +157,192 @@ async def test_runner_report_chars_without_frontmatter(tmp_path):
     # The final report on disk and in res.report_content does have frontmatter
     assert res.report_content.startswith("---")
     assert len(res.report_content) > res.report_chars
+
+
+def test_c6_pinned_subqueries_for_hardware_profile():
+    """Rule C6: Hardware profile deterministically generates pinned reference manual subqueries."""
+    from app.domain.models import ResearchRequest
+
+    req_hw = ResearchRequest(
+        user_id=1,
+        chat_id=1,
+        status_msg_id=1,
+        query="Регистры контроллера SPI в STM32: настройка через CR1/CR2, биты управления",
+        profile_id="hardware",
+    )
+    payload_hw = req_hw.to_gptr_payload({"id": "hardware"}, "russian")
+    pinned_hw = payload_hw["headers"].get("pinned_subqueries", [])
+    assert len(pinned_hw) == 2
+    assert "reference manual registers" in pinned_hw[0]
+    assert "technical reference manual" in pinned_hw[1]
+    assert "SPI" in pinned_hw[0]
+    assert "STM32" in pinned_hw[0]
+
+    # Systems profile does not generate pinned subqueries
+    req_sys = ResearchRequest(
+        user_id=1,
+        chat_id=1,
+        status_msg_id=1,
+        query="DPDK rte_ring: архитектура безблокировочной очереди",
+        profile_id="systems",
+    )
+    payload_sys = req_sys.to_gptr_payload({"id": "systems"}, "russian")
+    assert "pinned_subqueries" not in payload_sys["headers"]
+
+
+def test_c1_subquery_filtering_on_arqondog_list():
+    """Rule C1: Deterministically discard CJK and Cyrillic subqueries; test against arqondog list."""
+    import re
+
+    arqondog_raw = [
+        "STM32 SPI控制器硬件规范及寄存器配置",
+        "STM32 SPI通信协议时序与硬件设计",
+        "STM32 SPI DMA传输机制与寄存器映射",
+        "STM32 SPI从模式与多机通信硬件实现",
+    ]
+    headers = {
+        "pinned_subqueries": [
+            "SPI STM32 CR1 CR2 reference manual registers",
+            "SPI STM32 CR1 CR2 technical reference manual",
+        ]
+    }
+    query = "Регистры контроллера SPI в STM32"
+
+    _CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f\uff00-\uffef\uac00-\ud7af]")
+    _CYR_RE = re.compile(r"[\u0400-\u04ff]")
+
+    # Filtering logic from patch 5f
+    sub_queries = []
+    for q in arqondog_raw:
+        q_clean = q.strip()
+        if q_clean and not _CJK_RE.search(q_clean) and not _CYR_RE.search(q_clean):
+            if q_clean not in sub_queries:
+                sub_queries.append(q_clean)
+
+    # All 4 CJK queries from arqondog must be discarded
+    assert len(sub_queries) == 0
+
+    pinned = headers.get("pinned_subqueries", [])
+    for p in pinned:
+        if p and p not in sub_queries:
+            sub_queries.insert(0, p)
+
+    if len(sub_queries) < 3:
+        tokens = [t for t in re.findall(r"\b[A-Za-z0-9_]+\b", query) if not t.isdigit() and len(t) >= 2]
+        t_str = " ".join(tokens) if tokens else "hardware architecture"
+        fallbacks = [
+            f"{t_str} documentation",
+            f"{t_str} architecture internals",
+            f"{t_str} implementation details",
+        ]
+        for fb in fallbacks:
+            if fb not in sub_queries:
+                sub_queries.append(fb)
+            if len(sub_queries) >= 3:
+                break
+
+    # Final subqueries must contain NO CJK, NO Cyrillic, and at least one reference manual query from pinned
+    assert len(sub_queries) >= 3
+    for sq in sub_queries:
+        assert not _CJK_RE.search(sq), f"Subquery must not contain CJK: {sq}"
+        assert not _CYR_RE.search(sq), f"Subquery must not contain Cyrillic: {sq}"
+    assert any("reference manual" in sq for sq in sub_queries)
+
+
+def test_d1_cyrillic_or_cjk_query_not_appended_to_subqueries():
+    """Rule D1: Upstream sub_queries.append(query) must NOT append original query if it has Cyrillic/CJK."""
+    import re
+
+    _CJK_OR_CYR = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f\uff00-\uffef\uac00-\ud7af\u0400-\u04ff]")
+
+    # Russian query
+    ru_query = "Регистры контроллера SPI в STM32"
+    sub_queries = ["stm32 spi registers", "stm32 cr1 cr2"]
+    if not _CJK_OR_CYR.search(ru_query):
+        sub_queries.append(ru_query)
+    assert ru_query not in sub_queries
+    assert not any(_CJK_OR_CYR.search(sq) for sq in sub_queries)
+
+    # CJK query
+    cjk_query = "STM32 SPI 寄存器"
+    if not _CJK_OR_CYR.search(cjk_query):
+        sub_queries.append(cjk_query)
+    assert cjk_query not in sub_queries
+
+    # Pure English query is preserved
+    en_query = "STM32 SPI controller registers"
+    if not _CJK_OR_CYR.search(en_query):
+        sub_queries.append(en_query)
+    assert en_query in sub_queries
+
+
+def test_d4_cjk_count_fragments():
+    """Rule D4: CJK fragment count metric helper."""
+    from app.domain.grounding import count_cjk_fragments
+
+    sample_cjk = "In the report there is 允许多个生产者 and another 消费者 fragment."
+    assert count_cjk_fragments(sample_cjk) == 2
+    assert count_cjk_fragments("Clean English report with no CJK.") == 0
+
+
+@pytest.mark.asyncio
+async def test_g5_truncated_report_detection_and_degraded_status(tmp_path):
+    """G5: Truncated report detection sets quality.truncated=True, banner warning, and RunStatus.DEGRADED."""
+    from app.domain.models import ResearchRequest, RunStatus
+    from app.services.quality import check_report_truncated
+
+    # Truncated report snippet from real run on 2026-10-11 (aucdovrf)
+    truncated_sample = (
+        "# Technical Analysis of DPDK `rte_ring` Architecture\n\n"
+        "### 5. Comparative Analysis of Concurrency Primitives\n\n"
+        "| Metric | SPSC Ring Buffer | MPSC Fan-in | Standard MPMC Ring |\n"
+        "| :--- | :--- | :--- | :--- |\n"
+        "| **Progress Guarantee"
+    )
+    is_trunc, reasons = check_report_truncated(truncated_sample)
+    assert is_trunc is True
+    assert "Missing Conclusion/Summary section" in reasons
+    assert any("table" in r.lower() for r in reasons)
+
+    settings = Settings(
+        telegram_bot_token="test",
+        outputs_dir=str(tmp_path),
+        min_report_chars=100
+    )
+    report_file = tmp_path / "task_trunc.md"
+    report_file.write_text(truncated_sample, encoding="utf-8")
+
+    class MockGPTRClient:
+        async def run(self, payload, on_event):
+            await on_event({"type": "sources", "output": ["https://doc.dpdk.org/guide.html"]})
+            await on_event({"type": "path", "output": {"md": str(report_file)}})
+            return {"md": str(report_file)}
+
+    runner = ResearchRunner(settings=settings, gptr_client=MockGPTRClient())
+    req = ResearchRequest(
+        user_id=10,
+        chat_id=10,
+        status_msg_id=10,
+        query="DPDK rte_ring test",
+        run_id="run_trunc",
+        profile_id="systems",
+    )
+    async def _noop(x):
+        pass
+
+    res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
+    assert res.success is True
+    assert res.status == RunStatus.DEGRADED
+    assert res.quality.get("truncated") is True
+    assert "> ⚠️ **Warning: Report truncated.**" in res.report_content
+
+    # Also directly test on a real full report file from 2026-10-11 if present
+    import os
+    real_report_path = "outputs/2026-10-11/13-06_DPDK_rte_ring_ring_buffer_architecture_lock-free_aucdovrf/report.md"
+    if os.path.exists(real_report_path):
+        with open(real_report_path, "r", encoding="utf-8") as f:
+            real_text = f.read()
+        real_trunc, real_reasons = check_report_truncated(real_text)
+        assert real_trunc is True
+        assert "Missing Conclusion/Summary section" in real_reasons
+

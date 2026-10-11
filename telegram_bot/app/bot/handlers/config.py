@@ -40,6 +40,8 @@ async def build_config_text(
     mt_warn = check_multi_topic(query)
     if mt_warn:
         warnings.append(mt_warn)
+    if any("\u0400" <= c <= "\u04ff" for c in query):
+        warnings.append("⚠️ <b>Язык темы:</b> рекомендуется писать тему исследования на английском языке для максимальной точности отчёта.")
     has_warning = len(warnings) > 0
 
     # Estimated duration from store medians

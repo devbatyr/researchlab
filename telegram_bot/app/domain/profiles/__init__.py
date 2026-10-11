@@ -51,143 +51,82 @@ def _load_raw_profiles() -> Dict[str, Dict[str, Any]]:
     return _RAW_PROFILES
 
 
-def build_universal_rules(language: str = "russian", tone: str = "Analytical") -> str:
-    is_ru = (language.lower() == "russian")
+def build_universal_rules(language: str = "english", tone: str = "Analytical") -> str:
     is_obj = (tone.lower() == "objective")
     is_exp = (tone.lower() == "explanatory")
 
-    if is_ru:
-        rules = [
-            "КРИТИЧЕСКИЕ ИНЖЕНЕРНЫЕ ПРАВИЛА (ОБЯЗАТЕЛЬНО К ИСПОЛНЕНИЮ):",
-            "",
-            "1. СТРОГОЕ РАЗГРАНИЧЕНИЕ ИССЛЕДОВАНИЯ И ПРОЕКТИРОВАНИЯ (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):",
-            "- Категорически ЗАПРЕЩЕНО самостоятельно синтезировать архитектурную топологию системы, рисовать схемы связей, строить матрицы взаимодействий узлов («Node A -> Protocol -> Node B») или советовать, как соединять компоненты между собой.",
-            "- Запрещено придумывать клиент-серверные сценарии и сквозные пайплайны, если они явно не запрошены как объект исследования существующего канонического open-source решения.",
-            "- Твой фокус — СТРОГО на характеристиках, лимитах и эксплуатационных рисках ИЗОЛИРОВАННЫХ компонентов.",
-            "- ДВУХЗВЕННЫЙ КОНВЕЙЕР: Данный агент является ИСКЛЮЧИТЕЛЬНО исследователем фактов и каталогизатором ограничений. Проектированием целевой системы, топологий, C4-диаграмм и интеграционных паттернов занимается отдельный внешний Архитектурный Агент. Не подменяй архитектора и не додумывай архитектурную топологию!",
-            "",
-            "2. ЯЗЫК ОТЧЕТА:",
-            "Весь отчет должен быть написан СТРОГО НА РУССКОМ ЯЗЫКЕ (включая все заголовки, выводы и ячейки таблиц). Никаких непереведенных фрагментов или иероглифов.",
-            "",
-        ]
+    rules = [
+        "CRITICAL ENGINEERING DIRECTIVES (MANDATORY):",
+        "",
+        "1. STRICT SEPARATION OF RESEARCH AND DESIGN (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):",
+        "- You are CATEGORICALLY FORBIDDEN from independently synthesizing system architecture topologies, drawing connection diagrams, constructing node interaction matrices (\"Node A -> Protocol -> Node B\"), or recommending how components should be linked together.",
+        "- Never invent hypothetical client-server scenarios or end-to-end integration pipelines unless explicitly requested as an empirical study of an existing canonical open-source project.",
+        "- Your focus is STRICTLY on the characteristics, boundaries, and operational risks of ISOLATED components.",
+        "- This agent acts EXCLUSIVELY as an empirical fact-checker and constraint cataloger. Do not synthesize target topologies or C4 diagrams!",
+        "",
+        "2. LANGUAGE:",
+        "The entire report must be written STRICTLY IN ENGLISH (including all section titles, table cells, and conclusions). Translate any non-English quotes into English.",
+        "",
+    ]
 
-        if is_obj:
-            rules.extend([
-                "3. ОБЪЕКТИВНАЯ СПЕЦИФИКАЦИЯ (OBJECTIVE SPECIFICATION):",
-                "Для тона Objective правило запрета оценочных суждений превалирует над запретом мнимого баланса. Отражай только объективные технические характеристики, документальные спецификации и архитектурные параметры каждой исследуемой сущности без авторских субъективных оценок и ранжирования.",
-                "",
-            ])
-        else:
-            rules.extend([
-                "3. ЗАПРЕТ «МНИМОЙ СИММЕТРИИ» (NO FALSE BALANCE):",
-                "Категорически избегай мнимого баланса и ложной равнозначности. Если одна из исследуемых технологий объективно уступает по архитектуре, безопасности памяти, надежности, поддержке стандартов или активности разработки — сделай прямой бескомпромиссный вывод без попыток искусственно сгладить углы или написать дипломатичное «выбирайте по вкусу / обе хороши».",
-                "",
-            ])
-
+    if is_obj:
         rules.extend([
-            "4. ПРАВИЛО «ОТСУТСТВИЕ ДАННЫХ — ТОЖЕ ФАКТ» (EXPLICIT ABSENCE OF EVIDENCE):",
-            "Если в верифицированных источниках нет конкретных эмпирических цифр или бенчмарков под заданные параметры, СТРОГО ЗАПРЕЩЕНО делать предположения с потолка или лить воду.",
-            "Напиши прямо: «Публичные верифицированные бенчмарки на X отсутствуют».",
-            "После этого проведи декомпозицию на уровне физических механизмов и ограничений компонента.",
-            "",
-            "5. СООТВЕТСТВИЕ СПЕЦИФИКАЦИЯМ И СТАНДАРТАМ (SPECIFICATION PARITY):",
-            "Всегда сопоставляй полноту реализации официальных стандартов и RFC. Анализируй не только сам факт сборки, но и поддержку продвинутых фичей спецификации.",
+            "3. OBJECTIVE SPECIFICATION:",
+            "For Objective tone, strict factual specification takes precedence over false balance directives. Present purely objective technical characteristics, documentation parameters, and architectural boundaries without author ranking or evaluative bias.",
             "",
         ])
-
-        if is_exp:
-            rules.extend([
-                "6. ОТСУТСТВИЕ ВОДЫ (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
-                "Базовые исторические справки уровня Википедии («Kafka — это распределенный брокер...») по-прежнему запрещены. Однако подробное, наглядное объяснение физических механизмов работы компонента, низкоуровневых принципов и математических моделей разрешено и приветствуется.",
-                "",
-            ])
-        else:
-            rules.extend([
-                "6. ОТСУТСТВИЕ ВОДЫ И БАНАЛЬНЫХ ОПРЕДЕЛЕНИЙ (ZERO FLUFF & NO TRIVIAL DEFINITIONS):",
-                "Запрещены вводные исторические справки уровня Википедии («Kafka — это распределенный брокер, созданный в LinkedIn...»). Сразу переходи к техническому анализу и метрикам.",
-                "",
-            ])
-
-        rules.extend([
-            "7. ИСПОЛЬЗОВАНИЕ ФОРМУЛ LATEX:",
-            "В отчёте разрешено и приветствуется использование стандартных формул в формате LaTeX ($formula$ для строчных и $$formula$$ для выключных формул).",
-        ])
-
     else:
-        rules = [
-            "CRITICAL ENGINEERING DIRECTIVES (MANDATORY):",
-            "",
-            "1. STRICT SEPARATION OF RESEARCH AND DESIGN (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):",
-            "- You are CATEGORICALLY FORBIDDEN from independently synthesizing system architecture topologies, drawing connection diagrams, constructing node interaction matrices (\"Node A -> Protocol -> Node B\"), or recommending how components should be linked together.",
-            "- Never invent hypothetical client-server scenarios or end-to-end integration pipelines unless explicitly requested as an empirical study of an existing canonical open-source project.",
-            "- Your focus is STRICTLY on the characteristics, boundaries, and operational risks of ISOLATED components.",
-            "- TWO-STAGE PIPELINE: This agent acts EXCLUSIVELY as an empirical fact-checker and constraint cataloger. Designing target topologies, C4 diagrams, and integration patterns is the sole responsibility of a separate downstream Architecture Agent. Do not hallucinate system architectures or synthesize topologies!",
-            "",
-            "2. LANGUAGE:",
-            "The entire report must be written STRICTLY IN ENGLISH (including all section titles, table cells, and conclusions).",
-            "",
-        ]
-
-        if is_obj:
-            rules.extend([
-                "3. OBJECTIVE SPECIFICATION:",
-                "For Objective tone, strict factual specification takes precedence over false balance directives. Present purely objective technical characteristics, documentation parameters, and architectural boundaries without author ranking or evaluative bias.",
-                "",
-            ])
-        else:
-            rules.extend([
-                "3. NO FALSE BALANCE:",
-                "Avoid artificial balance or false equivalence. If one of the technologies is objectively inferior in architecture, memory safety, reliability, standards compliance, or maintenance status, state a direct, uncompromising technical conclusion without diplomatic hedges (\"both are good, pick according to taste\").",
-                "",
-            ])
-
         rules.extend([
-            "4. EXPLICIT ABSENCE OF EVIDENCE:",
-            "If verified primary sources lack concrete empirical benchmarks for specified parameters, DO NOT make up estimates or write vague fluff.",
-            "State explicitly: \"Public verified benchmarks for X are unavailable.\"",
-            "Follow up immediately with first-principles decomposition of physical mechanisms and component limits.",
-            "",
-            "5. SPECIFICATION PARITY:",
-            "Always evaluate protocol specification compliance and completeness. Analyze advanced protocol features, not just basic connectivity.",
+            "3. NO FALSE BALANCE:",
+            "Avoid artificial balance or false equivalence. If one of the technologies is objectively inferior in architecture, memory safety, reliability, standards compliance, or maintenance status, state a direct, uncompromising technical conclusion without diplomatic hedges (\"both are good, pick according to taste\").",
             "",
         ])
 
-        if is_exp:
-            rules.extend([
-                "6. ZERO FLUFF (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
-                "Introductory Wikipedia-level trivia remains forbidden. However, comprehensive, step-by-step explanations of physical component mechanisms, low-level execution logic, and mathematical formulations are explicitly encouraged.",
-                "",
-            ])
-        else:
-            rules.extend([
-                "6. ZERO FLUFF & NO TRIVIAL DEFINITIONS:",
-                "Skip introductory Wikipedia-level definitions (\"Kafka is a distributed message broker...\"). Jump straight to technical analysis, comparative matrices, and verified metrics.",
-                "",
-            ])
+    rules.extend([
+        "4. EXPLICIT ABSENCE OF EVIDENCE:",
+        "If verified primary sources lack concrete empirical benchmarks, registers, or metrics for specified parameters, DO NOT make up estimates from model memory or write vague fluff.",
+        "State explicitly: \"Not stated in the collected sources\".",
+        "Describe risks and failures ONLY if they are explicitly documented in gathered sources (do not invent unreferenced failure modes such as 'memory leaks').",
+        "Follow up immediately with first-principles decomposition of physical mechanisms and component limits.",
+        "",
+        "5. SPECIFICATION PARITY:",
+        "Always evaluate protocol specification compliance and completeness. Analyze advanced protocol features, not just basic connectivity.",
+        "",
+    ])
 
+    if is_exp:
         rules.extend([
-            "7. LATEX FORMULAS IN MARKDOWN:",
-            "The report is permitted and encouraged to format mathematical equations using standard LaTeX syntax ($formula$ and $$formula$$).",
+            "6. ZERO FLUFF (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
+            "Introductory Wikipedia-level trivia remains forbidden. However, comprehensive, step-by-step explanations of physical component mechanisms, low-level execution logic, and mathematical formulations are explicitly encouraged.",
+            "",
         ])
+    else:
+        rules.extend([
+            "6. ZERO FLUFF & NO TRIVIAL DEFINITIONS:",
+            "Skip introductory Wikipedia-level definitions (\"Kafka is a distributed message broker...\"). Jump straight to technical analysis, comparative matrices, and verified metrics.",
+            "",
+        ])
+
+    rules.extend([
+        "7. LATEX FORMULAS IN MARKDOWN:",
+        "The report is permitted and encouraged to format mathematical equations using standard LaTeX syntax ($formula$ and $$formula$$).",
+    ])
 
     return "\n".join(rules)
 
 
-UNIVERSAL_ENGINEERING_RULES_RU = build_universal_rules(language="russian", tone="Analytical")
 UNIVERSAL_ENGINEERING_RULES_EN = build_universal_rules(language="english", tone="Analytical")
+UNIVERSAL_ENGINEERING_RULES_RU = UNIVERSAL_ENGINEERING_RULES_EN
 
 
 def get_profile(
     profile_id: str,
-    language: str = "russian",
+    language: str = "english",
     tone: Optional[str] = None
 ) -> Dict[str, Any]:
-    """Retrieve profile by id, language ('russian' or 'english'), and tone."""
+    """Retrieve profile by id and tone, using English research instructions (E2)."""
     raw_profiles = _load_raw_profiles()
     base = raw_profiles.get(profile_id) or raw_profiles.get(DEFAULT_PROFILE_ID, {})
-
-    is_ru = (language.lower() == "russian")
-    lang_suffix = "ru" if is_ru else "en"
 
     selected_tone = tone if (tone and tone in VALID_TONES) else base.get("recommended_tone", "Analytical")
     tones_map = base.get("tones", {})
@@ -201,12 +140,12 @@ def get_profile(
         if tone_search_dir else base_guidance
     )
 
-    # Report instructions assembly: profile requirements -> tone directive -> universal rules (P18, P19, P24)
-    profile_reqs = base.get(f"report_requirements_{lang_suffix}", "").strip()
-    tone_report_dir = tone_data.get(f"report_directive_{lang_suffix}", "").strip()
-    universal_rules = build_universal_rules(language=language, tone=selected_tone)
+    # Report instructions assembly: profile requirements -> tone directive -> universal rules (E2)
+    profile_reqs = base.get("report_requirements_en", "").strip()
+    tone_report_dir = tone_data.get("report_directive_en", "").strip()
+    universal_rules = build_universal_rules(language="english", tone=selected_tone)
 
-    tone_header = f"Директива выбранного тона ({selected_tone}):" if is_ru else f"Selected Tone Directive ({selected_tone}):"
+    tone_header = f"Selected Tone Directive ({selected_tone}):"
     parts = []
     if profile_reqs:
         parts.append(profile_reqs)
@@ -219,26 +158,35 @@ def get_profile(
     return {
         "id": base.get("id", profile_id),
         "title": base.get("title", ""),
-        "name": base.get(f"name_{lang_suffix}", base.get("name_ru", "")),
-        "short_desc": base.get(f"short_desc_{lang_suffix}", base.get("short_desc_ru", "")),
+        "name": base.get("name_en", base.get("name_ru", "")),
+        "name_ru": base.get("name_ru", ""),
+        "name_en": base.get("name_en", ""),
+        "short_desc": base.get("short_desc_ru", base.get("short_desc_en", "")),
+        "short_desc_ru": base.get("short_desc_ru", ""),
+        "short_desc_en": base.get("short_desc_en", ""),
         "agent_name": base.get("agent_name", ""),
         "role_prompt": base.get("role_prompt", ""),
         "recommended_tone": base.get("recommended_tone", "Analytical"),
         "tone": selected_tone,
-        "language": "russian" if is_ru else "english",
-        "focus_areas": base.get(f"focus_areas_{lang_suffix}", []),
+        "language": "english",
+        "focus_areas": base.get("focus_areas_en", []),
         "subquery_guidance": combined_subquery_guidance,
         "report_instructions": combined_report_instructions,
-        "report_instructions_ru": combined_report_instructions if is_ru else "",
-        "report_instructions_en": combined_report_instructions if not is_ru else "",
+        "report_instructions_en": combined_report_instructions,
+        "report_instructions_ru": combined_report_instructions,
         "tone_info": {
-            "hint": tone_data.get(f"hint_{lang_suffix}", ""),
-            "when": tone_data.get(f"when_{lang_suffix}", ""),
+            "hint": tone_data.get("hint_ru", tone_data.get("hint_en", "")),
+            "when": tone_data.get("when_ru", tone_data.get("when_en", "")),
+            "hint_ru": tone_data.get("hint_ru", ""),
+            "hint_en": tone_data.get("hint_en", ""),
+            "when_ru": tone_data.get("when_ru", ""),
+            "when_en": tone_data.get("when_en", ""),
             "search_directive": tone_search_dir,
             "report_directive": tone_report_dir,
         },
         "tones": tones_map,
     }
+
 
 
 def get_all_profiles() -> List[Dict[str, Any]]:

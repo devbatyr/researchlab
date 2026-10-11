@@ -13,7 +13,7 @@ from app.domain.profiles import (
 
 PROFILES = ("systems", "hardware", "local_ai", "due_diligence", "general")
 TONES = VALID_TONES
-LANGUAGES = ("russian", "english")
+LANGUAGES = ("english",)
 
 EXPECTED_RECOMMENDED_TONES = {
     "systems": "Analytical",
@@ -59,7 +59,7 @@ def test_all_combinations_build_without_gaps_or_contradictions(profile_id: str, 
 
     assert p["id"] == profile_id
     assert p["tone"] == tone
-    assert p["language"] == language
+    assert p["language"] == "english"
     assert p["title"]
     assert p["agent_name"]
     assert p["role_prompt"]
@@ -83,45 +83,26 @@ def test_all_combinations_build_without_gaps_or_contradictions(profile_id: str, 
     # Verify tone-specific universal rule behavior
     if tone == "Objective":
         # Strict false balance prohibition should be disabled/altered for Objective
-        if language == "russian":
-            assert "ОБЪЕКТИВНАЯ СПЕЦИФИКАЦИЯ" in report_inst
-            assert "ЗАПРЕТ «МНИМОЙ СИММЕТРИИ»" not in report_inst
-        else:
-            assert "OBJECTIVE SPECIFICATION" in report_inst
-            assert "NO FALSE BALANCE" not in report_inst
+        assert "OBJECTIVE SPECIFICATION" in report_inst
+        assert "NO FALSE BALANCE" not in report_inst
     else:
-        if language == "russian":
-            assert "ЗАПРЕТ «МНИМОЙ СИММЕТРИИ»" in report_inst
-        else:
-            assert "NO FALSE BALANCE" in report_inst
+        assert "NO FALSE BALANCE" in report_inst
 
     if tone == "Explanatory":
         assert "EXPLANATION PERMITTED" in report_inst
 
-    # Specific constraints verification
+    # Specific constraints verification (English, E2)
     if profile_id == "hardware" and tone == "Objective":
-        if language == "russian":
-            assert "даташит" in report_inst.lower()
-            assert "значение в источниках не найдено" in report_inst
-        else:
-            assert "datasheet" in report_inst.lower()
-            assert "register value not found in verified sources" in report_inst
+        assert "datasheet" in report_inst.lower()
+        assert "register value not found in verified sources" in report_inst
 
     if profile_id == "local_ai" and tone == "Analytical":
-        if language == "russian":
-            assert "таблиц" in report_inst.lower()
-            assert "график" in report_inst.lower()
-        else:
-            assert "table" in report_inst.lower()
-            assert "charts" in report_inst.lower() or "graph" in report_inst.lower()
+        assert "table" in report_inst.lower()
+        assert "charts" in report_inst.lower() or "graph" in report_inst.lower()
 
     if profile_id == "due_diligence" and tone == "Analytical":
-        if language == "russian":
-            assert "датой" in report_inst.lower()
-            assert "диапазон" in report_inst.lower()
-        else:
-            assert "date" in report_inst.lower()
-            assert "range" in report_inst.lower()
+        assert "date" in report_inst.lower()
+        assert "range" in report_inst.lower()
 
 
 def test_distinct_tone_directives_per_profile():
@@ -129,7 +110,7 @@ def test_distinct_tone_directives_per_profile():
         guidances = set()
         instructions = set()
         for tone in TONES:
-            p = get_profile(pid, language="russian", tone=tone)
+            p = get_profile(pid, language="english", tone=tone)
             guidances.add(p["subquery_guidance"])
             instructions.add(p["report_instructions"])
         assert len(guidances) == len(TONES), f"Profile {pid} has duplicated subquery guidance across tones"
@@ -137,72 +118,53 @@ def test_distinct_tone_directives_per_profile():
 
 
 def test_p18_profile_specific_report_requirements():
-    """Verify each profile includes its specific requirements from 98309ed (P18)."""
+    """Verify each profile includes its specific requirements (E2/P18 in English)."""
     # Systems
-    sys_ru = get_profile("systems", language="russian")["report_instructions"]
-    sys_en = get_profile("systems", language="english")["report_instructions"]
-    assert "первичные источники" in sys_ru
-    assert "Latency P99" in sys_ru
-    assert "Throughput Ceiling" in sys_ru
-    assert "FFI vs Core Attribution" in sys_ru
-    assert "net.ipv4.tcp_rmem" in sys_ru
-    assert "primary sources" in sys_en
-    assert "Latency P99" in sys_en
+    sys_inst = get_profile("systems")["report_instructions"]
+    assert "primary sources" in sys_inst
+    assert "Latency P99" in sys_inst
+    assert "Throughput Ceiling" in sys_inst
+    assert "FFI vs Core Attribution" in sys_inst
+    assert "net.ipv4.tcp_rmem" in sys_inst
 
     # Hardware
-    hw_ru = get_profile("hardware", language="russian")["report_instructions"]
-    hw_en = get_profile("hardware", language="english")["report_instructions"]
-    assert "таблицы конфигурации регистров" in hw_ru
-    assert "TI, Espressif, NXP" in hw_ru
-    assert "register configuration tables" in hw_en
-    assert "datasheets (TI, Espressif, NXP)" in hw_en
+    hw_inst = get_profile("hardware")["report_instructions"]
+    assert "register configuration tables" in hw_inst
+    assert "datasheets (TI, Espressif, NXP)" in hw_inst
 
     # Local AI
-    ai_ru = get_profile("local_ai", language="russian")["report_instructions"]
-    ai_en = get_profile("local_ai", language="english")["report_instructions"]
-    assert "размера KV-кэша" in ai_ru
-    assert "RTX 4090, Apple Silicon" in ai_ru
-    assert "ArXiv" in ai_ru
-    assert "KV cache VRAM" in ai_en
-    assert "RTX 4090, Apple Silicon" in ai_en
+    ai_inst = get_profile("local_ai")["report_instructions"]
+    assert "KV cache VRAM" in ai_inst
+    assert "RTX 4090, Apple Silicon" in ai_inst
+    assert "ArXiv" in ai_inst
 
     # Due Diligence
-    dd_ru = get_profile("due_diligence", language="russian")["report_instructions"]
-    dd_en = get_profile("due_diligence", language="english")["report_instructions"]
-    assert "ПОЛНЫЙ ЗАПРЕТ на рекламные и спонсированные обзоры" in dd_ru
-    assert "Сводная таблица критических уязвимостей узлов" in dd_ru
-    assert "STRICT BAN on sponsored and affiliate marketing reviews" in dd_en
-    assert "Summary matrix of critical component vulnerabilities" in dd_en
+    dd_inst = get_profile("due_diligence")["report_instructions"]
+    assert "STRICT BAN on sponsored and affiliate marketing reviews" in dd_inst
+    assert "Summary matrix of critical component vulnerabilities" in dd_inst
 
     # General
-    gen_ru = get_profile("general", language="russian")["report_instructions"]
-    gen_en = get_profile("general", language="english")["report_instructions"]
-    assert "Высокая плотность информации" in gen_ru
-    assert "Сводная сравнительная матрица с верифицированными параметрами" in gen_ru
-    assert "High information density" in gen_en
-    assert "Summary comparative matrix with verified parameters" in gen_en
+    gen_inst = get_profile("general")["report_instructions"]
+    assert "High information density" in gen_inst
+    assert "Summary comparative matrix with verified parameters" in gen_inst
 
 
 def test_p19_no_contradictory_universal_rules():
     """Verify that universal rules do not contain contradictory diagram directives (P19)."""
     for tone in VALID_TONES:
-        rules_ru = build_universal_rules(language="russian", tone=tone)
         rules_en = build_universal_rules(language="english", tone=tone)
 
         # Must not contain contradictory phrases
-        assert "архитектурным схемам" not in rules_ru
-        assert "архитектурных диаграмм" not in rules_ru
+        assert "архитектурным схемам" not in rules_en
+        assert "архитектурных диаграмм" not in rules_en
 
         # Check clean wording in Rule 6
         if tone != "Explanatory":
-            assert "техническому анализу и метрикам" in rules_ru
             assert "technical analysis, comparative matrices" in rules_en
         else:
-            assert "механизмов работы компонента" in rules_ru
             assert "physical component mechanisms" in rules_en
 
         # Absence of evidence should not have system-specific Linux kernel socket buffers
-        assert "net.ipv4.tcp_rmem" not in rules_ru
         assert "net.ipv4.tcp_rmem" not in rules_en
 
 

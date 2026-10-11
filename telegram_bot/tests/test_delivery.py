@@ -75,6 +75,31 @@ def test_format_yaml_metadata():
     assert 'smart: "deepseek-r1:14b"' in meta
 
 
+
+def test_format_yaml_metadata_with_grounding():
+    meta = format_yaml_metadata(
+        query="Тест",
+        profile="hardware",
+        tone="Objective",
+        language="ru",
+        report_type="research_report",
+        date="2026-10-10T12:00:00Z",
+        models={"smart": "model1"},
+        sources_count=5,
+        duration_seconds=120,
+        grounding={
+            "rate": 0.85,
+            "verified_count": 17,
+            "ungrounded_count": 3,
+        },
+    )
+    assert "grounding:" in meta
+    assert "rate: 0.85" in meta
+    assert "verified_count: 17" in meta
+    assert "ungrounded_count: 3" in meta
+
+
+
 def test_extract_summary_conclusion_found():
     from app.services.delivery import extract_summary
     text = (

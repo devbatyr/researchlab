@@ -193,17 +193,23 @@ async def test_build_config_text_with_warnings_and_hints():
     from app.bot.handlers.config import build_config_text
     from app.domain.profiles import get_profile
 
-    # Canonical query - no warning
+    # Canonical query in English - no warning
     profile = get_profile("systems")
-    cfg = {"query": "Архитектура DPDK rte_ring", "report_type": "detailed_report", "tone": "Analytical"}
+    cfg = {"query": "Architecture of DPDK rte_ring", "report_type": "detailed_report", "tone": "Analytical"}
     text, has_warn = await build_config_text(cfg, profile, store=None)
     assert has_warn is False
     assert "Внимание" not in text
     assert "Подсказка тона" in text
     assert "Оценка времени:</b> ~2 ч" in text
 
+    # Query with Cyrillic - should have language warning (E1)
+    cfg_ru = {"query": "Архитектура DPDK rte_ring", "report_type": "detailed_report", "tone": "Analytical"}
+    text_ru, has_warn_ru = await build_config_text(cfg_ru, profile, store=None)
+    assert has_warn_ru is True
+    assert "Язык темы" in text_ru
+
     # System design query - should have warning
-    cfg_sd = {"query": "Спроектируй систему и топологию сервисов", "report_type": "research_report", "tone": "Objective"}
+    cfg_sd = {"query": "Design system architecture and topology of services", "report_type": "research_report", "tone": "Objective"}
     text_sd, has_warn_sd = await build_config_text(cfg_sd, profile, store=None)
     assert has_warn_sd is True
     assert "топология, слои" in text_sd
