@@ -212,6 +212,190 @@ res_new_ws = """        sub_queries = await self.plan_research(query, query_doma
                 sub_queries.append(query)"""
 apply(researcher_path, "patch_4c_d1_ws_filter_query", res_old_ws, res_new_ws)
 
+# 4d. Patch document.py to use TextLoader for Markdown files to preserve headers and tables (P32)
+doc_path = "/usr/src/app/gpt_researcher/document/document.py"
+doc_old_md = '"md": UnstructuredMarkdownLoader(file_path),'
+doc_new_md = '"md": TextLoader(file_path, encoding="utf-8"),'
+apply(doc_path, "patch_4d_p32_document_loader_md", doc_old_md, doc_new_md)
+
+# 4e. Patch researcher.py for local document search without repetition/shuffling (P32)
+res_old_local_call = """        elif self.researcher.report_source == ReportSource.Local.value:
+            self.logger.info("Using local search")
+            document_data = await DocumentLoader(self.researcher.cfg.doc_path).load()
+            self.logger.info(f"Loaded {len(document_data)} documents")
+            if self.researcher.vector_store:
+                self.researcher.vector_store.load(document_data)
+
+            research_data = await self._get_context_by_web_search(self.researcher.query, document_data, self.researcher.query_domains)"""
+
+res_new_local_call = """        elif self.researcher.report_source == ReportSource.Local.value:
+            self.logger.info("Using local search")
+            document_data = await DocumentLoader(self.researcher.cfg.doc_path).load()
+            self.logger.info(f"Loaded {len(document_data)} documents")
+            if self.researcher.vector_store:
+                self.researcher.vector_store.load(document_data)
+
+            research_data = await self._get_context_from_local_documents(document_data)"""
+apply(researcher_path, "patch_4e_p32_local_call", res_old_local_call, res_new_local_call)
+
+# 4f. Add _get_context_from_local_documents method to ResearchConductor (P32)
+res_old_anchor = """        return context
+
+    async def _get_context_by_web_search(self, query, scraped_data: list | None = None, query_domains: list | None = None):"""
+
+res_new_local_method = '''        return context
+
+    async def _get_context_from_local_documents(self, document_data: list) -> str:
+        """Process local documents: if within budget, pass whole in original order;
+        otherwise, slice by markdown headers with breadcrumbs and deduplicate (P32).
+        """
+        _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
+        _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5))
+        _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))
+        max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
+
+        total_chars = sum(len(d.get("raw_content", "")) for d in document_data)
+        self.logger.info(f"Local documents total size: {total_chars} chars, budget: {max_ctx_chars} chars")
+
+        # Case 1: Document fits within context budget -> pass whole in original order
+        if total_chars <= max_ctx_chars:
+            if self.researcher.verbose:
+                await stream_output(
+                    "logs",
+                    "subqueries",
+                    f"🗂️ Processing local documents ({total_chars} chars)...",
+                    self.researcher.websocket,
+                    True,
+                    [self.researcher.query],
+                )
+                await stream_output(
+                    "logs",
+                    "fetching_query_content",
+                    f"📚 Ingested entire document context without chunking or truncation.",
+                    self.researcher.websocket,
+                )
+            docs_formatted = []
+            for d in document_data:
+                url = d.get("url", "local_doc")
+                content = d.get("raw_content", "").strip()
+                docs_formatted.append(f"Source: {url}\\nContent:\\n{content}")
+            return "\\n\\n".join(docs_formatted)
+
+        # Case 2: Document exceeds budget -> slice by markdown headers with breadcrumbs and deduplicate
+        if self.researcher.verbose:
+            await stream_output(
+                "logs",
+                "planning_research",
+                "🤔 Local documents exceed context budget; slicing by markdown sections with breadcrumbs...",
+                self.researcher.websocket,
+            )
+
+        all_chunks = []
+        heading_re = re.compile(r"^(#{1,6})\\s+(.+)$")
+        for doc_idx, doc in enumerate(document_data):
+            src = doc.get("url", f"doc_{doc_idx}")
+            lines = doc.get("raw_content", "").splitlines()
+            stack = []
+            cur_lines = []
+
+            def flush_section():
+                if not cur_lines:
+                    return
+                body = "\\n".join(cur_lines).strip()
+                if not body:
+                    return
+                bpath = " > ".join(t for _, t in stack) if stack else src
+                if len(body) > 1500:
+                    paras = body.split("\\n\\n")
+                    cur_p = []
+                    cur_l = 0
+                    for p in paras:
+                        if cur_l + len(p) > 1500 and cur_p:
+                            all_chunks.append({
+                                "doc_idx": doc_idx,
+                                "source": src,
+                                "breadcrumb": bpath,
+                                "text": f"Source: {src}\\nSection: {bpath} >\\n" + "\\n\\n".join(cur_p).strip()
+                            })
+                            cur_p = [p]
+                            cur_l = len(p)
+                        else:
+                            cur_p.append(p)
+                            cur_l += len(p)
+                    if cur_p:
+                        all_chunks.append({
+                            "doc_idx": doc_idx,
+                            "source": src,
+                            "breadcrumb": bpath,
+                            "text": f"Source: {src}\\nSection: {bpath} >\\n" + "\\n\\n".join(cur_p).strip()
+                        })
+                else:
+                    all_chunks.append({
+                        "doc_idx": doc_idx,
+                        "source": src,
+                        "breadcrumb": bpath,
+                        "text": f"Source: {src}\\nSection: {bpath} >\\n{body}"
+                    })
+                cur_lines.clear()
+
+            for line in lines:
+                m = heading_re.match(line)
+                if m:
+                    flush_section()
+                    lvl = len(m.group(1))
+                    title = m.group(2).strip()
+                    while stack and stack[-1][0] >= lvl:
+                        stack.pop()
+                    stack.append((lvl, title))
+                else:
+                    cur_lines.append(line)
+            flush_section()
+
+        sub_queries = await self.plan_research(self.researcher.query, self.researcher.query_domains)
+        if self.researcher.verbose:
+            await stream_output(
+                "logs",
+                "subqueries",
+                f"🗂️ Conducting local research based on queries: {sub_queries}...",
+                self.researcher.websocket,
+                True,
+                sub_queries,
+            )
+
+        selected_chunk_indices = set()
+        chunk_docs = [{"raw_content": c["text"], "url": c["source"]} for c in all_chunks]
+
+        for sub_q in sub_queries:
+            if self.researcher.verbose:
+                await stream_output(
+                    "logs",
+                    "running_subquery_research",
+                    f"\\n🔍 Searching local sections for '{sub_q}'...",
+                    self.researcher.websocket,
+                )
+            sim_content = await self.researcher.context_manager.get_similar_content_by_query(sub_q, chunk_docs)
+            for idx, c in enumerate(all_chunks):
+                if idx not in selected_chunk_indices and c["text"] in sim_content:
+                    selected_chunk_indices.add(idx)
+
+        if not selected_chunk_indices:
+            selected_chunk_indices = set(range(len(all_chunks)))
+
+        sorted_indices = sorted(list(selected_chunk_indices))
+        final_chunks = []
+        cur_chars = 0
+        for idx in sorted_indices:
+            c_text = all_chunks[idx]["text"]
+            if cur_chars + len(c_text) > max_ctx_chars and final_chunks:
+                break
+            final_chunks.append(c_text)
+            cur_chars += len(c_text)
+
+        return "\\n\\n".join(final_chunks)
+
+    async def _get_context_by_web_search(self, query, scraped_data: list | None = None, query_domains: list | None = None):'''
+apply(researcher_path, "patch_4f_p32_local_method", res_old_anchor, res_new_local_method)
+
 # 5. Patch query_processing.py to pass role, headers, and apply C1 & C6 filtering
 qp_path = "/usr/src/app/gpt_researcher/actions/query_processing.py"
 

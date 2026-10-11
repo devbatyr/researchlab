@@ -33,8 +33,10 @@ def check_report_truncated(report_content: str) -> Tuple[bool, List[str]]:
 
     # Find sources section to evaluate the main report body before sources
     sources_pattern = re.compile(
-        r"(?im)^(?:#{1,6}\s+|\*{2}\s*)(?:Sources|References|Bibliography|Источники|Ссылки|"
-        r"Список литературы|Список источников|Список использованных источников)\s*:?\*{0,2}\s*$"
+        r"(?im)^(?:#{1,6}\s+|\*{2}\s*)(?:\d+[\.\)]\s*)?(?:"
+        r"Sources|References|Reference\s+List|Source\s+Documents|Sources\s+and\s+References|"
+        r"Bibliography|Источники|Ссылки|Список литературы|Список источников|Список использованных источников"
+        r")\s*:?\*{0,2}\s*$"
     )
     m = sources_pattern.search(stripped)
     pre_sources = stripped[:m.start()].strip() if m else stripped.strip()

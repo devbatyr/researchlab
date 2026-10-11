@@ -620,8 +620,10 @@ def ensure_sources_section(report_md: str, sources: Sequence[str]) -> str:
     E4: Appends '## Sources (collected automatically)' if missing.
     """
     sources_pattern = re.compile(
-        r"(?im)^(?:#{1,6}\s+|\*{2}\s*)(?:Sources|References|Bibliography|Источники|Ссылки|"
-        r"Список литературы|Список источников|Список использованных источников)\s*:?\*{0,2}\s*$"
+        r"(?im)^(?:#{1,6}\s+|\*{2}\s*)(?:\d+[\.\)]\s*)?(?:"
+        r"Sources|References|Reference\s+List|Source\s+Documents|Sources\s+and\s+References|"
+        r"Bibliography|Источники|Ссылки|Список литературы|Список источников|Список использованных источников"
+        r")\s*:?\*{0,2}\s*$"
     )
     matches = list(sources_pattern.finditer(report_md))
     if len(matches) > 1:

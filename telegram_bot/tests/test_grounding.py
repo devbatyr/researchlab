@@ -388,3 +388,43 @@ def test_c5_short_hex_and_proximity():
     assert is_fact_in_context("0x3FF53000", FactType.HEX, context_close, nearby_identifiers=["ESP32"]) is True
     assert is_fact_in_context("0x3FF53000", FactType.HEX, context_far, nearby_identifiers=["ESP32"]) is False
 
+
+def test_p33_numbered_and_varied_sources_headings_from_real_runs():
+    """P33: ensure_sources_section recognizes numbered headings and variants from real runs (pf6f5dk5, 7l6qfqyo)."""
+    # 1. Heading from pf6f5dk5: ## 8. References
+    report_pf = (
+        "# STM32 Hardware SPI\n\n## 7. Conclusion\nFinal text.\n\n"
+        "## 8. References\n[1] stm32_spi_specs.md (2026-10-11)\n"
+    )
+    res_pf = ensure_sources_section(report_pf, ["stm32_spi_specs.md"])
+    assert "## Sources (collected automatically)" not in res_pf
+    assert "## 8. References" in res_pf
+
+    # 2. Heading from 7l6qfqyo: ## 7. Reference List
+    report_ref_list = (
+        "# STM32 Hardware SPI\n\n## 6. Conclusion\nFinal text.\n\n"
+        "## 7. Reference List\n[1] stm32_spi_specs.md\n"
+    )
+    res_ref_list = ensure_sources_section(report_ref_list, ["stm32_spi_specs.md"])
+    assert "## Sources (collected automatically)" not in res_ref_list
+    assert "## 7. Reference List" in res_ref_list
+
+    # 3. Heading from 7l6qfqyo: ## 8. Source Documents
+    report_src_docs = (
+        "# STM32 Hardware SPI\n\n## 6. Conclusion\nFinal text.\n\n"
+        "## 8. Source Documents\nstm32_spi_specs.md\n"
+    )
+    res_src_docs = ensure_sources_section(report_src_docs, ["stm32_spi_specs.md"])
+    assert "## Sources (collected automatically)" not in res_src_docs
+    assert "## 8. Source Documents" in res_src_docs
+
+    # 4. Heading: ## Sources and References
+    report_src_and_refs = (
+        "# STM32 Hardware SPI\n\n## 6. Conclusion\nFinal text.\n\n"
+        "## Sources and References\n- doc.md\n"
+    )
+    res_src_and_refs = ensure_sources_section(report_src_and_refs, ["doc.md"])
+    assert "## Sources (collected automatically)" not in res_src_and_refs
+    assert "## Sources and References" in res_src_and_refs
+
+

@@ -15,7 +15,7 @@ flowchart TB
             registry["Docker: registry:2<br/>localhost:5000"]
 
             subgraph K3S["k3s"]
-                subgraph NS["namespace researchlab · Helm release researchlab (chart 0.6.7)"]
+                subgraph NS["namespace researchlab · Helm release researchlab (chart 0.6.8)"]
                     dbot["Deployment telegram-bot ×1<br/>strategy Recreate<br/>init: wait-for-postgres, migrate<br/>100m/256Mi → 1/1Gi"]
                     dgptr["Deployment gpt-researcher ×1<br/>strategy Recreate<br/>liveness tcp:8000, readiness /docs<br/>200m/512Mi → 2/4Gi"]
                     sspg["StatefulSet postgres ×1<br/>100m/256Mi → 1/512Mi"]
@@ -51,7 +51,7 @@ flowchart TB
 
 | Что | Значение |
 |---|---|
-| Образы | Собираются на `voyager`, пушатся в `localhost:5000/researchlab/*`. `pullPolicy: Always`; версия — тегом (`telegram-bot:0.6.7`, `gpt-researcher:0.3.5`) |
+| Образы | Собираются на `voyager`, пушатся в `localhost:5000/researchlab/*`. `pullPolicy: Always`; версия — тегом (`telegram-bot:0.6.8`, `gpt-researcher:0.3.6`) |
 | Хранилище отчётов | `hostPath` — папка `outputs/` прямо в этом репозитории на `voyager`. Отчёты видны в рабочей копии без копирования |
 | База | PVC `local-path` 5 Gi (данные на диске `voyager`) |
 | Доступ снаружи кластера | Только NodePort `30880` к ядру (веб-интерфейс GPT-Researcher и `/ws` для CLI). Бот входящих портов не имеет |
