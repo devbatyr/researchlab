@@ -109,12 +109,13 @@ flowchart TB
 | 7a–c | `actions/report_generation.py` | Директивы профиля в конец промпта (не режутся); бюджет контекста `num_ctx × 0.5 × 3.0` символов; язык |
 | 8 | `prompts.py` | Запрет подтем про топологию и интеграцию в detailed-режиме |
 | 9 | `backend/server/server_utils.py` | Генерация только Markdown (`.md`): убраны `write_md_to_pdf` и `write_md_to_word`, возвращает `{"md": ...}` |
+| 10 | `backend/server/server_utils.py`, `base.py` | Сбор контекста писателя в `trace.json`; `think` параметр и fallback при пустом стриме |
 
 ### Модели Ollama
 
 | Роль | Модель | Где используется |
 |---|---|---|
 | FAST | `qwen3.5:9b` | Суммаризация, вспомогательные шаги |
-| SMART | `deepseek-r1:14b` | Написание отчёта и разделов — самый долгий этап |
-| STRATEGIC | `deepseek-r1:14b` | Планирование подзапросов |
+| SMART | `gemma4:12b` (`OLLAMA_THINK=false`) | Написание отчёта и разделов — самый долгий этап |
+| STRATEGIC | `gemma4:12b` (`OLLAMA_THINK=false`) | Планирование подзапросов |
 | EMBEDDING | `nomic-embed-text` | Сжатие контекста, RAG по `my-docs` |

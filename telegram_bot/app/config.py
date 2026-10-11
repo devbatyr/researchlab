@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     retriever: str = "tavily"
     tavily_api_key: Optional[str] = None
     fast_llm_model: str = "qwen3.5:9b"
-    smart_llm_model: str = "deepseek-r1:14b"
-    strategic_llm_model: str = "deepseek-r1:14b"
+    smart_llm_model: str = "gemma4:12b"
+    strategic_llm_model: str = "gemma4:12b"
     ollama_embedding_model: str = "nomic-embed-text"
 
     # Paths

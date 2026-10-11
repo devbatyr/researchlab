@@ -34,7 +34,7 @@ if curl -s -m 5 "${OLLAMA_HOST}/api/tags" > /dev/null; then
         fi
     }
 
-    check_model "${SMART_LLM_MODEL:-deepseek-r1:14b}"
+    check_model "${SMART_LLM_MODEL:-gemma4:12b}"
     check_model "${FAST_LLM_MODEL:-qwen3.5:9b}"
     check_model "${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}"
 else
