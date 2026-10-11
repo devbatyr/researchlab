@@ -12,38 +12,41 @@
 |---|---|
 | [1. Контекст](docs/01-context.md) | Система, пользователь, внешние сервисы |
 | [2. Контейнеры](docs/02-containers.md) | Бот, ядро, Postgres; протокол WebSocket |
-| [3. Компоненты](docs/03-components.md) | Модули бота; ядро GPT-Researcher и 8 патчей |
+| [3. Компоненты](docs/03-components.md) | Модули бота; ядро GPT-Researcher и 10 патчей |
 | [4. Код](docs/04-code.md) | Классы, функции, схема БД, структура профиля |
 | [5. Развёртывание](docs/05-deployment.md) | Узлы, k3s, хранилища, образы, команды |
 | [6. Последовательности](docs/06-sequences.md) | Прогон, отмена, перезапуск, ошибки |
+| [Инструкция](docs/USAGE.md) | Как пользоваться ботом: режимы, профили × тоны, как читать отчёт |
+| [Тоны](docs/TONES.md) | Матрица тонов и её реализация |
+| [Выбор модели](docs/MODEL_SELECTION.md) | Почему `gemma4:12b`; эксперимент и ревью |
 | [Состояние и план](docs/ROADMAP.md) | Что сделано, открытые проблемы, следующие этапы |
 
 ## Использование
 
-Бот `@batyrresearchbot`, доступ — только ID из `TELEGRAM_ALLOWED_USER_IDS`.
-Отчёты генерируются на английском языке (`REPORT_LANGUAGE=english`). Темы рекомендуется формулировать на английском языке (при кириллице конфигуратор выдаёт предупреждение).
+Бот `@batyrresearchbot`, доступ — только ID из `TELEGRAM_ALLOWED_USER_IDS`. Тема — на английском, отчёт — на
+английском `.md` с проверкой фактов. Полная инструкция с матрицей профилей и тонов — **[docs/USAGE.md](docs/USAGE.md)**.
 
-1. Отправить тему (желательно на английском).
-2. В конфигураторе выбрать профиль, режим (Detailed / Standard / Outline), тон, источник (веб или `my-docs`).
-3. «🚀 Начать исследование». Статус обновляется в том же сообщении; в конце — превью и файл отчёта.
+1. Отправить тему.
+2. В конфигураторе выбрать профиль, режим (Детальный / Краткий / План), тон (★ — рекомендуемый), источник.
+3. «🚀 Начать исследование». В конце — выжимка, файл `report.md`, кнопки «🛡 Повторить с Critical»,
+   «🎯 Другой профиль», «📂 Источники».
 
-Команды: `/profile` (или `/profiles`), `/status`, `/cancel`, `/help`. Документ, отправленный в чат,
-сохраняется в `my-docs/` для режима «Мои документы».
+Команды: `/history`, `/profile` (`/profiles`), `/status`, `/cancel`, `/help`.
 
-| Профиль | Фокус |
-|---|---|
-| 🏛 Systems & Data Eng | Подсистемы Linux, СУБД, очереди, async-рантаймы: лимиты, отказы |
-| 🔌 Hardware & Embedded | МК и радиочипы, шины, регистры, эрраты |
-| 🧠 Local AI & Runtimes | Архитектуры моделей, квантование, KV-кэш, рантаймы инференса |
-| 🔍 Tech Due Diligence | Аудит оборудования перед покупкой: надёжность, ремонтопригодность |
-| 🔬 General Deep | Универсальный строгий ресерч |
+| Профиль | Фокус | ★ Тон |
+|---|---|---|
+| 🏛 Systems & Data Eng | Подсистемы Linux, СУБД, очереди, async-рантаймы: лимиты, отказы | Analytical |
+| 🔌 Hardware & Embedded | МК и радиочипы, шины, регистры, эрраты | Objective |
+| 🧠 Local AI & Runtimes | Архитектуры моделей, квантование, KV-кэш, рантаймы инференса | Explanatory |
+| 🔍 Tech Due Diligence | Аудит оборудования перед покупкой: надёжность, ремонтопригодность | Critical |
+| 🔬 General Deep | Универсальный строгий ресерч | Analytical |
 
 Отчёты: `outputs/YYYY-MM-DD/HH-MM_<тема>_<id>/report.md` + `trace.json`, оглавление — `outputs/CATALOG.md`.
 
 ## Запуск из терминала
 
 ```bash
-GPTR_WS_URL=ws://192.168.1.21:30880/ws ./scripts/cli_research.py "Архитектура io_uring в ядре Linux" systems research_report
+GPTR_WS_URL=ws://192.168.1.21:30880/ws ./scripts/cli_research.py "Linux io_uring SQPOLL internals" systems research_report
 ```
 
 ## Развёртывание
@@ -68,6 +71,8 @@ helm upgrade --install researchlab ./helm/researchlab -n researchlab --create-na
 | `FAST_LLM` / `SMART_LLM` / `STRATEGIC_LLM` | `qwen3.5:9b` / `gemma4:12b` / `gemma4:12b` | Модели ядра |
 | `EMBEDDING_MODEL` | `ollama:nomic-embed-text` | Эмбеддинги |
 | `OLLAMA_NUM_CTX` | `32768` | Окно контекста |
+| `OLLAMA_THINK` | `false` | Рассуждение моделей выключено (иначе `gemma4` может вернуть пустой отчёт) |
+| `REPORT_LANGUAGE` | `english` | Язык отчёта |
 | `PROMPT_CONTEXT_SHARE`, `CHARS_PER_TOKEN` | `0.5`, `3.0` | Бюджет найденного контекста в промпте отчёта |
 | `RETRIEVER`, `SCRAPER` | `tavily`, `bs` | Поиск и скрапинг |
 | `TOTAL_WORDS`, `MAX_SUBTOPICS` | `2500`, `5` | Объём отчёта, число разделов в detailed |

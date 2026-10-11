@@ -1,6 +1,6 @@
 # 1. Контекстная схема
 
-Система целиком, её пользователь и внешние сервисы. Состояние на 2026-10-08 (ветка `feat/stage-3-postgres-store`).
+Система целиком, её пользователь и внешние сервисы. Состояние на 2026-10-11 (`master`, Этапы 1–5).
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
     tg["Telegram Bot API<br/>api.telegram.org"]
     tavily["Tavily Search API<br/>api.tavily.com"]
     web["Веб-источники<br/>документация, даташиты,<br/>GitHub, arXiv, форумы"]
-    ollama["Ollama на GPU-сервере<br/>192.168.1.20:11434<br/>deepseek-r1:14b, qwen3.5:9b,<br/>nomic-embed-text"]
+    ollama["Ollama на GPU-сервере<br/>192.168.1.20:11434<br/>gemma4:12b, qwen3.5:9b,<br/>nomic-embed-text"]
 
     owner -- "тема, настройки, /cancel" --> tg
     tg -- "статус, выжимка, файлы" --> owner
@@ -30,7 +30,7 @@ flowchart LR
 
 | Участник | Что делает | Как связан |
 |---|---|---|
-| Владелец | Присылает тему, выбирает профиль, тон и режим, получает отчёт | Telegram; CLI `scripts/cli_research.py` |
+| Владелец | Присылает тему (на английском), выбирает профиль, тон и режим, получает отчёт — [USAGE.md](USAGE.md) | Telegram; CLI `scripts/cli_research.py` |
 | Проект архитектуры | Проектирует системы по фактам из отчётов. Здесь проектирования нет | Читает `outputs/` |
 | Telegram Bot API | Канал общения с владельцем | Бот опрашивает (long polling), входящих портов нет |
 | Tavily | Поиск по вебу | HTTPS, ключ `TAVILY_API_KEY` |

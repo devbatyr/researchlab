@@ -52,9 +52,11 @@ sequenceDiagram
     B->>DB: update_run(stage, sources) при смене этапа
 
     R->>FS: перенос в YYYY-MM-DD/HH-MM_<тема>_<id>/, CATALOG.md
-    R->>FS: чтение report.md, добавление YAML-метаданных в начало файла
-    R->>R: check_report_quality (≥ 500 символов)
-    R-->>B: RunResult(completed)
+    R->>R: check_report_quality (≥ 500 символов), check_report_truncated
+    R->>FS: trace.json → контекст писателя
+    R->>R: verify_grounding → пометки и баннер, ensure_sources_section
+    R->>FS: report.md с YAML-метаданными (models, grounding, quality)
+    R-->>B: RunResult(completed или degraded при обрыве)
     B->>DB: update_run(completed, report_chars, artifacts (относительные), sources)
     B->>TG: «✅ Завершено», превью ≤ 3500 (без YAML), файл report.md
     TG->>U: отчёт

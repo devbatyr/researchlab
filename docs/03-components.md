@@ -27,7 +27,7 @@ flowchart TB
         client["gptr_client.py<br/>WebSocket, idle/total тайм-ауты"]
         progress["progress.py<br/>событие → ProgressSnapshot"]
         artifacts["artifacts.py<br/>раскладка файлов, CATALOG.md"]
-        quality["quality.py<br/>длина отчёта"]
+        quality["quality.py<br/>длина отчёта, обрыв"]
         delivery["delivery.py<br/>escape, clip, превью"]
         store["store.py<br/>StoreService: SQLAlchemy async"]
         health["health.py<br/>проверки для /status"]
@@ -37,13 +37,14 @@ flowchart TB
         models["models.py<br/>ResearchRequest, RunResult,<br/>ProgressSnapshot, RunRecord"]
         profiles["profiles/<br/>5 YAML-профилей, тональная матрица, EN-правила"]
         lang["language.py<br/>REPORT_LANGUAGE=english"]
+        grounding["grounding.py<br/>проверка фактов,<br/>раздел источников"]
         cfg["config.py<br/>Settings (pydantic-settings)"]
     end
 
     tg --> main --> auth --> hbase & hcfg & hres & hdoc
     hres --> runner --> client --> gptr
     runner --> progress & artifacts & quality
-    runner --> profiles & lang
+    runner --> profiles & lang & grounding
     hres --> delivery & view & store
     hcfg --> store
     hbase --> health --> ollama
@@ -65,6 +66,8 @@ flowchart TB
 | `services/delivery.py` | Экранирование HTML, клиппинг, выжимка (раздел «Заключение» или введение), конвертер Markdown → Telegram HTML, разбивка сообщений | Безопасный HTML без коллизий тегов |
 | `services/artifacts.py` | `outputs/task_*.ext` → `outputs/YYYY-MM-DD/HH-MM_<тема>_<id>/report.ext`, пересборка `CATALOG.md` | `CATALOG.md` содержит только MD и JSON ссылки |
 | `services/store.py` | Настройки пользователя, CRUD прогонов, `mark_interrupted`, медианы длительности для оценки времени | Централизованная нормализация artifacts к `outputs/` |
+| `domain/grounding.py` | Проверка фактов: идентификаторы, hex, функции, числа с единицами из отчёта ищутся в контексте писателя (`trace.json` → `content.context`); непойманные помечаются `⚠️[not found in sources]` и баннером `Fact check`; один раздел источников (`ensure_sources_section`, авто-раздел `## Sources (collected automatically)`), счётчик CJK как метрика | Смысловые ошибки не ловит — только отсутствие значения в источниках |
+| `services/quality.py` | `check_report_quality` (≥ 500 символов) и `check_report_truncated` (нет Conclusion/Summary или оборванная последняя строка) → `quality.truncated`, статус `degraded`, баннер `Warning: Report truncated` | |
 | `domain/heuristics.py` | Эвристики выявления запросов на системное проектирование и нескольких исследований в одном запросе (P16) | Предупреждения с кнопкой «✍️ Переформулировать», не блокируют прогон |
 | `domain/profiles/` | YAML-конфиги 5 профилей, тональная матрица (директивы поиска и отчёта), динамическая сборка инженерных правил (смягчение NO FALSE BALANCE для Objective, ZERO FLUFF для Explanatory, формулы LaTeX) | Загрузка YAML при старте / по требованию, fail-fast (RuntimeError при повреждении/отсутствии профилей) |
 | `bot.py`, `organizer.py`, `profiles.py` в корне `telegram_bot/` | Обёртки для обратной совместимости | Приложение их не использует |
@@ -101,15 +104,15 @@ flowchart TB
 | # | Файл ядра | Что меняет |
 |---|---|---|
 | 1 | `backend/server/server_utils.py` | Имя файла ≤160 байт UTF-8 — кириллица не ломает ext4 |
-| 2 | `llm_provider/generic/base.py` | `num_ctx` для Ollama из `OLLAMA_NUM_CTX` (32768) |
+| 2, 2b | `llm_provider/generic/base.py` | `num_ctx` для Ollama из `OLLAMA_NUM_CTX` (32768); `think` из `OLLAMA_THINK` (`false`) в каждый вызов; при пустом ответе — повтор с `think=False` |
 | 3 | `agent.py` | Роль и имя агента из `headers`; язык из `headers.language` |
-| 4 | `skills/researcher.py` | `subquery_guidance` профиля добавляется к роли при планировании |
-| 5a–e | `actions/query_processing.py` | Роль профиля — system-сообщением в генерации подзапросов (включая повторы) |
+| 4, 4b–c | `skills/researcher.py` | `subquery_guidance` профиля добавляется к роли при планировании; `headers` передаются в планирование; исходная тема не добавляется в подзапросы, если в ней кириллица/CJK (D1) |
+| 5a–f | `actions/query_processing.py` | Роль профиля — system-сообщением в генерации подзапросов (включая повторы); C1: подзапросы с кириллицей/CJK отбрасываются (число — в `trace.json`); C6: `pinned_subqueries` из `headers` (Hardware — `reference manual`) первыми; меньше 3 — нейтральные запасные |
 | 6 | `skills/writer.py` | `headers` и роль передаются в генерацию отчёта |
 | 7a–c | `actions/report_generation.py` | Директивы профиля в конец промпта (не режутся); бюджет контекста `num_ctx × 0.5 × 3.0` символов; язык |
 | 8 | `prompts.py` | Запрет подтем про топологию и интеграцию в detailed-режиме |
 | 9 | `backend/server/server_utils.py` | Генерация только Markdown (`.md`): убраны `write_md_to_pdf` и `write_md_to_word`, возвращает `{"md": ...}` |
-| 10 | `backend/server/server_utils.py`, `base.py` | Сбор контекста писателя в `trace.json`; `think` параметр и fallback при пустом стриме |
+| 10 | `backend/server/server_utils.py` | `CustomLogsHandler` копит контекст, который получил писатель, в `trace.json` → `content.context` (для проверки фактов) |
 
 ### Модели Ollama
 
