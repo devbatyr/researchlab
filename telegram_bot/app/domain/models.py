@@ -213,3 +213,4 @@ class RunResult:
     duration_s: float = 0.0
     report_chars: int = 0
     grounding: Dict[str, Any] = field(default_factory=dict)
+    quality: Dict[str, Any] = field(default_factory=dict)

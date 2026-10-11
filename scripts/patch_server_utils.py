@@ -62,6 +62,79 @@ base_new = """            num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
             llm = ChatOllama(base_url=os.environ["OLLAMA_BASE_URL"], **kwargs)"""
 apply(base_path, "patch_2_ollama_num_ctx", base_old, base_new)
 
+# 2b. Patch GenericLLMProvider to pass think parameter and handle reasoning exhaustion fallback
+base_old_2b = """    async def get_chat_response(self, messages, stream, websocket=None):
+        if not stream:
+            # Getting output from the model chain using ainvoke for asynchronous invoking
+            output = await self.llm.ainvoke(messages)
+
+            return output.content
+
+        else:
+            return await self.stream_response(messages, websocket)
+
+    async def stream_response(self, messages, websocket=None):
+        paragraph = ""
+        response = ""
+
+        # Streaming the response using the chain astream method from langchain
+        async for chunk in self.llm.astream(messages):
+            content = chunk.content
+            if content is not None:
+                response += content
+                paragraph += content
+                if "\\n" in paragraph:
+                    await self._send_output(paragraph, websocket)
+                    paragraph = ""
+
+        if paragraph:
+            await self._send_output(paragraph, websocket)
+
+        return response"""
+
+base_new_2b = """    async def get_chat_response(self, messages, stream, websocket=None):
+        call_kwargs = {}
+        if getattr(self, "provider", None) == "ollama":
+            think_val = os.environ.get("OLLAMA_THINK", "false").lower()
+            call_kwargs["think"] = think_val in ("true", "1", "yes")
+
+        if not stream:
+            output = await self.llm.ainvoke(messages, **call_kwargs)
+            return output.content
+        else:
+            return await self.stream_response(messages, websocket, call_kwargs=call_kwargs)
+
+    async def stream_response(self, messages, websocket=None, call_kwargs: dict = None):
+        paragraph = ""
+        response = ""
+        call_kwargs = call_kwargs or {}
+
+        async for chunk in self.llm.astream(messages, **call_kwargs):
+            content = chunk.content
+            if content is not None:
+                response += content
+                paragraph += content
+                if "\\n" in paragraph:
+                    await self._send_output(paragraph, websocket)
+                    paragraph = ""
+
+        if paragraph:
+            await self._send_output(paragraph, websocket)
+
+        # Safety fallback: if streaming returned empty content (reasoning exhaustion), retry via ainvoke(think=False)
+        if not response.strip() and getattr(self, "provider", None) == "ollama":
+            import logging
+            logging.getLogger("gpt_researcher").warning(
+                "Ollama stream returned empty content. Retrying with think=False via ainvoke..."
+            )
+            retry_out = await self.llm.ainvoke(messages, think=False)
+            response = retry_out.content or ""
+            if response and websocket:
+                await self._send_output(response, websocket)
+
+        return response"""
+apply(base_path, "patch_2b_ollama_think_and_fallback", base_old_2b, base_new_2b)
+
 # 3. Patch GPTResearcher agent.py to respect custom role and sync language
 agent_path = "/usr/src/app/gpt_researcher/agent.py"
 agent_old = """        self.headers = headers or {}

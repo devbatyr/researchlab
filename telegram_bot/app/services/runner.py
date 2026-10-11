@@ -4,9 +4,7 @@ import logging
 import os
 import time
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
-
-import aiohttp
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
 from ..domain.grounding import (
@@ -20,7 +18,7 @@ from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
 from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
 from .progress import apply_event
-from .quality import check_report_quality
+from .quality import check_report_quality, check_report_truncated
 
 logger = logging.getLogger("researchlab-runner")
 
@@ -36,6 +34,7 @@ def format_yaml_metadata(
     sources_count: int,
     duration_seconds: int,
     grounding: Optional[Dict[str, Any]] = None,
+    quality: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Generate YAML frontmatter for report.md."""
     lines = [
@@ -58,6 +57,11 @@ def format_yaml_metadata(
         lines.append("grounding:")
         for k, v in grounding.items():
             lines.append(f"  {k}: {json.dumps(v, ensure_ascii=False)}")
+    if quality:
+        lines.append("quality:")
+        for k, v in quality.items():
+            if k != "grounding":
+                lines.append(f"  {k}: {json.dumps(v, ensure_ascii=False)}")
     lines.extend([
         "---",
         "",
@@ -231,11 +235,19 @@ class ResearchRunner:
                 cjk_before = cjk_count
                 cjk_after = cjk_count
 
-                # Grounding verification and inline annotations (R1-R3, R7, E4)
+                # G5: Check if report was truncated before sources / conclusions
+                is_truncated, trunc_reasons = check_report_truncated(report_md_content)
+                run_status = RunStatus.DEGRADED if is_truncated else RunStatus.COMPLETED
+
+                # Grounding verification and inline annotations (R1-R3, R7, E4, G5)
                 grounding_res = verify_grounding(report_md_content, context_chunks)
-                if grounding_res.ungrounded_facts:
+                if grounding_res.ungrounded_facts or is_truncated:
                     report_md_content = annotate_report_with_grounding(
-                        report_md_content, grounding_res.ungrounded_facts
+                        report_md_content,
+                        grounding_res.ungrounded_facts,
+                        cjk_count_after=cjk_after,
+                        is_truncated=is_truncated,
+                        truncation_reasons=trunc_reasons,
                     )
 
                 # Deterministic sources list appended if missing (R4/P15, C4, D3)
@@ -249,6 +261,12 @@ class ResearchRunner:
                     "ungrounded_registers_hex": grounding_res.ungrounded_registers_hex[:50],
                     "cjk_before": cjk_before,
                     "cjk_after": cjk_after,
+                }
+                quality_dict = {
+                    "passed": True,
+                    "truncated": is_truncated,
+                    "truncation_reasons": trunc_reasons,
+                    "grounding": grounding_dict,
                 }
 
                 # Prepend YAML frontmatter if not already present (only for validated reports)
@@ -279,6 +297,7 @@ class ResearchRunner:
                                 "cjk_before": cjk_before,
                                 "cjk_after": cjk_after,
                             },
+                            quality=quality_dict,
                         )
                         report_md_content = f"{frontmatter}\n{report_md_content}"
 
@@ -289,13 +308,14 @@ class ResearchRunner:
 
                 return RunResult(
                     success=True,
-                    status=RunStatus.COMPLETED,
+                    status=run_status,
                     report_content=report_md_content,
                     organized_files=organized_files,
                     raw_paths=file_paths,
                     duration_s=time.time() - start_time,
                     report_chars=raw_chars,
                     grounding=grounding_dict,
+                    quality=quality_dict,
                 )
 
 

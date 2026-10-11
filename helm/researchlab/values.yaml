@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "0.3.2"
+    tag: "0.3.4"
   replicaCount: 1
   command:
     - uvicorn
@@ -62,7 +62,7 @@ telegramBot:
   enabled: true
   image:
     repository: "researchlab/telegram-bot"
-    tag: "0.6.2"
+    tag: "0.6.4"
   replicaCount: 1
   resources:
     requests:
@@ -134,6 +134,7 @@ config:
   scraper: "bs"
   ollamaBaseUrl: "http://192.168.1.20:11434"
   ollamaNumCtx: "32768"
+  ollamaThink: "false"
   fastLlm: "ollama:qwen3.5:9b"
   fastLlmProvider: "ollama"
   fastLlmModel: "qwen3.5:9b"

@@ -160,13 +160,13 @@ async def run_cli() -> None:
         try:
             await store.update_run(
                 run_id=run_id,
-                status=RunStatus.COMPLETED if result.success else RunStatus.FAILED,
-                stage=Stage.COMPLETED if result.success else Stage.IDLE,
+                status=result.status.value if result.success else RunStatus.FAILED.value,
+                stage=Stage.COMPLETED.value if result.success else Stage.IDLE.value,
                 finished_at=datetime.utcnow(),
                 sources=list(trace_sources),
                 report_chars=len(result.report_content.strip()),
                 artifacts=result.organized_files,
-                quality={"grounding": result.grounding},
+                quality=result.quality or {"grounding": result.grounding},
                 error=result.error_message,
             )
         except Exception as e:
@@ -207,7 +207,13 @@ async def run_cli() -> None:
                 domains.add(m.group(1))
 
         print("\n" + "=" * 60)
-        print("✅ Исследование успешно завершено!")
+        if result.status == RunStatus.DEGRADED:
+            print("⚠️ Исследование завершено с ПРЕДУПРЕЖДЕНИЕМ (отчёт обрезан, статус: degraded)!")
+            trunc_reasons = (result.quality or {}).get("truncation_reasons", [])
+            if trunc_reasons:
+                print(f"   Причины обрыва: {', '.join(trunc_reasons)}")
+        else:
+            print("✅ Исследование успешно завершено!")
         print(f"⏱️ Длительность: {duration_s:.1f} с ({duration_s / 60:.1f} мин)")
         print(f"📄 Длина отчёта: {chars_count} символов")
         print(f"🔍 Подзапросы ({len(trace_subqueries)}): {trace_subqueries}")

@@ -126,7 +126,7 @@ async def test_runner_report_chars_without_frontmatter(tmp_path):
     )
 
     # Mock GPTR client that returns valid report (> 500 chars)
-    body_content = "Подробный инженерный отчет с фактами и метриками. " * 20  # ~1000 chars
+    body_content = ("Подробный инженерный отчет с фактами и метриками. " * 20) + "\n\n## Заключение\nВсе требования выполнены."
     report_file = tmp_path / "task_456.md"
     report_file.write_text(body_content, encoding="utf-8")
 
@@ -283,4 +283,66 @@ def test_d4_cjk_count_fragments():
     sample_cjk = "In the report there is 允许多个生产者 and another 消费者 fragment."
     assert count_cjk_fragments(sample_cjk) == 2
     assert count_cjk_fragments("Clean English report with no CJK.") == 0
+
+
+@pytest.mark.asyncio
+async def test_g5_truncated_report_detection_and_degraded_status(tmp_path):
+    """G5: Truncated report detection sets quality.truncated=True, banner warning, and RunStatus.DEGRADED."""
+    from app.domain.models import ResearchRequest, RunStatus
+    from app.services.quality import check_report_truncated
+
+    # Truncated report snippet from real run on 2026-10-11 (aucdovrf)
+    truncated_sample = (
+        "# Technical Analysis of DPDK `rte_ring` Architecture\n\n"
+        "### 5. Comparative Analysis of Concurrency Primitives\n\n"
+        "| Metric | SPSC Ring Buffer | MPSC Fan-in | Standard MPMC Ring |\n"
+        "| :--- | :--- | :--- | :--- |\n"
+        "| **Progress Guarantee"
+    )
+    is_trunc, reasons = check_report_truncated(truncated_sample)
+    assert is_trunc is True
+    assert "Missing Conclusion/Summary section" in reasons
+    assert any("table" in r.lower() for r in reasons)
+
+    settings = Settings(
+        telegram_bot_token="test",
+        outputs_dir=str(tmp_path),
+        min_report_chars=100
+    )
+    report_file = tmp_path / "task_trunc.md"
+    report_file.write_text(truncated_sample, encoding="utf-8")
+
+    class MockGPTRClient:
+        async def run(self, payload, on_event):
+            await on_event({"type": "sources", "output": ["https://doc.dpdk.org/guide.html"]})
+            await on_event({"type": "path", "output": {"md": str(report_file)}})
+            return {"md": str(report_file)}
+
+    runner = ResearchRunner(settings=settings, gptr_client=MockGPTRClient())
+    req = ResearchRequest(
+        user_id=10,
+        chat_id=10,
+        status_msg_id=10,
+        query="DPDK rte_ring test",
+        run_id="run_trunc",
+        profile_id="systems",
+    )
+    async def _noop(x):
+        pass
+
+    res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
+    assert res.success is True
+    assert res.status == RunStatus.DEGRADED
+    assert res.quality.get("truncated") is True
+    assert "> ⚠️ **Warning: Report truncated.**" in res.report_content
+
+    # Also directly test on a real full report file from 2026-10-11 if present
+    import os
+    real_report_path = "outputs/2026-10-11/13-06_DPDK_rte_ring_ring_buffer_architecture_lock-free_aucdovrf/report.md"
+    if os.path.exists(real_report_path):
+        with open(real_report_path, "r", encoding="utf-8") as f:
+            real_text = f.read()
+        real_trunc, real_reasons = check_report_truncated(real_text)
+        assert real_trunc is True
+        assert "Missing Conclusion/Summary section" in real_reasons
 

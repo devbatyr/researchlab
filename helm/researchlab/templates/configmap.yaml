@@ -10,6 +10,7 @@ data:
   SCRAPER: {{ .Values.config.scraper | quote }}
   OLLAMA_BASE_URL: {{ .Values.config.ollamaBaseUrl | quote }}
   OLLAMA_NUM_CTX: {{ .Values.config.ollamaNumCtx | quote }}
+  OLLAMA_THINK: {{ .Values.config.ollamaThink | default "false" | quote }}
   FAST_LLM: {{ .Values.config.fastLlm | quote }}
   FAST_LLM_PROVIDER: {{ .Values.config.fastLlmProvider | quote }}
   FAST_LLM_MODEL: {{ .Values.config.fastLlmModel | quote }}

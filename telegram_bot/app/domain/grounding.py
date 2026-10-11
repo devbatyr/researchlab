@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List, Sequence, Set, Tuple, Union
+from typing import Dict, List, Optional, Sequence, Set, Tuple, Union
 
 
 class FactType(str, Enum):
@@ -224,9 +224,14 @@ def parse_num_and_unit(fact: str) -> Tuple[float, str, str]:
 
 
 def strip_grounding_annotations(text: str) -> str:
-    """Remove previous grounding warning banner and inline markers idempotently (E4)."""
-    # Remove top banners (Russian legacy and English)
-    cleaned = re.sub(r"> ⚠️ \*\*(?:Проверка фактов|Fact check|Проверка качества):\*\*.*?\n\n", "", text, flags=re.DOTALL)
+    """Remove previous grounding/truncation warning banners and inline markers idempotently (E4, G5)."""
+    # Remove top banners (Russian legacy, English Fact check, Warning: Report truncated)
+    cleaned = re.sub(
+        r"(?:> ⚠️ \*\*(?:Проверка фактов|Fact check|Проверка качества|Warning[^\*]*)\*\*.*?\n)+(\n*)",
+        r"\1",
+        text,
+    )
+    cleaned = re.sub(r"> ⚠️ \*\*(?:Проверка фактов|Fact check|Проверка качества|Warning[^\*]*):\*\*.*?\n\n", "", cleaned, flags=re.DOTALL)
     # Remove inline markers (Russian legacy and English)
     cleaned = re.sub(r"\s*⚠️\[(?:не найдено в источниках|not found in sources)\]", "", cleaned)
     cleaned = re.sub(r"\s*⚠️\[CJK\]", "", cleaned)
@@ -512,15 +517,17 @@ def annotate_report_with_grounding(
     report_md: str,
     ungrounded_facts: Sequence[str],
     cjk_count_after: int = 0,
+    is_truncated: bool = False,
+    truncation_reasons: Optional[Sequence[str]] = None,
 ) -> str:
-    """Annotate report markdown with warning markers for ungrounded facts (Rule B4/C4/E4).
+    """Annotate report markdown with warning markers for ungrounded facts and/or truncation (Rule B4/C4/E4, G5).
 
-    - Inserts inline `⚠️[not found in sources]` only at FIRST OCCURRENCE of each fact.
+    - Inserts top warning banner if truncated and/or ungrounded facts present.
+    - Inserts inline `⚠️[not found in sources]` only at FIRST OCCURRENCE of each ungrounded fact.
     - Handles function calls `func()` and bit slices `XX[n:m]` placing marker after bracket.
-    - Inserts top warning banner listing ungrounded facts.
     """
     clean_md = strip_grounding_annotations(report_md)
-    if not ungrounded_facts:
+    if not ungrounded_facts and not is_truncated:
         return clean_md
 
     marker = " ⚠️[not found in sources]"
@@ -586,15 +593,22 @@ def annotate_report_with_grounding(
         new_lines.append(cur)
 
     annotated_body = "\n".join(new_lines)
-    shown = [f"`{f}`" for f in ungrounded_facts[:20]]
-    facts_str = ", ".join(shown)
-    if len(ungrounded_facts) > 20:
-        facts_str += f" (and {len(ungrounded_facts) - 20} more)"
+    banner_lines = []
+    if is_truncated:
+        banner_lines.append(
+            "> ⚠️ **Warning: Report truncated.** Report generation was cut off before completion (missing Conclusion/Summary or incomplete ending)."
+        )
+    if ungrounded_facts:
+        shown = [f"`{f}`" for f in ungrounded_facts[:20]]
+        facts_str = ", ".join(shown)
+        if len(ungrounded_facts) > 20:
+            facts_str += f" (and {len(ungrounded_facts) - 20} more)"
+        banner_lines.append(
+            f"> ⚠️ **Fact check:** {len(ungrounded_facts)} values not found "
+            f"in the collected sources: {facts_str} (marked in text)."
+        )
 
-    banner = (
-        f"> ⚠️ **Fact check:** {len(ungrounded_facts)} values not found "
-        f"in the collected sources: {facts_str} (marked in text).\n\n"
-    )
+    banner = "\n".join(banner_lines) + "\n\n" if banner_lines else ""
     return f"{frontmatter}{banner}{annotated_body}"
 
 
@@ -615,7 +629,8 @@ def ensure_sources_section(report_md: str, sources: Sequence[str]) -> str:
         m2_start = m2.start()
         m2_header = m2.group(0).lstrip()
         if m2_header.startswith("#"):
-            lvl = len(re.match(r"^#+", m2_header).group(0))
+            m_hash = re.match(r"^#+", m2_header)
+            lvl = len(m_hash.group(0)) if m_hash else 2
         else:
             lvl = 2
         rest = report_md[m2.end():]
