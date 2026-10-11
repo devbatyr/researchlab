@@ -5,6 +5,7 @@ Uses the exact same execute_research_flow function that the Telegram bot handler
 sending real status messages, summaries, and documents to Telegram.
 """
 
+import argparse
 import asyncio
 import json
 import logging
@@ -37,29 +38,44 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("run_telegram_research")
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="Trigger research run through Telegram bot flow.")
+    parser.add_argument("--query", "-q", default="STM32 hardware SPI controller: CR1/CR2 register bitfields and baud rate configuration", help="Research query")
+    parser.add_argument("--source", "-s", default="my_docs", help="Report source (web, my_docs)")
+    parser.add_argument("--profile", "-p", default="hardware", help="Profile (hardware, systems, etc.)")
+    parser.add_argument("--mode", "-m", default="research_report", help="Report mode (research_report, detailed_report)")
+    parser.add_argument("--tone", "-t", default="", help="Tone (Objective, Analytical, etc.)")
+    return parser.parse_args()
+
+
 async def main():
+    args = parse_args()
     settings = get_settings()
 
-    query = "STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams"
-    profile_id = "hardware"
-    report_type = "research_report"
+    query = args.query.strip()
+    profile_id = args.profile.strip()
+    report_type = args.mode.strip()
+    report_source = args.source.strip()
     user_id = 212469653
     chat_id = 212469653
 
     profile = get_profile(profile_id)
-    tone = profile.get("recommended_tone", "Objective")
+    tone = args.tone.strip() or profile.get("recommended_tone", "Objective")
 
     logger.info("Initializing research run through Telegram for user %d...", user_id)
     logger.info("Topic: %s", query)
     logger.info("Profile: %s (Tone: %s)", profile_id, tone)
+    logger.info("Source: %s", report_source)
+    logger.info("Mode: %s", report_type)
     logger.info("Model: %s", settings.smart_llm_model)
 
     bot = Bot(token=settings.telegram_bot_token)
     store = StoreService(settings.database_url) if settings.database_url else None
 
     # Send initial status message to user in Telegram
+    src_title = "📁 Мои документы" if report_source == "my_docs" else "🌐 Интернет"
     init_text = (
-        f"⏳ <b>Инициализация исследования...</b>\n"
+        f"⏳ <b>Инициализация исследования ({src_title})...</b>\n"
         f"📌 <b>Тема:</b> <i>«{query}»</i>\n"
         f"🎯 <b>Профиль:</b> {profile.get('title', profile_id)}\n"
         f"⚡ <b>Тон:</b> {tone}"
@@ -80,7 +96,7 @@ async def main():
         profile_id=profile_id,
         report_type=report_type,
         tone=tone,
-        report_source="web",
+        report_source=report_source,
         run_id=run_id,
     )
 
@@ -97,7 +113,7 @@ async def main():
                     "profile_id": profile_id,
                     "report_type": report_type,
                     "tone": tone,
-                    "report_source": "web",
+                    "report_source": report_source,
                 },
                 status=RunStatus.RUNNING.value,
                 stage=Stage.PLANNING.value,
@@ -110,7 +126,7 @@ async def main():
             profile=profile_id,
             tone=tone,
             report_type=report_type,
-            source="web",
+            source=report_source,
         )
 
     gptr_client = GPTRClient(
@@ -150,10 +166,12 @@ async def main():
     if run_rec:
         logger.info("Run in DB: status=%s, chars=%s, artifacts=%s", run_rec.status, run_rec.report_chars, run_rec.artifacts)
 
-    # Locate report.md
+    # Locate report.md and trace.json
     report_path = None
+    trace_path = None
     if run_rec and run_rec.artifacts:
         art_md = run_rec.artifacts.get("md")
+        art_json = run_rec.artifacts.get("json")
         if art_md:
             if art_md.startswith("/app/outputs/"):
                 report_path = str(ROOT_DIR / art_md[len("/app/"):])
@@ -161,11 +179,18 @@ async def main():
                 report_path = str(ROOT_DIR / art_md)
             else:
                 report_path = str(ROOT_DIR / "outputs" / art_md)
+        if art_json:
+            if art_json.startswith("/app/outputs/"):
+                trace_path = str(ROOT_DIR / art_json[len("/app/"):])
+            elif art_json.startswith("outputs/"):
+                trace_path = str(ROOT_DIR / art_json)
+            else:
+                trace_path = str(ROOT_DIR / "outputs" / art_json)
 
     if not report_path or not os.path.exists(report_path):
-        # Scan outputs for matching directory
         for p in Path(ROOT_DIR / "outputs").rglob(f"*{run_id}*/report.md"):
             report_path = str(p)
+            trace_path = str(p.parent / "trace.json")
             break
 
     print("\n" + "=" * 60)
@@ -173,6 +198,27 @@ async def main():
     print(f"Run ID: {run_id}")
     print(f"Elapsed Time: {elapsed:.1f} s")
     print(f"Report Path: {report_path}")
+    print(f"Trace Path: {trace_path}")
+
+    # Inspect sources from trace.json
+    trace_sources = []
+    if trace_path and os.path.exists(trace_path):
+        try:
+            with open(trace_path, "r", encoding="utf-8") as f:
+                tdata = json.load(f)
+            t_content = tdata.get("content", {})
+            trace_sources = t_content.get("sources", [])
+            if not trace_sources:
+                for ev in tdata.get("events", []):
+                    d = ev.get("data", ev)
+                    if d.get("content") == "added_source_url" and d.get("metadata"):
+                        trace_sources.append(d["metadata"])
+        except Exception as e:
+            print(f"Error reading trace.json: {e}")
+
+    print(f"Sources in trace.json count: {len(trace_sources)}")
+    for s in trace_sources:
+        print(f"  • {s}")
 
     if report_path and os.path.exists(report_path):
         with open(report_path, "r", encoding="utf-8") as f:
@@ -193,7 +239,6 @@ async def main():
         else:
             print("Sources section NOT found via regex!")
 
-        # Check banner
         if "> ⚠️ **Warning: Report truncated.**" in text:
             print("TRUNCATION DETECTED in report!")
         else:

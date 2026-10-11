@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
@@ -209,6 +210,7 @@ class ResearchRunner:
                 # Load gathered research context and sources from trace.json (R5)
                 context_chunks: List[str] = []
                 trace_sources: List[str] = []
+                trace_data: Dict[str, Any] = {}
                 trace_json_path = organized_files.get("json")
                 if trace_json_path and os.path.exists(trace_json_path):
                     def _read_trace():
@@ -229,6 +231,18 @@ class ResearchRunner:
                         logger.warning(f"Could not load context from trace {trace_json_path}: {e}")
 
                 all_sources = list(snapshot.sources) or trace_sources
+                if not all_sources:
+                    local_sources = set()
+                    for chunk in context_chunks:
+                        for src_match in re.findall(r"^Source:\s*([^\n\r]+)", chunk, re.M):
+                            s = src_match.strip()
+                            if s:
+                                local_sources.add(s)
+                    output_val = trace_data.get("content", {}).get("output") if isinstance(trace_data, dict) else None
+                    if isinstance(output_val, str) and output_val.strip() and not output_val.startswith("http"):
+                        local_sources.add(output_val.strip())
+                    if local_sources:
+                        all_sources = sorted(list(local_sources))
 
                 # D4: Count CJK fragments as metric (C2 translation removed)
                 cjk_count = count_cjk_fragments(report_md_content)

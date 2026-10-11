@@ -47,7 +47,11 @@ def check_report_truncated(report_content: str) -> Tuple[bool, List[str]]:
 
     # 1. Conclusion / Summary check
     conclusion_pattern = re.compile(
-        r"(?im)^#{1,6}\s+(?:\d+[\.\)]\s*)?(?:Conclusion|Summary|Concluding|Key Findings|Takeaways|Outro|Заключение|Выводы|Итоги|Сводка)\b"
+        r"(?im)^#{1,6}\s+(?:\d+[\.\)]\s*)?(?:"
+        r".*?\b(?:Conclusion|Conclusions|Concluding|Key Findings|Takeaways|Outro|Заключение|Выводы|Итоги)\b|"
+        r"(?:(?!Executive\b|Brief\b)\b\w+\s+)*Summary\b|"
+        r"Сводка\b"
+        r")"
     )
     has_conclusion = bool(conclusion_pattern.search(pre_sources))
     if not has_conclusion:

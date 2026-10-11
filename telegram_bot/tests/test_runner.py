@@ -374,3 +374,79 @@ def test_p31_to_gptr_payload_maps_my_docs_to_local():
     assert req_web.report_source == "web"
 
 
+def test_check_report_truncated_conclusion_variations():
+    """Verify check_report_truncated correctly detects compound conclusion headings and ignores executive summaries."""
+    from app.services.quality import check_report_truncated
+
+    # Compound conclusion heading
+    full_text = (
+        "# Title\n\nBody paragraph.\n\n## 6. Technical Assessment and Conclusion\n\nFinal thoughts.\n\n## Sources\n\n- source1\n"
+    )
+    is_trunc, reasons = check_report_truncated(full_text)
+    assert is_trunc is False, f"Unexpected truncation reasons: {reasons}"
+
+    # Only executive summary without conclusion
+    exec_only = (
+        "# Title\n\n## 1. Executive Summary of Hardware Architecture\n\nOverview.\n\n## 2. Details\n\nDetails.\n\n## Sources\n\n- source1\n"
+    )
+    is_trunc, reasons = check_report_truncated(exec_only)
+    assert is_trunc is True
+    assert "Missing Conclusion/Summary section" in reasons
+
+
+async def test_p31_runner_extracts_local_sources_from_trace_context(tmp_path):
+    """P31: ResearchRunner extracts local document sources from trace.json context when sources list is empty."""
+    import json
+    from app.domain.models import ResearchRequest, RunStatus
+
+    report_content = (
+        "# STM32 Analysis\n\n## 1. Overview\n\nSPI info.\n\n## 6. Technical Assessment and Conclusion\n\nConclusion.\n"
+    )
+    report_file = tmp_path / "task_report.md"
+    report_file.write_text(report_content, encoding="utf-8")
+
+    trace_data = {
+        "content": {
+            "query": "STM32 SPI",
+            "sources": [],
+            "context": [
+                "Source: stm32_spi_specs.md\nTitle: \nContent: Technical reference for SPI.",
+            ],
+            "output": "stm32_spi_specs.md",
+        },
+        "events": [],
+    }
+    trace_file = tmp_path / "task_trace.json"
+    trace_file.write_text(json.dumps(trace_data), encoding="utf-8")
+
+    settings = Settings(
+        telegram_bot_token="test",
+        outputs_dir=str(tmp_path),
+        min_report_chars=50,
+    )
+
+    class MockGPTRClient:
+        async def run(self, payload, on_event):
+            return {"md": str(report_file), "json": str(trace_file)}
+
+    runner = ResearchRunner(settings=settings, gptr_client=MockGPTRClient())
+    req = ResearchRequest(
+        user_id=42,
+        chat_id=42,
+        status_msg_id=42,
+        query="STM32 SPI test",
+        report_source="my_docs",
+        profile_id="hardware",
+    )
+
+    async def _noop(x):
+        pass
+
+    res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
+    assert res.success is True
+    assert res.status == RunStatus.COMPLETED
+    assert "sources_count: 1" in res.report_content
+    assert "stm32_spi_specs.md" in res.report_content
+
+
+
