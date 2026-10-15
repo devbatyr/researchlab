@@ -1,0 +1,27 @@
+# Golden list for E1 (reviewer checklists of MP-02, plan 01-wave-0-measurement.md; manual check stays authoritative).
+# must_mention: `a|b` = any of. must_not_claim: regexes, case-insensitive; only unambiguous wrong claims.
+topic: "DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers"
+profile: systems
+tone: Analytical
+must_mention:
+  - "RING_F_EXACT_SZ"
+  - "power of two|power of 2|power-of-two|power-of-2"
+  - "prod_head|prod.head|producer head"
+  - "cons_head|cons.head|consumer head"
+  - "prod_tail|prod.tail|producer tail"
+  - "cons_tail|cons.tail|consumer tail"
+  - "CAS|compare-and-swap|compare and swap|cmpset"
+  - "MP/MC|multi-producer"
+  - "SP/SC|single-producer"
+  - "RTS"
+  - "HTS"
+  - "RTE_USE_C11_MEM_MODEL|rte_smp_rmb|rte_smp_wmb"
+must_not_claim:
+  - pattern: 'librte_ring\.h'
+    why: "такого заголовка нет: файл называется rte_ring.h (librte_ring - каталог библиотеки); ревью E1 fgfloe6b"
+  - pattern: 'rte_ring_set_water_mark(?![^\n]{0,100}(?:remov|deprecat|obsolete|17\.05|older|legacy|no longer))'
+    why: "rte_ring_set_water_mark удалён в 17.05; упоминание как актуального API - ошибка"
+  - pattern: '(?:enqueue|dequeue)[^\n.]{0,80}memory leak|memory leak[^\n.]{0,80}(?:enqueue|dequeue)'
+    why: "в enqueue/dequeue нет аллокаций, «утечек памяти» там быть не может"
+off_topic: [Disruptor, Chronicle, Kafka]
+numbers_need_citation: true

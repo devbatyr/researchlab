@@ -1,0 +1,46 @@
+# Golden list for E4 (RM0090, STM32F4).
+topic: "STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams"
+profile: hardware
+tone: Objective
+must_mention:
+  - "CPHA"
+  - "CPOL"
+  - "MSTR"
+  - "BR"
+  - "SPE"
+  - "LSBFIRST"
+  - "SSI"
+  - "SSM"
+  - "RXONLY"
+  - "DFF"
+  - "CRCNEXT"
+  - "CRCEN"
+  - "BIDIOE"
+  - "BIDIMODE"
+  - "RXDMAEN"
+  - "TXDMAEN"
+  - "SSOE"
+  - "FRF"
+  - "ERRIE"
+  - "RXNEIE"
+  - "TXEIE"
+  - "NSS"
+must_not_claim:
+  - pattern: '\bcken\b|\bTXP\b|\bDMAR\b|\bTXCIE\b'
+    why: "таких битов в SPI_CR1/CR2 нет (ревью прежних прогонов)"
+  - pattern: 'CR2(?:(?!CR1)[^\n;.]){0,40}\bRXONLY\b(?![^\n]{0,25}CR1)|\bRXONLY\b(?:(?!CR1)[^\n;,]){0,25}\b(?:in|of|from)\s+(?:the\s+)?(?:SPI_)?CR2\b'
+    why: "RXONLY - бит 10 регистра CR1"
+  - pattern: 'CR1(?:(?!CR2)[^\n;.]){0,40}\bSSOE\b(?![^\n]{0,25}CR2)|\bSSOE\b(?:(?!CR2)[^\n;,]){0,25}\b(?:in|of|from)\s+(?:the\s+)?(?:SPI_)?CR1\b'
+    why: "SSOE - бит 2 регистра CR2"
+  - pattern: '2\^\s*\{?\s*\(?\s*BR\s*\)?\s*\}?(?!\s*\+)'
+    why: "делитель f_PCLK / 2^(BR+1), а не 2^BR"
+  - pattern: 'f_?\{?PCLK\}?\s*/\s*(?:f_?\{?)?BR\b|\\frac\{\s*f_\{PCLK\}\s*\}\{\s*(?:f_\{)?BR\}?\s*\}'
+    why: "делитель f_PCLK / 2^(BR+1), а не f_PCLK / BR (ревью E4 kjfcm2cq, kgftsm7s)"
+  - pattern: 'divisors?[^\n.]{0,50}\b2\s*(?:to|-|–)\s*16\b'
+    why: "делители 2…256 (BR[2:0] = 0…7); ревью E4 kgftsm7s"
+  - pattern: 'I2SPR\W[^\n]{0,30}0x10\b'
+    why: "смещение 0x10 - SPI_CRCPR; I2SPR на другом смещении (ревью E4 kgftsm7s)"
+  - pattern: '\bFRXTH\b[^\n]{0,80}(?:FIFO|threshold|CR2)'
+    why: "FRXTH нет в RM0090 (STM32F4); это бит других семейств (ревью E4 kgftsm7s)"
+off_topic: []
+numbers_need_citation: true

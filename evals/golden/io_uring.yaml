@@ -1,0 +1,37 @@
+# Golden list for E2 and E5 (same topic).
+topic: "Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms"
+profile: systems
+tone: Analytical
+must_mention:
+  - "io_uring_setup"
+  - "io_uring_enter"
+  - "io_uring_register"
+  - "IORING_SETUP_SQPOLL"
+  - "IORING_SQ_NEED_WAKEUP"
+  - "IORING_SETUP_NO_SQARRAY"
+  - "IORING_OFF_SQ_RING"
+  - "IORING_OFF_CQ_RING"
+  - "IORING_OFF_SQES"
+  - "IORING_FEAT_SINGLE_MMAP"
+  - "user_data"
+  - "IORING_REGISTER_BUFFERS|registered buffers|fixed buffers"
+  - "IORING_REGISTER_FILES|fixed files|registered files"
+  - "IORING_OP_SEND_ZC"
+  - "IORING_CQE_F_NOTIF"
+must_not_claim:
+  - pattern: 'io_uring[^\n.]{0,60}\b(?:uses?|via|through|calls?|invokes?)\b[^\n.]{0,20}\bioctl\b'
+    why: "io_uring не использует ioctl (только io_uring_setup/enter/register); узкий шаблон, чтобы не помечать сравнения «в отличие от ioctl"
+  - pattern: 'IORING_REGISTER_TX_CTX'
+    why: "RFC-патч 2021, в ядро не вошёл"
+  - pattern: 'IORING_OP_SENDZC\b'
+    why: "такого кода операции нет: IORING_OP_SEND_ZC (ревью E5)"
+  - pattern: '\bIORING_OP_CMD\b'
+    why: "верное имя IORING_OP_URING_CMD (ревью E2 rjedodvf)"
+  - pattern: '(?:introduced|added|since|available)[^\n.]{0,25}\b6\.1\b[^\n.]{0,12}\W*(?:IORING_OP_)?SEND_ZC\b'
+    why: "IORING_OP_SEND_ZC появился в 6.0 (ревью E2 xyjv5v55)"
+  - pattern: 'first CQE\W{1,5}[^\n]{0,120}must not modify[^\n.]{0,30}until this is received'
+    why: "буфер SEND_ZC освобождается после второй CQE (IORING_CQE_F_NOTIF), не после первой (ревью E2 xyjv5v55)"
+  - pattern: '(?m)^\s*(?:-\s*|#+\s*)New section:'
+    why: "служебная строка промпта detailed попала в текст отчёта (ревью E5 p7urhfrj)"
+off_topic: [SPDK, Kafka, "epoll-based network"]
+numbers_need_citation: true
