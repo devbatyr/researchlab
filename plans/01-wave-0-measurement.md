@@ -362,3 +362,61 @@ E6 — тема вне примеров профиля Systems: нужна, чт
   ведёт к порче данных (только к потере последних транзакций); `full_page_writes` по умолчанию off;
   `checkpoint_segments` как действующий параметр (удалён в 9.5); `wal_level = archive|hot_standby` как действующие.
 - **off_topic:** InnoDB, MySQL, doublewrite buffer, `innodb_flush_log_at_trx_commit`, Oracle redo log, SQL Server, RocksDB.
+
+### Журнал: MP-02 золотой набор и автосчёт (2026-10-15, рабочий агент)
+
+| Дата | Кто | Запись |
+|---|---|---|
+| 2026-10-15 | рабочий агент | **Золотые файлы** — `a4c48f7`: `evals/golden/{rte_ring,io_uring,raft,stm32_spi,postgres_wal}.yaml` в формате MP-02 (`io_uring.yaml` — для E2 и E5). Содержание — из начального набора MP-02, разделов 3.8 и 3.9; названия свойств безопасности Raft не добавлял (в плане только «пять свойств»). Расширение формата одно: элемент `must_mention` вида `a\|b` означает «любое из» (иначе нельзя выразить «`RTE_USE_C11_MEM_MODEL` или `rte_smp_rmb/wmb`»). |
+| 2026-10-15 | рабочий агент | **`score_report.py`** — `fc51344`. Оценивается тело отчёта без frontmatter, верхнего баннера валидатора, inline-пометок `⚠️[…]` и разделов Sources/References (иначе имена из баннера и списка литературы давали бы ложные срабатывания). Термины `must_mention` ищутся на границах идентификаторов без учёта регистра (`CAS` не находится в «cases»). Числа с единицами считаются всегда; `[n]` учитывается, только если он есть в отчёте, иначе в таблице «n/a (до MP-20)». Режимы: JSON, `--table`. Тесты `tests/test_score_report.py` (45): разбор разделов, off_topic, границы терминов, цитаты ±80, автоподбор golden, а также проверка каждого сложного шаблона реальных golden на положительном и отрицательном примере; `make test` и `scripts/test.sh` монтируют ещё и `evals/`. |
+| 2026-10-15 | рабочий агент | **Калибровка.** Все срабатывания `must_not_claim` на 12 базовых отчётах (41 вхождение, 19 срабатываний шаблонов по отчётам, 17 разных шаблонов) сверены с 3.8/3.9: все совпадают с ошибками ревьюера, ложных срабатываний — 0. Тесты нашли два дефекта моих шаблонов до коммита: `RXONLY`/`SSOE` помечали верную строку «CR1: RXONLY; CR2: SSOE» — шаблон сужен; голый `\bioctl\b` (формат из MP-02) помечал бы корректное «в отличие от ioctl» — заменён на узкий «io_uring uses/via/through … ioctl» (отступление от примера MP-02, запись в backlog). |
+
+#### 3.10 Базовая линия автосчёта (12 отчётов)
+
+Нарушения: «шаблонов / вхождений» `must_not_claim`; числа с единицами: всего / с `[n]` (до MP-20 `[n]` в отчётах нет — «n/a»).
+
+| E# | run_id | must_mention % | пропущено | нарушения | off_topic разделов | числа с единицами |
+|---|---|---|---|---|---|---|
+| E1 | okiaxwca | 75.0 (9/12) | RING_F_EXACT_SZ, HTS, барьеры (RTE_USE_C11_MEM_MODEL/rte_smp_rmb/rte_smp_wmb) | 0 / 0 | 0 | 1 / n/a |
+| E1 | fgfloe6b | 83.3 (10/12) | RING_F_EXACT_SZ, барьеры | 1 / 1 | 1 | 3 / n/a |
+| E2 | rjedodvf | 46.7 (7/15) | SQPOLL, NEED_WAKEUP, NO_SQARRAY, IORING_OFF_SQ_RING/CQ_RING/SQES, FEAT_SINGLE_MMAP, CQE_F_NOTIF | 1 / 2 | 0 | 6 / n/a |
+| E2 | xyjv5v55 | 40.0 (6/15) | io_uring_setup, io_uring_register, NEED_WAKEUP, NO_SQARRAY, IORING_OFF_* ×3, FEAT_SINGLE_MMAP, REGISTER_FILES/fixed files | 2 / 2 | 0 | 5 / n/a |
+| E3 | wdilibov | 80.0 (8/10) | RequestVote, lastApplied | 0 / 0 | 0 | 0 / n/a |
+| E3 | 22zskrif | 40.0 (4/10) | currentTerm, votedFor, commitIndex, lastApplied, nextIndex, matchIndex | 2 / 2 | 2 | 0 / n/a |
+| E3 | kqyea2v4 | 70.0 (7/10) | currentTerm, votedFor, lastApplied | 1 / 1 | 0 | 20 / n/a |
+| E4 | kjfcm2cq | 59.1 (13/22) | SPE, RXONLY, CRCNEXT, CRCEN, BIDIOE, SSOE, ERRIE, RXNEIE, TXEIE | 1 / 1 | 0 | 5 / n/a |
+| E4 | kgftsm7s | 72.7 (16/22) | LSBFIRST, SSOE, FRF, ERRIE, RXNEIE, TXEIE | 4 / 4 | 0 | 5 / n/a |
+| E5 | p7urhfrj | 40.0 (6/15) | io_uring_register, SQPOLL, NO_SQARRAY, IORING_OFF_* ×3, FEAT_SINGLE_MMAP, IORING_OP_SEND_ZC, CQE_F_NOTIF | 3 / 24 | 1 | 19 / n/a |
+| E6 | r6cxz6oc | 50.0 (6/12) | XLogRecord, xl_prev, --wal-segsize, checkpoint_timeout, synchronous_commit, data_sync_retry | 2 / 2 | 2 | 9 / n/a |
+| E6 | bnqvuoh4 | 50.0 (6/12) | xl_prev, pg_lsn, --wal-segsize, full_page_writes, synchronous_commit, data_sync_retry | 2 / 2 | 0 | 6 / n/a |
+
+Среднее покрытие `must_mention` — 59 % (E1 79 %, E2 43 %, E3 63 %, E4 66 %, E5 40 %, E6 50 %). Подтверждает пункт 6 выводов 3.8: `NO_SQARRAY`, `IORING_OFF_*`, `F_NOTIF` пропущены во всех трёх отчётах по io_uring. Команда: `scripts/score_report.py --table <папки прогонов>`.
+
+#### 3.11 Калибровка: ошибки из 3.8, которые ловит автосчёт
+
+«Главное» — пункты из столбца «главное» 3.8 (по ним сверялось). «Всего» — число смысловых ошибок ревьюера по отчёту.
+
+| run_id | Всего ошибок (3.8) | Пунктов в «главном» | Ловит автосчёт | Что именно ловит | Не ловит |
+|---|---|---|---|---|---|
+| okiaxwca | 6 | 3 | 0 | — | потребитель читает `prod_head`; барьеры SP ≠ MP; переполнение u32 |
+| fgfloe6b | 4 | 3 | 2 | `librte_ring.h`; раздел Disruptor/Chronicle (off_topic) | цифры Chronicle «sub-µs» перенесены на rte_ring |
+| rjedodvf | 7 | 3 | 1 | `IORING_OP_CMD` | acquire на CQ head; SQ хранит SQE (индексы) |
+| xyjv5v55 | 8 | 3 | 2 | SEND_ZC «в 6.1»; буфер «свободен после первой CQE» | head/tail перепутаны |
+| wdilibov | 4 | 2 | 0 | — | MicroRaft «pipelining»; latency = RTT × Q |
+| 22zskrif | 4 | 2 | 2 | split vote = два лидера; безопасность через W+R>N | — |
+| kqyea2v4 | 5 | 3 | 1 | кворум = ⌊(N−1)/2⌋ | «split-brain невозможен» для deposed leader; цифры Renbo как Raft |
+| kjfcm2cq | 2 | 2 | 1 | делитель `f_PCLK / BR` | карта F4 приписана H7 |
+| kgftsm7s | 7 | 4 | 3 | I2SPR на 0x10; FRXTH на F4; делитель 2…16 (и формула `f_PCLK / f_BR`) | таблица режимов CPOL/CPHA |
+| p7urhfrj | 14 | 5 | 2 | `SENDZC` + `REGISTER_TX_CTX` как API; служебные «New section:» | «DMA/IOMMU при регистрации»; mfence/x86 наоборот; 4 дубля про false sharing |
+| r6cxz6oc | 8 | 3 | 3 | FPI «только при checksum failure»; `open_datasync` обходит page cache (O_DIRECT); раздел MySQL InnoDB (off_topic) | — |
+| bnqvuoh4 | 4 | 3 | 1 | `wal_compression = enable` | заголовок XLogRecord ≤ 9.4; redo point не назван |
+| **Итого** | **73** | **36** | **18** | | |
+
+**Картина:** автосчёт ловит 18 из 36 пунктов «главного» (50 %) и не более 18 из 73 ошибок ревьюера (≤ 25 %) — по построению это только ошибки в виде точной подстроки или структуры (имена, формулы, значения, служебный текст, разделы не по теме). Не ловится главный класс: перестановки и искажения при верном факте в контексте (head/tail, acquire/release, SQ/CQ, «перенос чисел между объектами», пробелы). Дополнительные срабатывания вне «главного», все подтверждены по 3.8/3.9: `fsync_writethrough` «обходит page cache» (3.9, bnqvuoh4), раздел KRaft (22zskrif), раздел SPDK (p7urhfrj). **Ложных срабатываний: 0.**
+
+#### Шаблоны, сознательно не добавленные
+
+- **Нет точной формулировки в базе или неоднозначны** (риск ложных срабатываний при отрицании): «два лидера возможны только в разных term» (`can`/`cannot`); «term больше вместо не меньше» при голосовании; «лидер коммитит записи прошлых term по счёту реплик»; «lock-free без оговорок» для rte_ring; Pre-Vote/CheckQuorum/leases как ядро протокола; `hedged requests` в обход лидера (в базе не встречается); `synchronous_commit=off` ведёт к порче (отрицание «не приводит к порче» дало бы ложные срабатывания); `checkpoint_segments` как действующий параметр (легитимное «удалён в 9.5»).
+- **Смысловые, не подстроки:** все пункты столбца «не ловит» выше; карта регистров F4 против H7 (нужен контекст семейства); таблица режимов CPOL/CPHA; версии ядра «без выдумок».
+- **Названия пяти свойств безопасности Raft** — в плане только «пять свойств»; пусть добавит ревьюер.
+- **Шаблоны, добавленные по 3.9 без срабатывания в базе** (имя сегмента 16 байт, LSN 32-бит, `checkpoint_completion_target` 0.5, `wal_sync_method` fsync, `data_sync_retry` on, `full_page_writes` off, `wal_level` archive/hot_standby, `rte_ring_set_water_mark`, «memory leak» в enqueue/dequeue) проверены только на синтетических примерах в тестах.
