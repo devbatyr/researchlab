@@ -157,3 +157,65 @@ def test_render_summary_has_row_per_job_and_stats_per_variant():
     assert "| eval_count | 7000.0 ± 1000.0 (min 6000, max 8000, n=2) |" in md
     assert "| truncated (шт.) | 1 из 2 |" in md
     assert "| must_mention_pct | - |" in md  # variant without a golden score
+
+
+# ---- --stream (PU-0.1) ------------------------------------------------------------------------------------------------
+
+
+def _chunk(content="", thinking="", done=False, **extra):
+    msg = {"role": "assistant", "content": content}
+    if thinking:
+        msg["thinking"] = thinking
+    return {"message": msg, "done": done, **extra}
+
+
+FINAL = {"prompt_eval_count": 14000, "eval_count": 7000, "total_duration": 150_500_000_000}
+
+
+def test_stream_request_has_stream_true_and_empty_tools_only_when_streaming():
+    streamed = rw.build_ollama_request("m", MSGS, 100, 0.35, "unset", stream=True)
+    assert streamed["stream"] is True and streamed["tools"] == []
+    assert "think" not in streamed and streamed["options"] == {"num_ctx": 100, "temperature": 0.35}
+    plain = rw.build_ollama_request("m", MSGS, 100, 0.35, "unset")
+    assert plain["stream"] is False and "tools" not in plain
+    assert rw.build_ollama_request("m", MSGS, 100, 0.35, "false", stream=True)["think"] is False
+
+
+def test_assemble_stream_joins_content_and_thinking_separately():
+    chunks = [_chunk(thinking="think "), _chunk(thinking="more"), _chunk(content="Hello "), _chunk(content="world"),
+              _chunk(done=True, **FINAL)]
+    out = rw.assemble_stream(chunks)
+    assert out == {"content": "Hello world", "thinking_chars": 10, "prompt_eval_count": 14000, "eval_count": 7000,
+                   "ollama_total_s": 150.5}
+
+
+def test_assemble_stream_only_thinking_gives_empty_content():
+    out = rw.assemble_stream([_chunk(thinking="a" * 50), _chunk(thinking="b" * 50), _chunk(done=True, **FINAL)])
+    assert out["content"] == "" and out["thinking_chars"] == 100 and out["eval_count"] == 7000
+
+
+def test_assemble_stream_counters_come_from_the_final_chunk_only():
+    chunks = [_chunk(content="x", prompt_eval_count=1, eval_count=1), _chunk(content="y"),
+              _chunk(done=True, **FINAL)]
+    out = rw.assemble_stream(chunks)
+    assert (out["prompt_eval_count"], out["eval_count"]) == (14000, 7000)
+    assert out["content"] == "xy"
+
+
+def test_assemble_stream_without_done_chunk_or_with_nothing():
+    out = rw.assemble_stream([_chunk(content="partial")])
+    assert out["content"] == "partial" and out["prompt_eval_count"] is None and out["ollama_total_s"] is None
+    assert rw.assemble_stream([]) == {"content": "", "thinking_chars": 0, "prompt_eval_count": None,
+                                      "eval_count": None, "ollama_total_s": None}
+
+
+def test_summary_counts_empty_content_per_variant_and_shows_stream_mode():
+    metas = [
+        _meta("prod", "r1", report_chars=0, empty_content=True, stream=True),
+        _meta("prod", "r2", empty_content=False, stream=True),
+        _meta("prod", "r3", empty_content=False, stream=True),
+        _meta("nothink", "r1", think="false", empty_content=False, stream=True),
+    ]
+    md = rw.render_summary("lbl", metas, total_s=60)
+    assert "(stream=true)" in md
+    assert "| пустых content | 1 из 3 (33.3 %) |" in md and "| пустых content | 0 из 1 (0.0 %) |" in md

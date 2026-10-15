@@ -8,7 +8,7 @@ For every context x variant x repeat:
   1. render the final writer messages with prompt_render.render_combo inside the variant's core image (the patched
      core, the variant's profiles; no prompt text is copied here);
   2. POST them to Ollama /api/chat with the options ChatOllama sends in production (num_ctx, temperature; no
-     num_predict - ChatOllama ignores max_tokens; no `think` unless the variant sets it), stream=false;
+     num_predict - ChatOllama ignores max_tokens; no `think` unless the variant sets it), stream=false (--stream: true, like prod);
   3. post-process with the bot's own functions (quality check, truncation detector, grounding validator,
      sources section) and score the result with score_report.py.
 Only the `report` call of research_report is replayed; detailed_report is not supported in wave 0.
@@ -122,17 +122,20 @@ def effective_temperature(variant: Variant, report_call: dict[str, Any] | None, 
 
 
 def build_ollama_request(model: str, messages: list[dict[str, str]], num_ctx: int, temperature: float,
-                         think: str) -> dict[str, Any]:
+                         think: str, stream: bool = False) -> dict[str, Any]:
     """Body of POST /api/chat. Mirrors ChatOllama 0.2.3 + ollama client (exclude_none): options hold only the
-    non-None values (num_ctx, temperature); `think` is sent only when the variant sets it."""
+    non-None values (num_ctx, temperature); `think` is sent only when the variant sets it. With stream=True the
+    body also carries `"tools": []`, which the production client sends (3.12 of the wave 0 journal)."""
     if think not in THINK_VALUES:
         raise ValueError(f"think must be one of {THINK_VALUES}")
     body: dict[str, Any] = {
         "model": model,
         "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
-        "stream": False,
+        "stream": stream,
         "options": {"num_ctx": num_ctx, "temperature": temperature},
     }
+    if stream:
+        body["tools"] = []
     if think != "unset":
         body["think"] = think == "true"
     return body
@@ -146,6 +149,22 @@ def parse_ollama_response(resp: dict[str, Any]) -> dict[str, Any]:
         "prompt_eval_count": resp.get("prompt_eval_count"),
         "eval_count": resp.get("eval_count"),
         "ollama_total_s": round(resp["total_duration"] / 1e9, 1) if resp.get("total_duration") else None,
+    }
+
+
+def assemble_stream(chunks: list[dict[str, Any]]) -> dict[str, Any]:
+    """Join NDJSON chunks of a streamed /api/chat answer into the shape of parse_ollama_response.
+
+    content and thinking are concatenated separately; the counters come from the final chunk (done=true)."""
+    content = "".join((c.get("message") or {}).get("content") or "" for c in chunks)
+    thinking = "".join((c.get("message") or {}).get("thinking") or "" for c in chunks)
+    final = next((c for c in reversed(chunks) if c.get("done")), {})
+    return {
+        "content": content,
+        "thinking_chars": len(thinking),
+        "prompt_eval_count": final.get("prompt_eval_count"),
+        "eval_count": final.get("eval_count"),
+        "ollama_total_s": round(final["total_duration"] / 1e9, 1) if final.get("total_duration") else None,
     }
 
 
@@ -178,7 +197,8 @@ ROW_FIELDS = ("prompt_chars", "prompt_eval_count", "eval_count", "thinking_chars
 def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | None = None) -> str:
     lines = [f"# Replay {label}", ""]
     if total_s is not None:
-        lines += [f"Матрица: {len(metas)} вызовов, общее время {total_s / 60:.1f} мин.", ""]
+        mode = "stream=true" if metas and metas[0].get("stream") else "stream=false"
+        lines += [f"Матрица: {len(metas)} вызовов ({mode}), общее время {total_s / 60:.1f} мин.", ""]
     lines += [
         "| E# | run_id | вариант | k | prompt, симв. | prompt_eval_count | eval_count | thinking, симв. | с | отчёт, симв. | "
         "truncated | пометки валидатора | must_mention % | нарушения (шаблонов) | off_topic |",
@@ -199,6 +219,8 @@ def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | Non
         for f in ROW_FIELDS:
             lines.append(f"| {f} | {_mean_sd([m[f] for m in group])} |")
         lines.append(f"| truncated (шт.) | {sum(1 for m in group if m['truncated'])} из {len(group)} |")
+        empty = sum(1 for m in group if m.get("empty_content", m.get("report_chars") == 0))
+        lines.append(f"| пустых content | {empty} из {len(group)} ({100 * empty / len(group):.1f} %) |")
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
 
@@ -296,6 +318,18 @@ def call_ollama(base_url: str, body: dict[str, Any], timeout_s: float = 1800) ->
         return json.loads(resp.read().decode("utf-8"))
 
 
+def call_ollama_stream(base_url: str, body: dict[str, Any], timeout_s: float = 1800) -> dict[str, Any]:
+    req = urllib.request.Request(base_url.rstrip("/") + "/api/chat", data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    chunks = []
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:  # noqa: S310 - fixed LAN endpoint from values.yaml
+        for line in resp:
+            line = line.strip()
+            if line:
+                chunks.append(json.loads(line.decode("utf-8")))
+    return assemble_stream(chunks)
+
+
 def postprocess(report: str, context: str, record: dict[str, Any]) -> dict[str, Any]:
     """The bot's own functions, in the order runner.py applies them."""
     for p in (ROOT / "telegram_bot",):
@@ -343,6 +377,8 @@ def main() -> int:
     ap.add_argument("--ollama-url", help="default: ollamaBaseUrl from helm values.yaml")
     ap.add_argument("--wait-minutes", type=float, default=60.0, help="how long to wait for running runs to finish")
     ap.add_argument("--skip-run-check", action="store_true")
+    ap.add_argument("--stream", action="store_true",
+                    help="stream=true like production: answer assembled from chunks, counters from the final chunk")
     args = ap.parse_args()
     if args.render_in_image:
         return render_main_in_image()
@@ -380,9 +416,11 @@ def main() -> int:
         model = orig.get("model") or values["config"]["smartLlmModel"]
         num_ctx = int(orig.get("num_ctx") or values["config"]["ollamaNumCtx"])
         temperature = effective_temperature(v, orig, fallback=0.35)
-        body = build_ollama_request(model, r["messages"], num_ctx, temperature, v.think)
+        body = build_ollama_request(model, r["messages"], num_ctx, temperature, v.think, stream=args.stream)
+        if not args.skip_run_check:
+            wait_for_idle(args.wait_minutes * 60)  # a live run may have started since the last call
         t0 = time.monotonic()
-        parsed = parse_ollama_response(call_ollama(base_url, body))
+        parsed = call_ollama_stream(base_url, body) if args.stream else parse_ollama_response(call_ollama(base_url, body))
         duration = round(time.monotonic() - t0, 1)
 
         run_dir = out_root / job.slug
@@ -392,7 +430,8 @@ def main() -> int:
         sc = score(run_dir / "report.md", rec["topic"])
         meta = {
             "run_id": job.run_id, "experiment": _exp(rec), "variant": v.label, "repeat": job.repeat, "think": v.think,
-            "model": model, "num_ctx": num_ctx, "temperature": temperature,
+            "model": model, "num_ctx": num_ctx, "temperature": temperature, "stream": args.stream,
+            "empty_content": not parsed["content"].strip(),
             "prompt_chars": sum(len(m["content"]) for m in r["messages"]),
             "system_chars": sum(len(m["content"]) for m in r["messages"] if m["role"] == "system"),
             "report_instructions_chars": r["report_instructions_chars"],
