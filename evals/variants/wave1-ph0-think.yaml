@@ -1,0 +1,13 @@
+# Wave 1, phase 0 (decision 8, D-20): reasoning on (as in prod) against think=false. Run with --stream, K=3.
+# Decision rule is pre-registered in plans/02-wave-1-prompts.md (phase 0).
+variants:
+  - label: prod
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.7
+    bot_ref: null        # current checkout
+    temperature: null    # as in prod: taken from the recorded report call (0.35)
+    think: unset         # the `think` field is not sent, like in production (D-20)
+  - label: nothink
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.7
+    bot_ref: null
+    temperature: null
+    think: "false"
