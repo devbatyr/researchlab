@@ -44,7 +44,7 @@ flowchart LR
     S --> SC["Скрапинг bs<br/>(.pdf → PyMuPDF)"]
     SC --> C["Сжатие: чанки 1000/100,<br/>EmbeddingsFilter ≥ 0.35,<br/>top-10 на подзапрос<br/>Source/Title/Content"]
     C --> B["Бюджет: срез строки<br/>до 49 152 симв."]
-    B --> W["Писатель SMART, T=0.25<br/>Information: «…» + upstream-промпт<br/>+ директивы профиля/тона + closed-domain"]
+    B --> W["Писатель SMART, T=0.35<br/>Information: «…» + upstream-промпт<br/>+ директивы профиля/тона + closed-domain"]
     W --> P["Бот: обрыв? → валидатор фактов<br/>→ один раздел источников → YAML"]
 ```
 
@@ -55,7 +55,7 @@ flowchart LR
 | Скрапинг | `SCRAPER=bs`; `.pdf` → PyMuPDF; есть неиспользуемый `tavily_extract`. Заголовки страниц теряются (doxygen-страницы превращаются в список слов) | `scraper/` |
 | Отбор контекста | `ContextCompressor`: чанки 1000/100, `EmbeddingsFilter` с порогом из env `SIMILARITY_THRESHOLD` (не задан → 0.35; значение 0.42 из конфига ядра сюда не попадает), top-10 чанков на подзапрос, формат `Source:/Title:/Content:`. `CURATE_SOURCES=False` | `context/compression.py`, `skills/context_manager.py` |
 | Бюджет | Патч 7a: `context[:49152]` — срез по символам, хвост теряется целиком | патч 7a |
-| Письмо | Один вызов SMART (`T=0.25`): `Information: "{context}"` → upstream `generate_report_prompt` (APA, «at least 2500 words», «own opinion», «career») → `CRITICAL ENGINEERING & REPORTING DIRECTIVES` (2,8–4,9k символов) → closed-domain. Нумерации источников нет | патч 7a, `prompts.py` |
+| Письмо | Один вызов SMART (`T=0.35`; введение, заключение и черновые заголовки — 0.25; env `TEMPERATURE` — только подтемы и запасной путь подзапросов): `Information: "{context}"` → upstream `generate_report_prompt` (APA, «at least 2500 words», «own opinion», «career») → `CRITICAL ENGINEERING & REPORTING DIRECTIVES` (2,8–4,9k символов) → closed-domain. Нумерации источников нет | патч 7a, `prompts.py` |
 | Detailed | подтемы (≤ 5) → для каждой свой поиск и свой отчёт с полным набором директив → введение и заключение отдельными вызовами без grounding | патчи 7b–7c, 8 |
 | Пост-обработка (бот) | длина ≥ 500; обрыв (нет Conclusion / оборванная строка) → `degraded`; валидатор: hex, идентификаторы, `` `func()` ``, числа с единицами — подстрока по всему контексту с якорем ± 200 симв.; один раздел источников; YAML-frontmatter; `runs.quality` | `runner.py`, `grounding.py`, `quality.py` |
 | Оценка | ручная сверка ревьюера по контрольным спискам, `scripts/extract_metrics.py`; автоматической оценки смысла нет | — |
