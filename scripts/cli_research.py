@@ -5,6 +5,7 @@ CLI tool for running autonomous research tasks using the ResearchRunner service.
 
 import argparse
 import asyncio
+import dataclasses
 import json
 import os
 import re
@@ -101,6 +102,8 @@ async def run_cli() -> None:
         run_id=run_id,
     )
 
+    print(f"🆔 run_id: {run_id}")
+
     if store:
         try:
             run_rec = RunRecord(
@@ -108,7 +111,7 @@ async def run_cli() -> None:
                 user_id=req.user_id,
                 chat_id=req.chat_id,
                 status_msg_id=req.status_msg_id,
-                request=req,
+                request=dataclasses.asdict(req),
                 status=RunStatus.RUNNING,
                 stage=Stage.IDLE,
                 created_at=datetime.utcnow(),
