@@ -161,6 +161,15 @@ config:
   maxConcurrentRuns: "1"
   minReportChars: "500"
   reportLanguage: "english"
+  # Core knobs, explicit copies of the effective upstream defaults (MP-72): changing a value changes reports.
+  # Source of truth for each default: plans/01-wave-0-measurement.md, journal 2026-10-15.
+  maxIterations: "4"
+  maxSearchResultsPerQuery: "5"
+  similarityThreshold: "0.35"
+  curateSources: "false"
+  temperature: "0.4"
+  # Not read by the core yet (tavily_search.py hardcodes "basic"); becomes live in MP-10.
+  tavilySearchDepth: "basic"
 
 # ------------------------------------------------------------------------------
 # Sensitive Secrets (Secret) - Override via values-local.yaml or --set
