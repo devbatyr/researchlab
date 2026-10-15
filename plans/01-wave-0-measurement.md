@@ -140,3 +140,57 @@ E6 — тема вне примеров профиля Systems: нужна, чт
 | Дата | Кто | Запись |
 |---|---|---|
 | 2026-10-15 | мозг проекта | Волна открыта. |
+| 2026-10-15 | рабочий агент | Шаг 0: реорганизация планов уже была в `master` (`0b9c103 update docs`, дерево чистое) — отдельный коммит не нужен, не создавался. Ветка `feat/mp-wave-0` от `0b9c103`. |
+| 2026-10-15 | рабочий агент | **MP-72** — коммит `041f2c2`. В `values.yaml` (секция `config`), `configmap.yaml`, `.env.example` добавлены `MAX_ITERATIONS=4`, `MAX_SEARCH_RESULTS_PER_QUERY=5`, `SIMILARITY_THRESHOLD=0.35`, `CURATE_SOURCES=false`, `TEMPERATURE=0.4`, `TAVILY_SEARCH_DEPTH=basic` (с пометкой «не читается ядром, MP-10»). Все значения проверены по коду образа `0.3.6` (раздел 3.1), ни одного расхождения со значениями плана, но есть два уточнения: `SIMILARITY_THRESHOLD` из env читает только `compression.py`, а 0.42 из конфига ядра не используется нигде; `TEMPERATURE` не влияет на писателя. `helm template` проходит. Проверка неизменности: `Config` и `ContextCompressor` в образе с env без новых ключей и с ними дают те же эффективные значения (раздел 3.1); дампы MP-04 с новыми ключами и без них побайтно совпадают (`diff -r`, дата заморожена). Деплой не делался. |
+| 2026-10-15 | рабочий агент | **MP-04** — коммит `c7e9d03`. `scripts/prompt_render.py` (библиотека), `scripts/dump_prompts.py` (CLI), `telegram_bot/tests/test_prompt_render.py` (16 тестов чистой логики). Рендер идёт внутри образа с тегом из `values.yaml` (`localhost:5000/researchlab/gpt-researcher:0.3.6`): настоящий патченый `GPTResearcher` с заглушками вместо поиска и подменённым `create_chat_completion`; профиль и директивы — через `get_profile` → `ResearchRequest.to_gptr_payload` → `headers`, как в `runner.py`. Тексты промптов в скрипты не копировались. Baseline: 18 дампов в `outputs/prompt-dumps/baseline/` (+ `INDEX.md`), сгенерированы при `git c7e9d03`. Каталог `outputs/` в `.gitignore`, в git дампов нет — ревьюер читает с диска или перегенерирует: `scripts/dump_prompts.py --label baseline --baseline --date 2026-10-15`. Размеры и число подзапросов — раздел 3.2. |
+| 2026-10-15 | рабочий агент | Тесты: `make test` теперь монтирует `scripts/` и `helm/` в тестовый образ (контекст его сборки — только `telegram_bot/`); так же в `scripts/test.sh`. Один из тестов сверяет `camel_to_env` с реальным `configmap.yaml`. `make` на машине не установлен — команды из Makefile выполнены напрямую (хвосты вывода в отчёте). |
+| 2026-10-15 | рабочий агент | Расхождения с планом: (1) температура писателя — 0.35, а не 0.25 (раздел 3.3); (2) в промпте подзапросов `generate_search_queries_prompt` запрашивается ровно 4 запроса — подтверждено дампом; итог в `conduct_research` = 4 + исходная тема (патч 4b), для Hardware +2 pinned = 7; (3) в образе две копии `gpt_researcher` (раздел 3.3); (4) введение, заключение, черновые заголовки и подтемы получают только роль агента, без `report_instructions` — см. столбец «вызовы» дампа detailed. Остальное — в `backlog.md`. |
+
+### 3.1 MP-72: фактические дефолты ядра (образ `0.3.6`, файлы внутри образа)
+
+| Ключ | План | Факт | Где | Как читается |
+|---|---|---|---|---|
+| `MAX_ITERATIONS` | 4 | 4 | `gpt_researcher/config/variables/default.py:22` | `Config._set_attributes` (`config.py:32`): env → `int`; `query_processing.py:58` `cfg.max_iterations or 3` → `prompts.py:43` «Write 4 google search queries». Дамп: запрашивается 4 |
+| `MAX_SEARCH_RESULTS_PER_QUERY` | 5 | 5 | `default.py:18` | env → `int`; читает `skills/researcher.py:529` |
+| `SIMILARITY_THRESHOLD` | 0.35 | **эффективно 0.35**; в конфиге ядра 0.42 | `context/compression.py:44` (`os.environ.get("SIMILARITY_THRESHOLD", 0.35)`); `default.py:6` (0.42) | `ContextCompressor` читает env **напрямую** и без приведения типа: с env получается строка `'0.35'`, `EmbeddingsFilter` (pydantic 2.10.6) приводит её к `float 0.35` (проверено в образе). `Config.similarity_threshold` (0.42, с env — 0.35) не читается ни одним местом кода → значение 0.42 мёртвое. Явное `0.35` поведения не меняет. `WrittenContentCompressor` использует свой порог 0.5 (`context_manager.py:62`) |
+| `CURATE_SOURCES` | false | False | `default.py:14` | env `"false"` → `bool` через `lower() in ("true","1","yes","on")`; читает `skills/researcher.py:155` |
+| `TEMPERATURE` | 0.4 | 0.4 | `default.py:16` | env → `float`. Читают только `utils/llm.py:118,122` (подтемы) и `query_processing.py:100` (запасной путь подзапросов, патч 5e). **Писатель и подзапросы его не используют** |
+| `TAVILY_SEARCH_DEPTH` | basic | не читается | `retrievers/tavily/tavily_search.py:106` — `search_depth="basic"` жёстко | ключа нет в `DEFAULT_CONFIG`, `Config` его игнорирует; станет живым в MP-10 |
+| `SCRAPER` | bs | bs (уже задан) | — | без изменений |
+
+Проверка в образе (`Config(None)` + `ContextCompressor` + `EmbeddingsFilter`): без новых ключей `max_iterations=4, max_search_results_per_query=5, similarity_threshold=0.42 (не используется), curate_sources=False, temperature=0.4`, порог сжатия `0.35 float`; с новыми — те же значения, кроме неиспользуемого `Config.similarity_threshold` (0.35), порог сжатия `'0.35'` → `0.35 float`.
+
+### 3.2 MP-04: размеры baseline (символы; заглушка контекста — 128 символов)
+
+Профили и рекомендуемые тоны взяты из кода (`PROFILE_ORDER`, `recommended_tone` в YAML): systems → Analytical, hardware → Objective, local_ai → Explanatory, due_diligence → Critical, general → Analytical; тоны — `VALID_TONES`. «Сообщение отчёта» — user-сообщение вызова отчёта целиком (для detailed — вызов `subtopic_report`); «без контекста» — минус заглушка. Система в вызове отчёта — только роль агента (481 символ у systems). Число подзапросов в промпте — 4 у всех комбинаций (фактически 4 + исходная тема; Hardware +2 pinned).
+
+| Комбинация | `report_instructions` | Сообщение отчёта | Без контекста |
+|---|---|---|---|
+| systems / Analytical / research_report | 4789 | 7809 | 7681 |
+| systems / Analytical / detailed_report | 4789 | 9246 | 9118 |
+| systems / Analytical / outline_report | 4789 | 6371 | 6243 |
+| hardware / Objective / research_report | 3478 | 6489 | 6361 |
+| hardware / Objective / detailed_report | 3478 | 7926 | 7798 |
+| hardware / Objective / outline_report | 3478 | 5060 | 4932 |
+| local_ai / Explanatory / research_report | 3171 | 6140 | 6012 |
+| local_ai / Explanatory / detailed_report | 3171 | 7577 | 7449 |
+| local_ai / Explanatory / outline_report | 3171 | 4725 | 4597 |
+| due_diligence / Critical / research_report | 3076 | 6087 | 5959 |
+| due_diligence / Critical / detailed_report | 3076 | 7524 | 7396 |
+| due_diligence / Critical / outline_report | 3076 | 4646 | 4518 |
+| general / Analytical / research_report | 2847 | 5856 | 5728 |
+| general / Analytical / detailed_report | 2847 | 7293 | 7165 |
+| general / Analytical / outline_report | 2847 | 4418 | 4290 |
+| systems / Objective / research_report | 4743 | 7754 | 7626 |
+| systems / Critical / research_report | 4810 | 7833 | 7705 |
+| systems / Explanatory / research_report | 4884 | 7881 | 7753 |
+
+Вызовы `detailed_report` (systems): subqueries 2506, subtopics 2052 (без system), introduction 1350, subqueries подтемы 2666, draft_titles 1752, subtopic_report 9727, conclusion 1446 (суммарно, system+user, с заглушкой контекста). Температуры из дампа: подзапросы 0.6, подтемы 0.4 (`TEMPERATURE`), отчёт и подотчёт 0.35, введение/заключение/черновые заголовки 0.25.
+
+Ограничения дампа: начальные результаты поиска в промпте подзапросов — заглушка из пяти строк (в реальном прогоне там до 5 результатов Tavily), контекст — заглушка или `--trace`; список подтем в detailed — одна заглушка (реальных до `MAX_SUBTOPICS`), `existing_headers` и `relevant_written_contents` пусты (как у первой подтемы). Даты в промптах зашиты флагом `--date`.
+
+### 3.3 Расхождения с планом и находки
+
+- Температура писателя: `generate_report` вызывает LLM с `temperature=0.35` (`actions/report_generation.py:308,323`); 0.25 — у введения, заключения и черновых заголовков (`:65,118,206`). Раздел 1 мастер-плана («Писатель SMART, T=0.25») надо поправить; A/B температуры писателя в волне 1 потребует патча — env `TEMPERATURE` писателя не касается.
+- В образе две копии `gpt_researcher`: патченая `/usr/src/app/gpt_researcher` (в ней маркеры `researchlab-patch`) и **непатченая** `/usr/local/lib/python3.11/site-packages/gpt_researcher`. Скрипт, запущенный не из `/usr/src/app`, импортирует вторую. `prompt_render.py` ставит `/usr/src/app` первым в `sys.path` и падает, если нет маркера патча 7a.
+- Номера строк в разделе 3.1 — по файлам образа `0.3.6` (после патчей).
