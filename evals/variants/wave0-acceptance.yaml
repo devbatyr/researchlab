@@ -1,0 +1,13 @@
+# Acceptance of MP-01 (wave 0): the production writer as it is, and the same prompt with think=false.
+# Not an A/B for decision 8 (K=1): numbers only.
+variants:
+  - label: prod
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.7
+    bot_ref: null        # current checkout
+    temperature: null    # as in prod: taken from the recorded report call (0.35)
+    think: unset         # the `think` field is not sent, like in production (D-20)
+  - label: nothink
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.7
+    bot_ref: null
+    temperature: null
+    think: "false"
