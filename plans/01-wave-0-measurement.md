@@ -242,3 +242,63 @@ E6 — тема вне примеров профиля Systems: нужна, чт
 
 Мелочь, не блокирует: поле `think` в трейсе всегда `null` — после решения 8 писать фактическое значение.
 Базовые прогоны: по 2 на тему (план исправлен), CLI-баг `RecordRun` чинится в шаге 3.
+
+### Журнал: базовые прогоны E1–E6 (2026-10-15, рабочий агент)
+
+| Дата | Кто | Запись |
+|---|---|---|
+| 2026-10-15 | рабочий агент | **Починка CLI** — `960f68b`: `RunRecord.request=dataclasses.asdict(req)`, печать `run_id`. В остальных `scripts/*.py`, пишущих в `runs` (`run_telegram_research.py`, `run_final_round_stage5.py`, `import_outputs.py`), в `request` уже передаётся dict. |
+| 2026-10-15 | рабочий агент | **`run_in_bot_pod.sh`, `export_context.py`** — `fffc5f3`; `extract_metrics.py` расширен полями карточки и режимом `--table` (без нового скрипта), исправлено извлечение подзапросов со скобками (`BR[2:0]`) — `dd920c6`. Тесты: `tests/test_export_context.py` (14). |
+| 2026-10-15 | рабочий агент | **Прогоны** на ядре `0.3.7`, боте `0.6.9` (образы и деплой не менялись), последовательно через `scripts/run_in_bot_pod.sh`. Первый прогон E2 (`rjedodvf`) — проверка починки: строка в `runs` создана, `quality.max_prompt_tokens=12270`. E1–E4, E6 — по 2 прогона, E5 — 1 (последним). Контексты — `82e5cee`, `evals/contexts/` (12 файлов + `INDEX.md`), код версии образов записан как `f877b53`. |
+| 2026-10-15 | рабочий агент | **Сбой/повтор:** E3 первый прогон `wdilibov` — статус `degraded`, причина «Missing Conclusion/Summary section»; отчёт полный (ответ 13750 символов, промпт 13019 токенов, сбоев в логах ядра нет — только предупреждения скрапера по посторонним URL). Сделан один повтор `22zskrif` (completed), затем E3-b `kqyea2v4` (completed). Все три прогона E3 сохранены; `wdilibov` в таблице помечен как исходный degraded. Моя ошибка процесса: при остановке драйвера повтор уже стартовал в поде, я дал ему закончиться (`22zskrif`), лог первой попытки не сохранён отдельно — данные в `runs` и `trace.json`. Ещё одной лишней попытки не было. |
+
+### 3.5 Базовые прогоны: карточка (автоматическая часть)
+
+| E# | run_id | статус | с | символов | max_prompt_tokens | Σ eval_count | Not stated | пометки валидатора (по типам) | report.md |
+|---|---|---|---|---|---|---|---|---|---|
+| E1 | okiaxwca | completed | 153 | 14329 | 16048 | 7759 | 0 | 4 (identifier 4) | `outputs/2026-10-15/11-07_DPDK_rte_ring_ring_buffer_architecture_lock-free_okiaxwca/report.md` |
+| E1 | fgfloe6b | completed | 145 | 17083 | 14509 | 7470 | 0 | 5 (number_unit 2, identifier 3) | `outputs/2026-10-15/11-09_DPDK_rte_ring_ring_buffer_architecture_lock-free_fgfloe6b/report.md` |
+| E2 | rjedodvf | completed | 147 | 13892 | 12270 | 7690 | 0 | 7 (number_unit 4, identifier 3) | `outputs/2026-10-15/11-04_Linux_io_uring_kernel_architecture_submission_and_rjedodvf/report.md` |
+| E2 | xyjv5v55 | completed | 133 | 14374 | 15385 | 6864 | 0 | 6 (number_unit 1, identifier 5) | `outputs/2026-10-15/11-12_Linux_io_uring_kernel_architecture_submission_and_xyjv5v55/report.md` |
+| E3 | wdilibov | degraded | 137 | 14189 | 13019 | 6691 | 0 | 6 (identifier 6) | `outputs/2026-10-15/11-14_Raft_consensus_protocol_log_replication_leader_wdilibov/report.md` |
+| E3 | 22zskrif | completed | 163 | 17454 | 12626 | 8594 | 0 | 2 (identifier 2) | `outputs/2026-10-15/11-17_Raft_consensus_protocol_log_replication_leader_22zskrif/report.md` |
+| E3 | kqyea2v4 | completed | 143 | 18578 | 10371 | 7797 | 1 | 6 (number_unit 1, identifier 5) | `outputs/2026-10-15/11-20_Raft_consensus_protocol_log_replication_leader_kqyea2v4/report.md` |
+| E4 | kjfcm2cq | completed | 162 | 13292 | 17892 | 8055 | 0 | 10 (identifier 10) | `outputs/2026-10-15/11-22_STM32_hardware_SPI_controller_specification_CR1CR2_kjfcm2cq/report.md` |
+| E4 | kgftsm7s | completed | 199 | 14306 | 17511 | 9930 | 0 | 16 (identifier 16) | `outputs/2026-10-15/11-26_STM32_hardware_SPI_controller_specification_CR1CR2_kgftsm7s/report.md` |
+| E5 | p7urhfrj | completed | 1057 | 75683 | 15693 | 49166 | 0 | 16 (number_unit 2, identifier 14) | `outputs/2026-10-15/11-49_Linux_io_uring_kernel_architecture_submission_and_p7urhfrj/report.md` |
+| E6 | r6cxz6oc | completed | 161 | 17365 | 14789 | 8247 | 0 | 7 (number_unit 1, identifier 6) | `outputs/2026-10-15/11-28_PostgreSQL_WAL_internals_record_format_LSN_r6cxz6oc/report.md` |
+| E6 | bnqvuoh4 | completed | 156 | 17452 | 15032 | 8397 | 0 | 3 (identifier 3) | `outputs/2026-10-15/11-31_PostgreSQL_WAL_internals_record_format_LSN_bnqvuoh4/report.md` |
+
+«Символов» — тело отчёта без frontmatter (CLI печатает чуть больше, с баннерами). Остальные поля карточки (ASCII-доля подзапросов 1.0 во всех 12; один раздел источников — во всех 12; `truncated` — только `wdilibov`; число вызовов LLM по kind, длительности) — `scripts/extract_metrics.py --table <папки>`. Все 11 коротких прогонов: 2 вызова (`subqueries` ×1, `report` ×1), у 9 из них контекст писателя ровно 49152 символа — срезан патчем 7a (backlog). Пометки валидатора по типам: почти всё — `identifier` (общие слова `Metric`, `P99`, `Component`; у E4 — регистры I2S/SPI: `I2SCFGR`, `FRXTH`, `LSBFRST`, `CRCL`); `number_unit` — единичные.
+
+### 3.6 E5 (`p7urhfrj`): вызовы LLM и грань окна
+
+Прогон `detailed_report`: 1057 с (17.6 мин; в плане было «до ~2 ч»), отчёт 75683 символа, `completed`, `quality.max_prompt_tokens=15693`, `prompt_truncation_risk=false`, контекст в `evals/contexts/p7urhfrj.json` — 251893 символа (266 КБ), 19 вызовов.
+
+| # | kind | prompt_chars | prompt_eval_count | eval_count | duration_s | запас до окна (32768) |
+|---|---|---|---|---|---|---|
+| 1 | subqueries | 14293 | 3423 | 1219 | 22.4 | 29345 |
+| 2 | subtopics | 52688 | 14232 | 1037 | 28.6 | 18536 |
+| 3 | introduction | 50374 | 13556 | 2208 | 47.2 | 19212 |
+| 4 | subqueries (подтема 1) | 9317 | 2494 | 1391 | 25.1 | 30274 |
+| 5 | draft_titles | 43009 | 10864 | 978 | 25.4 | 21904 |
+| 6 | subtopic_report | 51018 | 12446 | 5241 | 103.7 | 20322 |
+| 7 | subqueries (подтема 2) | 9517 | 2361 | 1344 | 24.0 | 30407 |
+| 8 | draft_titles | 42457 | 11548 | 1338 | 32.5 | 21220 |
+| 9 | subtopic_report | 59118 | 15036 | 5812 | 115.9 | 17732 |
+| 10 | subqueries (подтема 3) | 14657 | 3616 | 953 | 19.9 | 29152 |
+| 11 | draft_titles | 41847 | 11388 | 1843 | 38.4 | 21380 |
+| 12 | subtopic_report | 58933 | 15167 | 6407 | 123.8 | 17601 |
+| 13 | subqueries (подтема 4) | 11566 | 2747 | 1840 | 30.3 | 30021 |
+| 14 | draft_titles | 40944 | 10764 | 1074 | 26.8 | 22004 |
+| 15 | subtopic_report | 59396 | 14760 | 6661 | 127.7 | 18008 |
+| 16 | subqueries (подтема 5) | 12877 | 3196 | 2379 | 39.6 | 29572 |
+| 17 | draft_titles | 42340 | 11289 | 1197 | 29.6 | 21479 |
+| 18 | subtopic_report | 62158 | 15693 | 4462 | 93.8 | 17075 |
+| 19 | conclusion | 50506 | 11438 | 1782 | 40.4 | 21330 |
+
+**Вывод для приёмки MP-03.** Ни один вызов не подошёл к границе `num_ctx − 1024 = 31744`: максимум 15693 токена (последний `subtopic_report`), запас ≥ 17075 токенов. Находка «контекст подтем без бюджета» подтверждена по коду — `subtopics` (52688 символов) и все пять `draft_titles` (40944–43009) идут без среза патча 7a, — но на этой теме опасности не создаёт: промпт подтем 14232 токена (≈ 3.7 символа/токен), то есть при тех же ≈ 50k символов контекста запас больше половины окна. Риск проявится при более «плотном» тексте (меньше символов на токен) или большем контексте; в E5 вообще не наблюдался. Вывод всего 49166 токенов: пять `subtopic_report` дают 28583 (58 %) и 565 с из 995 с суммарной длительности LLM-вызовов (остальные ≈ 62 с прогона — поиск и скрапинг); вызов `subtopics` — 1037 токенов.
+
+### 3.7 Размеры `evals/contexts/`
+
+Самый большой файл — `p7urhfrj.json` 265768 байт; остальные 40739–52411 байт, `INDEX.md` 2.1 КБ. Файлов > 1 МБ нет. Суммарно ≈ 0.8 МБ.
