@@ -69,7 +69,7 @@ def extract_metrics(run_dir: str):
     for ev in trace.get("events", []):
         txt = ev.get("data", {}).get("output", "")
         if "I will conduct my research based on the following queries:" in str(txt):
-            m = re.search(r"queries:\s*(\[.*?\])", str(txt))
+            m = re.search(r"queries:\s*(\[.*\])", str(txt), re.S)  # greedy: queries may contain "]" (BR[2:0])
             if m:
                 try:
                     subqueries = ast.literal_eval(m.group(1))

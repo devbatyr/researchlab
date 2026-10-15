@@ -111,3 +111,16 @@ def test_sources_heading_and_not_stated_patterns():
     text = "## References\n\n## Sources (collected automatically)\n### Conclusion\nNot stated in the collected sources; not stated in the collected sources"
     assert len(em.SOURCES_HEADING_RE.findall(text)) == 2
     assert len(em.NOT_STATED_RE.findall(text)) == 2
+
+
+def test_extract_metrics_parses_subqueries_that_contain_brackets(tmp_path):
+    import json
+
+    queries = ["STM32 SPI baud rate BR[2:0] fPCLK", "STM32 SPI timing diagrams"]
+    trace = {"events": [{"data": {"output": f"I will conduct my research based on the following queries: {queries}..."}}],
+             "content": {"sources": [], "context": ["x"], "llm_calls": [{"kind": "report", "eval_count": 5}]}}
+    (tmp_path / "trace.json").write_text(json.dumps(trace), encoding="utf-8")
+    (tmp_path / "report.md").write_text("---\nduration_seconds: 10\nquality:\n  truncated: false\n---\n# R\n\n## Sources\n", encoding="utf-8")
+    m = em.extract_metrics(str(tmp_path))
+    assert m["subqueries_count"] == 2 and m["ascii_subquery_ratio"] == 1.0
+    assert m["truncated"] is False and m["sources_sections"] == 1 and m["eval_count_total"] == 5
