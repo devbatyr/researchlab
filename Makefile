@@ -4,7 +4,7 @@ all: lint test
 
 test:
 	docker build --target test -t researchlab-telegram-bot:test telegram_bot
-	docker run --rm researchlab-telegram-bot:test pytest -v
+	docker run --rm -v $(CURDIR)/scripts:/scripts:ro -v $(CURDIR)/helm:/helm:ro researchlab-telegram-bot:test pytest -v
 
 lint:
 	docker build --target test -t researchlab-telegram-bot:test telegram_bot
