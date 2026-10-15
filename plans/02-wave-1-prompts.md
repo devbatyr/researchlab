@@ -1,0 +1,193 @@
+# Волна 1 — промпты
+
+Бывший план «Prompt Upgrade» с поправками, принятыми 2026-10-15. Цель: убрать противоречия и шум в промптах,
+дать каждому вызову LLM свои правила, ввести нумерованные источники. Ветка `feat/mp-wave-1`.
+Состояние: **ждёт приёмки волны 0.**
+
+## 0. Рамки
+
+**Можно менять:**
+- тексты в `telegram_bot/app/domain/profiles/*.yaml` и `build_universal_rules` (`profiles/__init__.py`);
+- тексты промптов, которые `scripts/patch_server_utils.py` вставляет в ядро, и какие вызовы LLM получают какие
+  директивы (новые патчи — в том же стиле `apply()` с якорем);
+- upstream-промпты `gpt_researcher/prompts.py` — через патч;
+- пост-обработку контекста в патче 7a (нумерация, MP-20) и формирование `## References` в боте (`runner.py`,
+  `grounding.ensure_sources_section`);
+- расчёт `total_words` в патче 7a (MP-32);
+- температуру писателя — только как A/B через переигрывание (решение 6);
+- тесты `test_profiles.py`, новые тесты на тексты промптов и на `References`.
+
+**Нельзя менять:** извлечение фактов в `grounding.py`, `quality.py`, UI бота, модели и `num_ctx`, ретривер,
+скрапер, бюджет контекста (`PROMPT_CONTEXT_SHARE`, `CHARS_PER_TOKEN`), фильтр C1, pinned-подзапросы, число
+подзапросов, порог сходства.
+
+**Ограничения совместимости (обязательны):**
+1. Отчёты `research_report` и `detailed_report` заканчиваются разделом `## Conclusion` (или `Summary`) — на нём
+   держится детектор обрыва.
+2. Раздел источников ровно один: `## References`, который после MP-20 строит бот. Валидатор понимает `[n]` и `[n:m]`.
+3. Каноническая фраза отсутствия данных одна: **`Not stated in the collected sources`** (дословно).
+4. Всё на английском: промпты, подзапросы, отчёт.
+5. Каждая сборка образа — новый тег; теги — в `helm/researchlab/values.yaml`.
+
+## 1. Как собирается промпт сейчас
+
+| Вызов LLM | Модель | system | user | Директивы профиля / grounding |
+|---|---|---|---|---|
+| Подзапросы (`generate_sub_queries`) | STRATEGIC | `role_prompt` + `Search Strategy & Directives` (патчи 4, 5c) | upstream `generate_search_queries_prompt` («objective opinion») | только поисковые |
+| Список подтем (detailed) | SMART | — | upstream `generate_subtopics_prompt` + анти-топология (патч 8) | нет |
+| Черновые заголовки (detailed) | SMART | `role` | upstream `generate_draft_titles_prompt` | нет |
+| Отчёт / подотчёт / план (`generate_report`) | SMART | `role_prompt` | upstream-промпт по типу + `CRITICAL ENGINEERING & REPORTING DIRECTIVES` (требования профиля → тон → 7 общих правил) + `_closed_domain` (патч 7a) | **да** |
+| Введение (detailed) | SMART | `role_prompt` | upstream `generate_report_introduction` | **нет** |
+| Заключение (detailed) | SMART | `role_prompt` | upstream `generate_report_conclusion` («implications or next steps») | **нет** |
+
+Размер `report_instructions`: 2,8–4,9 тыс. символов в зависимости от профиля и тона. Контекст подаётся как
+`Information: "{context}"`, без разделителей и номеров.
+
+## 2. Проблемы
+
+### Противоречия — главная причина выдумок у 12B без рассуждения
+
+| ID | Проблема | Где |
+|---|---|---|
+| PR-01 | «Пиши `Not stated…`» и тут же «Follow up immediately with first-principles decomposition». В systems ещё и список `ulimit`, `sysctl`, `tcp_rmem` — готовый шаблон для заполнения из памяти. Конфликтует с `_closed_domain` п.5 | `profiles/__init__.py` правило 4, `systems.yaml` (`Decomposition at OS & runtime level…`) |
+| PR-02 | Upstream: «You MUST determine your own concrete and valid opinion». Тон Objective: «Exclude all evaluative judgments» | upstream `generate_report_prompt`, `report_directive_en` Objective |
+| PR-03 | «NO FALSE BALANCE… uncompromising conclusion» против «Do NOT make conclusions beyond what sources state» | правило 3, `_closed_domain` п.5 |
+| PR-04 | «at least {total_words} words… as long as you can» против «zero fluff» и `Not stated`. При нехватке фактов модель добирает объём водой или выдумкой | upstream, правило 6 |
+| PR-05 | В hardware своя фраза: `Data is not provided in verified sources` | `hardware.yaml` |
+| PR-06 | Hardware: «Dissect **typical** hardware failure modes» против «risks ONLY if documented» | `hardware.yaml` |
+| PR-07 | APA требует автора и дату (отсюда выдуманные «(2026)»); «every url hyperlinked» против «reference list… without hyperlinks» | upstream `generate_report_prompt` |
+
+### Профильные примеры работают как безусловные директивы
+
+| ID | Проблема | Где |
+|---|---|---|
+| PR-08 | `systems` всегда тянет поиск к io_uring, epoll, jemalloc, а тон Objective — к «Linux kernel documentation, man pages», какой бы ни была тема. По ревью G4–G7 директивы про память и рантайм уводили отчёты в Kafka, Disruptor, аллокаторы | `systems.yaml` `base_subquery_guidance`, `tones.Objective.search_directive` |
+| PR-09 | Обязательные блоки, неприменимые к теме: «Mandatory comparative matrix» при одном компоненте, «SPECIFICATION PARITY» во всех профилях, «catalog of syscalls» в Objective, «timing diagrams, pinouts» в hardware (текстовая модель их не нарисует) | `systems.yaml`, `general.yaml`, правило 5, `hardware.yaml` |
+
+### Перегрузка и шум
+
+| ID | Проблема | Где |
+|---|---|---|
+| PR-10 | Запрет на топологию повторён 5 раз; пример `"Node A -> Protocol -> Node B"` внутри запрета работает как затравка | все профили, `__init__.py`, патч 8 |
+| PR-11 | Caps-lock повсюду (CATEGORICALLY, STRICTLY, MANDATORY, CRITICAL): приоритеты стираются. «Translate quotes» повторён 3 раза | везде |
+| PR-12 | Шум: «as of 2026» в каждом `role_prompt`, «exhaustive, mathematically rigorous», upstream «this is very important to my career», «handoff to a downstream Architecture Agent» | `*.yaml`, upstream, патч 8 |
+
+### Покрытие стадий
+
+| ID | Проблема | Где |
+|---|---|---|
+| PR-13 | Введение и заключение в detailed идут без grounding-правил. Заключение просит «implications or next steps» | upstream, патчи 7b/7c |
+| PR-14 | Подотчёты detailed получают все директивы целиком (матрица в каждом из 5 подразделов). Режим «План» получает директивы отчёта | патч 7a |
+| PR-15 | Подзапросы: просим 3–4 запроса и даём ~15 тем. Нет формата (длина, без кавычек и операторов), нет примера. Upstream «form an objective opinion» поиску ничего не даёт | `base_subquery_guidance`, `search_directive`, upstream |
+
+### Структура user-сообщения
+
+| ID | Проблема | Где |
+|---|---|---|
+| PR-16 | Контекст в кавычках `Information: "{context}"`, внутри свои кавычки и markdown. Граница «данные / инструкции» размыта, нумерации нет | upstream, патч 7a |
+| PR-17 | Нет скелета отчёта, финального чек-листа, примера строки «факт + ссылка» и строки `Not stated…`. С `think=false` короткий чек-лист в конце сообщения действует сильнее, чем 7 правил в середине | патч 7a |
+
+## 3. Фазы
+
+Порядок фаз обязателен. Каждая фаза — отдельные коммиты и запись в журнале. Следующая фаза — после приёмки.
+
+**Приёмка каждой фазы (общая часть):** дампы (MP-04) новой версии; переигрывание (MP-01) на контекстах E1–E6 —
+таблица «база → фаза» по золотому счёту (MP-02); 3 живых прогона (E1, E3, E4) — без регрессий по карточке прогона;
+тесты зелёные. Ревьюер читает дампы и отчёты переигрывания.
+
+### Фаза 1 — противоречия (PR-01…PR-07)
+
+- **PU-1.1** Правило 4: «Если в источниках нет значения — `Not stated in the collected sources`. Механизм объяснять
+  можно, но **любое** число, лимит, имя регистра, флага или функции — только из источников, со ссылкой».
+  Блок `Decomposition at OS & runtime level…` в systems удалить.
+- **PU-1.2** Одна каноническая фраза во всех профилях (PR-05). Тест: в собранных инструкциях нет других вариантов.
+- **PU-1.3** Hardware: «failure modes documented in the sources» вместо «typical» (PR-06).
+- **PU-1.4** Выводы: одна формулировка вместо правила 3 и `_closed_domain` п.5. «Делай прямой вывод, когда источники
+  его поддерживают; иначе — что неизвестно». Для Objective — без оценок (PR-02, PR-03).
+- **PU-1.5** Upstream `generate_report_prompt` переопределить патчем: убрать «own opinion» (для Objective); убрать
+  «career»; вместо «at least N words / as long as you can» — «Target ≈ N words. Stop when the sources are exhausted;
+  never pad», где N — из **MP-32**; цитирование — `[n]` (MP-20); APA и выдуманные авторы/даты запрещены (PR-04, PR-07).
+- **MP-32 Динамическая длина.** В патче 7a: `total_words = clamp(context_chars / 15, 700, 2500)`; при
+  `report_source=local` — по размеру документа. Приёмка: на тонком контексте (≤ 10k символов) отчёт короче и без
+  воды; на полном — прежней длины.
+- **A/B температуры писателя** (решение 6): 0.25 против 0.1–0.15 через переигрывание на E1–E6 × 2 повтора.
+  Победитель — в `values.yaml` (`TEMPERATURE`, MP-72) только если по золотому счёту не хуже и ложных пометок не больше.
+
+**Приёмка:** в дампах нет ни одной пары взаимоисключающих инструкций (ревьюер проверяет по PR-01…07); общая часть.
+
+### Фаза 2 — сжатие и отвязка профилей (PR-08…PR-12)
+
+- **PU-2.1** `build_universal_rules` ≤ 1200 символов: 5–6 пронумерованных правил, без caps-lock, запрет на топологию
+  **один раз**, без примера-затравки. Повторы в `role_prompt`, `report_requirements_en`, `base_subquery_guidance`
+  и патче 8 убрать.
+- **PU-2.2** `role_prompt`: 2–3 предложения (кто ты, что делаешь, чего не делаешь). Без «as of 2026» и «exhaustive».
+- **PU-2.3** Профильные примеры (io_uring, syscalls, jemalloc, timing diagrams) из поисковых директив **убрать
+  совсем** (поправка PU+4): оставить только классы источников («official documentation, specifications, source code,
+  reference manuals, errata»). В директивах отчёта примеры допустимы только как «e.g., when relevant to the topic».
+- **PU-2.4** «Mandatory comparative matrix» → «comparison table when the topic compares two or more components;
+  for a single component — a parameter table with values from the sources only». SPECIFICATION PARITY — только в
+  systems и hardware.
+- **PU-2.5** Бюджет: `report_instructions` ≤ 2500 символов для любой комбинации профиль × тон. Проверяется тестом.
+
+**Приёмка:** бюджеты выполнены (тест); в дампе темы E3 (Raft) и E6 (PostgreSQL WAL) в поисковых директивах нет
+io_uring/epoll/jemalloc; ревьюер не находит повторов и противоречий; общая часть.
+
+### Фаза 3 — покрытие стадий (PR-13…PR-15)
+
+- **PU-3.1** Введение и заключение: короткий блок grounding (факты только из текста отчёта и контекста, ссылки `[n]`
+  сохраняются, без новых чисел). Заключение: «main findings, limitations and open questions (what the sources do not
+  answer)» вместо «implications or next steps». Заголовок `## Conclusion` обязателен.
+- **PU-3.2** Директивы по типу отчёта: `subtopic_report` — grounding и цитирование без требования таблицы в каждом
+  подразделе; `outline_report` — только grounding и анти-топология; `research_report` — полный набор.
+- **PU-3.3** Подзапросы: формат «3–8 words, plain keywords, no quotes or operators, one aspect per query», один
+  пример, поисковые директивы профиля ≤ 400 символов, upstream «objective opinion» убрать. Число запросов не менять.
+
+**Приёмка:** дампы всех вызовов содержат нужные правила; в дампе заключения нет «next steps»; общая часть.
+
+### Фаза 4 — структура сообщения отчёта (PR-16, PR-17) и нумерация источников
+
+- **MP-20 Нумерованные источники и детерминированный `## References`** (обязательно, поправка PU+2).
+  - Патч 7a: пост-обработка строки контекста — сгруппировать чанки по URL (`Source:` в заголовке чанка), присвоить
+    номера `[1..n]` в порядке первого появления, переписать заголовок чанка как `[n] Source: <url>` (поля `Tier:` и
+    `Version:` добавит волна 2). Карта `n → URL` — в `trace.json` (`content.source_map`) через `websocket.send_json`
+    по образцу патча 10.
+  - Промпт: «Cite as `[n]` right after the fact; several sources — `[2][5]`. Do **not** write a reference list;
+    it is generated automatically».
+  - Бот (`runner.py` + `grounding.py`): удалить любой раздел источников, написанный моделью; добавить `## References`
+    из карты — сначала процитированные `[n]` с URL в порядке номеров, затем `### Other collected sources`.
+    Инвариант «ровно один раздел источников» сохраняется; `ensure_sources_section` переписывается под карту;
+    старое поведение (без карты) — запасной путь для старых трейсов.
+  - Тесты: карта из трейса, рендер `References`, удаление модельного списка, `[n]`/`[2][5]` распознаются.
+  - Приёмка: в отчёте нет авторов/годов, придуманных моделью; `References` совпадает с картой; валидатор по-прежнему
+    видит `[n]`.
+- **PU-4.1** Контекст в разделителях `<sources>…</sources>`, инструкции вне них; чанки с заголовками `[n] Source:`.
+- **PU-4.2** Скелет отчёта (заголовки по умолчанию: краткий вывод → разделы по теме → таблица параметров → пробелы
+  в источниках → `## Conclusion`). Заголовки рекомендательные; `## References` модель не пишет.
+- **PU-4.3** Финальный чек-лист в конце user-сообщения (≤ 6 пунктов): каждое число и идентификатор со ссылкой `[n]`
+  или `Not stated…`; нет разделов про интеграцию компонентов; английский; есть `## Conclusion`; список литературы
+  не писать.
+- **PU-4.4** Один короткий пример (2 строки таблицы: значение с `[n]` и `Not stated in the collected sources`).
+
+**Приёмка:** дампы; общая часть; в живых прогонах — один `## References`, построенный ботом; обрывов нет.
+
+### Фаза 5 — итоговые прогоны и приёмка волны
+
+- **PU-5.1** Сборка образов с новыми тегами, деплой, прогоны E1–E6 по 2 раза.
+- **PU-5.2** Таблица «база → после» по карточке прогона (мастер-план, раздел 6) + ручная сверка ревьюера по
+  золотым спискам.
+
+**Критерии приёмки волны:**
+1. Смысловых ошибок по ручной сверке на E1–E6 **меньше**, чем в базе; новых типов ошибок нет.
+2. Непомеченных выдуманных идентификаторов, hex и функций — 0. Помеченных валидатором — не больше, чем в базе.
+3. Чисел и лимитов без `[n]` — меньше, чем в базе.
+4. Нет разделов не по теме (Kafka и Disruptor в rte_ring, SPDK в io_uring, Raft vs Kafka ISR).
+5. В `References` нет авторов и годов, придуманных моделью; список совпадает с картой `n → URL`.
+6. Без регрессий: подзапросы 100 % ASCII, один раздел источников, `## Conclusion` на месте, обрывов нет, длина
+   ≥ `MIN_REPORT_CHARS`, длительность ≤ 1,2× базы.
+
+## 4. Журнал
+
+| Дата | Фаза | Кто | Запись |
+|---|---|---|---|
+| 2026-10-13 | — | ревьюер | План «Prompt Upgrade» открыт. |
+| 2026-10-15 | — | мозг проекта | План перенесён в волну 1 с поправками: приёмка фаз через переигрывание и золотой счёт, MP-20 обязателен, MP-32, примеры из поисковых директив убираются совсем, тема E6, A/B температуры писателя. Работы не начаты. |

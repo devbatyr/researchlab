@@ -12,7 +12,7 @@ flowchart TB
 
     subgraph NS["namespace researchlab · k3s"]
         bot["<b>telegram-bot</b><br/>Python 3.11 · aiogram 3<br/>UI, запуск прогонов,<br/>раскладка отчётов"]
-        gptr["<b>gpt-researcher</b><br/>FastAPI · GPT-Researcher<br/>+ 10 патчей researchlab<br/>планирование, поиск, синтез"]
+        gptr["<b>gpt-researcher</b><br/>FastAPI · GPT-Researcher<br/>+ патчи researchlab (1–10)<br/>планирование, поиск, синтез"]
         pg[("<b>postgres</b><br/>PostgreSQL 16<br/>user_prefs, runs")]
     end
 

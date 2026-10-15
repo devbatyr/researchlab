@@ -19,7 +19,7 @@ classDiagram
         +run_idle_timeout_s: float = 1800
         +run_total_timeout_s: float = 14400
         +min_report_chars: int = 500
-        +status_edit_min_interval_s: float = 4
+        +status_edit_min_interval_s: float = 30
         +preview_max_chars: int = 3500
     }
 
@@ -57,6 +57,8 @@ classDiagram
         +organized_files: dict
         +duration_s: float
         +report_chars: int
+        +grounding: dict
+        +quality: dict
     }
 
     class Stage {
@@ -145,10 +147,13 @@ classDiagram
 | `services/artifacts.py` | `organize_research_task(query, file_paths, outputs_dir, run_id)` | Переносит файлы ядра в каталог прогона, не перезаписывает существующие |
 | `services/artifacts.py` | `update_catalog(outputs_dir)` | Пересобирает `outputs/CATALOG.md` |
 | `services/quality.py` | `check_report_quality(text, min_chars)` | Пустой или короче 500 символов — ошибка |
+| `services/quality.py` | `check_report_truncated(text)` | Нет раздела `Conclusion`/`Summary` или оборвана последняя строка до источников → `quality.truncated`, статус `degraded` |
+| `services/runner.py` | `format_yaml_metadata(...)` | YAML-frontmatter отчёта: тема, профиль, тон, модели, источники, длительность, `grounding`, `quality` |
+| `domain/grounding.py` | `verify_grounding(report, context_chunks)`, `annotate_report_with_grounding(...)`, `ensure_sources_section(report, sources)`, `count_cjk_fragments(text)` | Проверка фактов по контексту писателя из `trace.json`, пометки `⚠️[not found in sources]` и баннер, единственный раздел источников, счётчик CJK как метрика |
 | `services/delivery.py` | `escape_html`, `clip`, `extract_summary`, `markdown_to_telegram_html`, `split_telegram_message` | Безопасный HTML для Telegram, извлечение заключения, конвертер Markdown, разбивка |
 | `domain/heuristics.py` | `check_system_design`, `check_multi_topic` | Проверка запроса на синтез архитектуры и разбиение на несколько исследований (P16) |
 | `domain/profiles/` | `get_profile(id, language, tone)`, `get_all_profiles()`, `build_universal_rules(language, tone)` | Загрузка YAML-профилей, объединение базовых директив с директивами выбранного тона, генерация английских инженерных правил (E2) |
-| `domain/language.py` | `detect_language(text)` | Вспомогательное определение языка (отчёты формируются на английском, `REPORT_LANGUAGE=english`) |
+| `domain/language.py` | `detect_language(text)` | Определение кириллицы в теме — только для предупреждения в конфигураторе; язык отчёта всегда `REPORT_LANGUAGE=english` |
 
 ## 4.2 База данных (миграция `0001_initial_schema`)
 
@@ -175,8 +180,8 @@ erDiagram
         TIMESTAMPTZ finished_at
         JSONB sources "список URL"
         INT report_chars
-        JSONB artifacts "md/pdf/docx/json → путь"
-        JSONB quality
+        JSONB artifacts "md/json → путь, относительно outputs/"
+        JSONB quality "passed, truncated, grounding{rate, counts}"
         TEXT error
     }
     user_prefs ||--o{ runs : "user_id (логическая связь, без FK)"
