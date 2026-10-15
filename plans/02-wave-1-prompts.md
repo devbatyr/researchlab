@@ -214,3 +214,121 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-13 | — | ревьюер | План «Prompt Upgrade» открыт. |
 | 2026-10-15 | — | мозг проекта | План перенесён в волну 1 с поправками: приёмка фаз через переигрывание и золотой счёт, MP-20 обязателен, MP-32, примеры из поисковых директив убираются совсем, тема E6, A/B температуры писателя. Работы не начаты. |
 | 2026-10-15 | — | ревьюер | Волна открыта после слияния волны 0. Добавлена фаза 0 (A/B рассуждения, решение 8) с правилом решения; температура писателя в A/B исправлена на 0.35. |
+| 2026-10-15 | 0 | рабочий агент | **PU-0.1** `2995f56`: `replay_writer.py --stream` (`stream=true` + `"tools": []`, content и thinking собираются из чанков раздельно, счётчики — из финального чанка `done=true`; без флага поведение прежнее; ожидание свободного GPU теперь и перед каждым вызовом Ollama). Тесты (25 в `test_replay_writer.py`): сборка из чанков (обычный, только thinking, без финального чанка, пустой), счётчики, тело запроса. Живая проверка на Ollama: `think` не задан — 97 символов `thinking`, 35 токенов на «OK.»; `think=false` — 0 и 3. **PU-0.2** `cddf92d`: `evals/variants/wave1-ph0-think.yaml`; матрица 5 контекстов × `prod`/`nothink` × K=3 с `--stream`, метка `wave1-ph0-think`, 30 вызовов, **общее время 43.1 мин**, ожиданий свободного GPU в логе нет (живых прогонов не было). **PU-0.3** — подраздел «Фаза 0: результаты» ниже. Выводов «кто лучше» здесь нет: решение принимает ревьюер после ручной сверки (PU-0.4). |
+
+### Фаза 0: результаты
+
+Матрица: контексты E1 `okiaxwca`, E2 `xyjv5v55`, E3 `22zskrif`, E4 `kgftsm7s`, E6 `r6cxz6oc` × `prod` (образ 0.3.7, `think` не передаётся, температура 0.35 из записи прода) и `nothink` (`think=false`) × K=3, `stream=true`. Промпты одинаковы по размеру и `prompt_eval_count` (отклонение 0 для `prod` против живых прогонов, +2 токена у `nothink`, причина не выяснялась). Данные — `outputs/replay/wave1-ph0-think/` (вне git; `SUMMARY.md`, у каждого вызова `report.md` и `meta.json`). Тот же `SUMMARY.md` целиком:
+
+Матрица: 30 вызовов (stream=true), общее время 43.1 мин.
+
+| E# | run_id | вариант | k | prompt, симв. | prompt_eval_count | eval_count | thinking, симв. | с | отчёт, симв. | truncated | пометки валидатора | must_mention % | нарушения (шаблонов) | off_topic |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | okiaxwca | prod | 1 | 57322 | 16048 | 4666 | 5379 | 91.9 | 12161 | False | 5 | 75.0 | 0 | 0 |
+| E1 | okiaxwca | prod | 2 | 57322 | 16048 | 5455 | 6710 | 93.2 | 14018 | False | 9 | 66.7 | 0 | 0 |
+| E1 | okiaxwca | prod | 3 | 57322 | 16048 | 6673 | 8310 | 107.1 | 15632 | False | 6 | 75.0 | 0 | 0 |
+| E1 | okiaxwca | nothink | 1 | 57322 | 16050 | 3193 | 0 | 69.0 | 12099 | False | 13 | 83.3 | 0 | 0 |
+| E1 | okiaxwca | nothink | 2 | 57322 | 16050 | 3134 | 0 | 51.0 | 11194 | False | 3 | 83.3 | 0 | 0 |
+| E1 | okiaxwca | nothink | 3 | 57322 | 16050 | 3457 | 0 | 57.7 | 12435 | False | 3 | 83.3 | 0 | 0 |
+| E2 | xyjv5v55 | prod | 1 | 57314 | 15385 | 5928 | 8486 | 110.9 | 13698 | False | 2 | 33.3 | 0 | 0 |
+| E2 | xyjv5v55 | prod | 2 | 57314 | 15385 | 5322 | 6665 | 89.6 | 13371 | False | 3 | 40.0 | 1 | 0 |
+| E2 | xyjv5v55 | prod | 3 | 57314 | 15385 | 6544 | 7168 | 108.0 | 17423 | False | 4 | 40.0 | 0 | 0 |
+| E2 | xyjv5v55 | nothink | 1 | 57314 | 15387 | 3498 | 0 | 70.4 | 12642 | False | 2 | 33.3 | 1 | 0 |
+| E2 | xyjv5v55 | nothink | 2 | 57314 | 15387 | 2935 | 0 | 47.9 | 11047 | False | 4 | 33.3 | 0 | 0 |
+| E2 | xyjv5v55 | nothink | 3 | 57314 | 15387 | 3574 | 0 | 58.5 | 13430 | True | 3 | 33.3 | 1 | 0 |
+| E3 | 22zskrif | prod | 1 | 57303 | 12626 | 7743 | 10588 | 141.3 | 19684 | False | 8 | 40.0 | 0 | 2 |
+| E3 | 22zskrif | prod | 2 | 57303 | 12626 | 6675 | 7428 | 107.2 | 18426 | False | 4 | 33.3 | 1 | 2 |
+| E3 | 22zskrif | prod | 3 | 57303 | 12626 | 6622 | 9256 | 111.1 | 17195 | False | 8 | 20.0 | 0 | 2 |
+| E3 | 22zskrif | nothink | 1 | 57303 | 12628 | 3528 | 0 | 69.2 | 13921 | False | 0 | 26.7 | 0 | 1 |
+| E3 | 22zskrif | nothink | 2 | 57303 | 12628 | 3526 | 0 | 54.9 | 13286 | False | 4 | 26.7 | 0 | 1 |
+| E3 | 22zskrif | nothink | 3 | 57303 | 12628 | 3193 | 0 | 51.3 | 12159 | False | 1 | 20.0 | 0 | 1 |
+| E4 | kgftsm7s | prod | 1 | 55929 | 17511 | 6396 | 6689 | 122.2 | 15345 | False | 13 | 59.1 | 2 | 0 |
+| E4 | kgftsm7s | prod | 2 | 55929 | 17511 | 8042 | 13026 | 131.0 | 12983 | False | 18 | 72.7 | 2 | 0 |
+| E4 | kgftsm7s | prod | 3 | 55929 | 17511 | 7111 | 8167 | 115.4 | 14355 | False | 18 | 72.7 | 2 | 0 |
+| E4 | kgftsm7s | nothink | 1 | 55929 | 17513 | 3009 | 0 | 63.3 | 9528 | False | 3 | 50.0 | 1 | 0 |
+| E4 | kgftsm7s | nothink | 2 | 55929 | 17513 | 3501 | 0 | 55.3 | 11236 | False | 16 | 86.4 | 2 | 0 |
+| E4 | kgftsm7s | nothink | 3 | 55929 | 17513 | 3048 | 0 | 50.9 | 10535 | False | 12 | 77.3 | 1 | 0 |
+| E6 | r6cxz6oc | prod | 1 | 57301 | 14789 | 9014 | 13096 | 162.5 | 18569 | False | 5 | 50.0 | 1 | 2 |
+| E6 | r6cxz6oc | prod | 2 | 57301 | 14789 | 5390 | 5810 | 90.6 | 13982 | False | 1 | 50.0 | 2 | 0 |
+| E6 | r6cxz6oc | prod | 3 | 57301 | 14789 | 7047 | 10474 | 115.3 | 13869 | False | 5 | 25.0 | 0 | 0 |
+| E6 | r6cxz6oc | nothink | 1 | 57301 | 14791 | 3098 | 0 | 65.6 | 11662 | False | 4 | 41.7 | 2 | 1 |
+| E6 | r6cxz6oc | nothink | 2 | 57301 | 14791 | 3119 | 0 | 52.4 | 11322 | False | 6 | 50.0 | 1 | 1 |
+| E6 | r6cxz6oc | nothink | 3 | 57301 | 14791 | 3409 | 0 | 56.3 | 12813 | False | 4 | 41.7 | 1 | 0 |
+
+## Сводка по вариантам (среднее ± разброс)
+
+### nothink (think=false, n=15)
+
+| метрика | значение |
+|---|---|
+| prompt_chars | 57033.8 ± 552.5 (min 55929, max 57322, n=15) |
+| prompt_eval_count | 15273.8 ± 1603.9 (min 12628, max 17513, n=15) |
+| eval_count | 3281.5 ± 215.2 (min 2935, max 3574, n=15) |
+| thinking_chars | 0.0 ± 0.0 (min 0, max 0, n=15) |
+| duration_s | 58.2 ± 7.2 (min 47.9, max 70.4, n=15) |
+| report_chars | 11953.9 ± 1143.9 (min 9528, max 13921, n=15) |
+| ungrounded | 5.2 ± 4.5 (min 0, max 16, n=15) |
+| must_mention_pct | 51.4 ± 23.6 (min 20, max 86.4, n=15) |
+| nc_patterns | 0.7 ± 0.7 (min 0, max 2, n=15) |
+| off_topic_sections | 0.3 ± 0.5 (min 0, max 1, n=15) |
+| truncated (шт.) | 1 из 15 |
+| пустых content | 0 из 15 (0.0 %) |
+
+### prod (think=unset, n=15)
+
+| метрика | значение |
+|---|---|
+| prompt_chars | 57033.8 ± 552.5 (min 55929, max 57322, n=15) |
+| prompt_eval_count | 15271.8 ± 1603.9 (min 12626, max 17511, n=15) |
+| eval_count | 6575.2 ± 1105.2 (min 4666, max 9014, n=15) |
+| thinking_chars | 8483.5 ± 2314.2 (min 5379, max 13096, n=15) |
+| duration_s | 113.2 ± 19.4 (min 89.6, max 162.5, n=15) |
+| report_chars | 15380.7 ± 2245.3 (min 12161, max 19684, n=15) |
+| ungrounded | 7.3 ± 5.1 (min 1, max 18, n=15) |
+| must_mention_pct | 50.2 ± 18.3 (min 20, max 75, n=15) |
+| nc_patterns | 0.7 ± 0.9 (min 0, max 2, n=15) |
+| off_topic_sections | 0.5 ± 0.9 (min 0, max 2, n=15) |
+| truncated (шт.) | 0 из 15 |
+| пустых content | 0 из 15 (0.0 %) |
+
+#### Правило решения (значения; пункт 4 — ждёт ревьюера)
+
+Правило из раздела «Фаза 0» плана, значения посчитаны по всем 15 вызовам каждого варианта.
+
+| № | Условие «`nothink` выигрывает, если…» | `prod` | `nothink` | Порог соблюдён |
+|---|---|---|---|---|
+| 1 | пустых `content` не больше, чем у `prod` | 0 из 15 | 0 из 15 | да (0 ≤ 0) |
+| 2 | среднее `must_mention` не ниже `prod` более чем на 5 п.п. | 50.19 % | 51.35 % | да (разница +1.16 п.п.) |
+| 3 | нарушений `must_not_claim` не больше | 11 срабатываний шаблонов (14 вхождений) | 10 срабатываний шаблонов (11 вхождений) | да (10 ≤ 11; 11 ≤ 14) |
+| 4 | смысловых ошибок по ручной сверке не больше (сумма по 10 парам) | ждёт ревьюера | ждёт ревьюера | — |
+
+Нарушения `must_not_claim` по контекстам (срабатываний шаблонов, `prod` / `nothink`): E1 0 / 0, E2 1 / 2, E3 1 / 0, E4 6 / 4, E6 3 / 4. Покрытие `must_mention` по контекстам (среднее по k, %, `prod` / `nothink`): E1 72.2 / 83.3, E2 37.8 / 33.3, E3 31.1 / 24.5, E4 68.2 / 71.2, E6 41.7 / 44.5.
+
+Прочие измеренные величины (не входят в правило, приводятся как есть): время одного вызова 113.2 ± 19.4 с (`prod`) и 58.2 ± 7.2 с (`nothink`); `eval_count` 6575 ± 1105 и 3282 ± 215; длина отчёта 15381 ± 2245 и 11954 ± 1144 символов; `thinking` 8484 ± 2314 символов у `prod`, 0 у `nothink`; `truncated` 0 из 15 и 1 из 15 (E2 k3 `nothink`); сумма пометок валидатора 109 и 78; сумма разделов `off_topic` 8 и 5. Для справки: в приёмке MP-01 (K=1, `stream=false`) пустой `content` дал 1 вызов из 5 в `prod` (E1); в этой матрице при `stream=true` — 0 из 15.
+
+#### Вход ручной сверки (PU-0.4): 20 отчётов, k1 и k2 обоих вариантов
+
+| E# | run_id | вариант | k | report.md |
+|---|---|---|---|---|
+| E1 | okiaxwca | prod | k1 | `outputs/replay/wave1-ph0-think/okiaxwca__prod__k1/report.md` |
+| E1 | okiaxwca | prod | k2 | `outputs/replay/wave1-ph0-think/okiaxwca__prod__k2/report.md` |
+| E1 | okiaxwca | nothink | k1 | `outputs/replay/wave1-ph0-think/okiaxwca__nothink__k1/report.md` |
+| E1 | okiaxwca | nothink | k2 | `outputs/replay/wave1-ph0-think/okiaxwca__nothink__k2/report.md` |
+| E2 | xyjv5v55 | prod | k1 | `outputs/replay/wave1-ph0-think/xyjv5v55__prod__k1/report.md` |
+| E2 | xyjv5v55 | prod | k2 | `outputs/replay/wave1-ph0-think/xyjv5v55__prod__k2/report.md` |
+| E2 | xyjv5v55 | nothink | k1 | `outputs/replay/wave1-ph0-think/xyjv5v55__nothink__k1/report.md` |
+| E2 | xyjv5v55 | nothink | k2 | `outputs/replay/wave1-ph0-think/xyjv5v55__nothink__k2/report.md` |
+| E3 | 22zskrif | prod | k1 | `outputs/replay/wave1-ph0-think/22zskrif__prod__k1/report.md` |
+| E3 | 22zskrif | prod | k2 | `outputs/replay/wave1-ph0-think/22zskrif__prod__k2/report.md` |
+| E3 | 22zskrif | nothink | k1 | `outputs/replay/wave1-ph0-think/22zskrif__nothink__k1/report.md` |
+| E3 | 22zskrif | nothink | k2 | `outputs/replay/wave1-ph0-think/22zskrif__nothink__k2/report.md` |
+| E4 | kgftsm7s | prod | k1 | `outputs/replay/wave1-ph0-think/kgftsm7s__prod__k1/report.md` |
+| E4 | kgftsm7s | prod | k2 | `outputs/replay/wave1-ph0-think/kgftsm7s__prod__k2/report.md` |
+| E4 | kgftsm7s | nothink | k1 | `outputs/replay/wave1-ph0-think/kgftsm7s__nothink__k1/report.md` |
+| E4 | kgftsm7s | nothink | k2 | `outputs/replay/wave1-ph0-think/kgftsm7s__nothink__k2/report.md` |
+| E6 | r6cxz6oc | prod | k1 | `outputs/replay/wave1-ph0-think/r6cxz6oc__prod__k1/report.md` |
+| E6 | r6cxz6oc | prod | k2 | `outputs/replay/wave1-ph0-think/r6cxz6oc__prod__k2/report.md` |
+| E6 | r6cxz6oc | nothink | k1 | `outputs/replay/wave1-ph0-think/r6cxz6oc__nothink__k1/report.md` |
+| E6 | r6cxz6oc | nothink | k2 | `outputs/replay/wave1-ph0-think/r6cxz6oc__nothink__k2/report.md` |
+
+Файлы вне git (каталог `outputs/` игнорируется); воспроизведение — `scripts/replay_writer.py --variants evals/variants/wave1-ph0-think.yaml --contexts evals/contexts/{okiaxwca,xyjv5v55,22zskrif,kgftsm7s,r6cxz6oc}.json --repeats 3 --stream --label wave1-ph0-think` (отчёты при повторе будут другими: температура 0.35, `seed` не фиксируется).
