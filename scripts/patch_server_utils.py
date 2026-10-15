@@ -781,5 +781,227 @@ su_new_10 = """    async def send_json(self, data: Dict[str, Any]) -> None:
         logger.debug(f"Log entry written to: {self.log_file}")"""
 apply(su_path, "patch_10_logs_handler_context_capture", su_old_10, su_new_10)
 
+# 11. MP-03: trace every LLM call into trace.json -> content.llm_calls[].
+#     The caller sets the call kind through a contextvar (decorator), the provider and the direct LangChain
+#     chain of construct_subtopics attach a callback that reads timing and Ollama response_metadata. Records go to the
+#     CustomLogsHandler of the run (contextvar set in its __init__) through its existing send_json path.
+#     Tracing never changes a prompt and never raises: every step is wrapped in try/except with a log line.
+
+# 11a. helpers in llm_provider/generic/base.py
+base_old_11a = "class GenericLLMProvider:\n"
+base_new_11a = r'''import contextvars as _cv
+import functools as _ft
+import logging as _logging
+import time as _time
+from datetime import datetime as _dt
+from datetime import timezone as _tz
+
+from langchain_core.callbacks import BaseCallbackHandler as _BaseCb
+
+_LLM_KIND = _cv.ContextVar("researchlab_llm_kind", default="other")
+_TRACE_SINK = _cv.ContextVar("researchlab_trace_sink", default=None)
+_TRACE_HANDLERS = _cv.ContextVar("researchlab_trace_handlers", default=None)
+_trace_log = _logging.getLogger("researchlab.trace")
+
+
+def kind_by_report_type(args, kwargs):
+    rt = kwargs.get("report_type")
+    if rt is None and len(args) > 3:
+        rt = args[3]
+    return "subtopic_report" if rt == "subtopic_report" else "report"
+
+
+def _messages_chars(messages):
+    total = 0
+    for m in messages or []:
+        c = m.get("content") if isinstance(m, dict) else getattr(m, "content", "")
+        total += len(c) if isinstance(c, str) else len(str(c))
+    return total
+
+
+class _TraceCallback(_BaseCb):
+    raise_error = False
+
+    def __init__(self, kind, llm):
+        self.kind = kind
+        self.llm = llm
+        self.records = []
+        self._open = None
+
+    def on_chat_model_start(self, serialized, messages, **kwargs):
+        try:
+            flat = [m for batch in messages for m in batch]
+            self._open = {
+                "t0": _time.monotonic(),
+                "started_at": _dt.now(_tz.utc).isoformat(timespec="seconds"),
+                "prompt_chars": _messages_chars(flat),
+                "params": kwargs.get("invocation_params") or {},
+            }
+        except Exception as e:
+            _trace_log.warning("llm trace: start failed: %r", e)
+
+    def on_llm_end(self, response, **kwargs):
+        try:
+            meta, text = {}, ""
+            if response.generations and response.generations[0]:
+                gen = response.generations[0][0]
+                meta = dict(getattr(getattr(gen, "message", None), "response_metadata", None) or {})
+                text = getattr(gen, "text", "") or ""
+            self._close(text, meta, None)
+        except Exception as e:
+            _trace_log.warning("llm trace: end failed: %r", e)
+
+    def on_llm_error(self, error, **kwargs):
+        try:
+            self._close("", {}, repr(error)[:300])
+        except Exception as e:
+            _trace_log.warning("llm trace: error hook failed: %r", e)
+
+    def _close(self, text, meta, error):
+        opened, self._open = self._open, None
+        if opened is None:
+            return
+        rec = {
+            "kind": self.kind,
+            "model": getattr(self.llm, "model", None),
+            "prompt_chars": opened["prompt_chars"],
+            "response_chars": len(text),
+            "duration_s": round(_time.monotonic() - opened["t0"], 3),
+            "prompt_eval_count": meta.get("prompt_eval_count"),
+            "eval_count": meta.get("eval_count"),
+            "think": opened["params"].get("think"),
+            "temperature": getattr(self.llm, "temperature", None),
+            "num_ctx": getattr(self.llm, "num_ctx", None),
+            "started_at": opened["started_at"],
+        }
+        if error:
+            rec["error"] = error
+        self.records.append(rec)
+
+
+async def _flush(handlers):
+    sink = _TRACE_SINK.get()
+    for h in handlers or []:
+        try:
+            if sink is not None and h.records:
+                await sink.send_json({"llm_calls": list(h.records)})
+        except Exception as e:
+            _trace_log.warning("llm trace: write failed: %r", e)
+        h.records.clear()
+
+
+def llm_kind(kind):
+    def deco(fn):
+        @_ft.wraps(fn)
+        async def wrapper(*args, **kwargs):
+            try:
+                k = kind(args, kwargs) if callable(kind) else kind
+            except Exception:
+                k = "other"
+            t_kind = _LLM_KIND.set(k)
+            t_handlers = _TRACE_HANDLERS.set([])
+            try:
+                return await fn(*args, **kwargs)
+            finally:
+                handlers = _TRACE_HANDLERS.get()
+                _LLM_KIND.reset(t_kind)
+                _TRACE_HANDLERS.reset(t_handlers)
+                await _flush(handlers)
+        return wrapper
+    return deco
+
+
+def trace_model(llm):
+    try:
+        h = _TraceCallback(_LLM_KIND.get(), llm)
+        handlers = _TRACE_HANDLERS.get()
+        if handlers is not None:
+            handlers.append(h)
+        return llm.with_config(callbacks=[h])
+    except Exception as e:
+        _trace_log.warning("llm trace: bind failed: %r", e)
+        return llm
+
+
+class GenericLLMProvider:
+'''
+apply(base_path, "patch_11a_llm_trace_helpers", base_old_11a, base_new_11a)
+
+# 11b. wrap GenericLLMProvider.get_chat_response (patch 2b stays untouched)
+base_old_11b = "def _check_pkg(pkg: str) -> None:"
+base_new_11b = r'''_orig_get_chat_response = GenericLLMProvider.get_chat_response
+
+
+async def _traced_get_chat_response(self, messages, stream, websocket=None):
+    try:
+        base_llm = self.llm
+        handler = _TraceCallback(_LLM_KIND.get(), base_llm)
+        self.llm = base_llm.with_config(callbacks=[handler])
+    except Exception as e:
+        _trace_log.warning("llm trace: bind failed: %r", e)
+        return await _orig_get_chat_response(self, messages, stream, websocket)
+    try:
+        return await _orig_get_chat_response(self, messages, stream, websocket)
+    finally:
+        self.llm = base_llm
+        await _flush([handler])
+
+
+GenericLLMProvider.get_chat_response = _traced_get_chat_response
+
+
+def _check_pkg(pkg: str) -> None:'''
+apply(base_path, "patch_11b_llm_trace_provider", base_old_11b, base_new_11b)
+
+# 11c. kinds for the callers that go through create_chat_completion
+_kind_import = "from ..llm_provider.generic.base import llm_kind as _llm_kind"
+apply(qp_path, "patch_11c_kind_subqueries", "async def generate_sub_queries(",
+      f'{_kind_import}\n\n\n@_llm_kind("subqueries")\nasync def generate_sub_queries(')
+apply(rg_path, "patch_11d_kind_import", "from ..utils.enum import Tone",
+      "from ..utils.enum import Tone\n"
+      "from ..llm_provider.generic.base import llm_kind as _llm_kind, kind_by_report_type as _kind_by_report_type")
+apply(rg_path, "patch_11e_kind_introduction", "async def write_report_introduction(",
+      '@_llm_kind("introduction")\nasync def write_report_introduction(')
+apply(rg_path, "patch_11f_kind_conclusion", "async def write_conclusion(",
+      '@_llm_kind("conclusion")\nasync def write_conclusion(')
+apply(rg_path, "patch_11g_kind_draft_titles", "async def generate_draft_section_titles(",
+      '@_llm_kind("draft_titles")\nasync def generate_draft_section_titles(')
+apply(rg_path, "patch_11h_kind_report", "async def generate_report(",
+      "@_llm_kind(_kind_by_report_type)\nasync def generate_report(")
+
+# 11i. construct_subtopics calls a LangChain chain directly (not via get_chat_response): trace it too
+llm_path = "/usr/src/app/gpt_researcher/utils/llm.py"
+apply(llm_path, "patch_11i_subtopics_import", "from .validators import Subtopics",
+      "from .validators import Subtopics\n"
+      "from ..llm_provider.generic.base import llm_kind as _llm_kind, trace_model as _trace_model")
+apply(llm_path, "patch_11j_subtopics_kind", "async def construct_subtopics(",
+      '@_llm_kind("subtopics")\nasync def construct_subtopics(')
+apply(llm_path, "patch_11k_subtopics_model", "        model = provider.llm",
+      "        model = _trace_model(provider.llm)")
+
+# 11l. CustomLogsHandler: remember the handler of the run for the tracer and accumulate content.llm_calls
+apply(su_path, "patch_11l_sink_register", "        self.timestamp = datetime.now().isoformat()",
+      "        self.timestamp = datetime.now().isoformat()\n"
+      "        try:\n"
+      "            from gpt_researcher.llm_provider.generic.base import _TRACE_SINK\n"
+      "            _TRACE_SINK.set(self)\n"
+      "        except Exception as _e:\n"
+      "            logger.warning(f\"llm trace: sink registration failed: {_e!r}\")")
+su_old_11m = """        else:
+            # Update content section for other types of data
+            log_data['content'].update(data)
+            if self.websocket:
+                await self.websocket.send_json(data)"""
+su_new_11m = """        elif 'llm_calls' in data:
+            calls = log_data['content'].get('llm_calls') or []
+            calls.extend(data['llm_calls'])
+            log_data['content']['llm_calls'] = calls
+        else:
+            # Update content section for other types of data
+            log_data['content'].update(data)
+            if self.websocket:
+                await self.websocket.send_json(data)"""
+apply(su_path, "patch_11m_llm_calls_branch", su_old_11m, su_new_11m)
+
 print("All patches successfully processed.")
 

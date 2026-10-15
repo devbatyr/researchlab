@@ -1,0 +1,159 @@
+"""Pure logic of scripts/replay_writer.py (MP-01): variants file, matrix, Ollama request/response, SUMMARY.
+
+The render step needs the core image and the Ollama call needs a GPU; both are covered by the acceptance run.
+scripts/ is mounted at /scripts by `make test` / scripts/test.sh (next to telegram_bot/ on a host checkout).
+"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("replay_writer", ROOT / "scripts" / "replay_writer.py")
+assert _spec and _spec.loader
+rw = importlib.util.module_from_spec(_spec)
+sys.modules["replay_writer"] = rw
+_spec.loader.exec_module(rw)
+
+VARIANTS_YAML = """
+variants:
+  - label: prod
+    core_image: img:1
+    think: unset
+  - label: nothink
+    temperature: 0.2
+    think: false
+  - label: think
+    bot_ref: some/ref
+    think: "true"
+"""
+
+
+def test_parse_variants_defaults_and_yaml_booleans():
+    prod, nothink, think = rw.parse_variants(yaml.safe_load(VARIANTS_YAML))
+    assert (prod.label, prod.core_image, prod.bot_ref, prod.temperature, prod.think) == ("prod", "img:1", None, None, "unset")
+    assert nothink.think == "false" and nothink.temperature == 0.2 and nothink.core_image is None  # YAML `false` is a bool
+    assert think.think == "true" and think.bot_ref == "some/ref"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {},
+        {"variants": []},
+        {"variants": [{"label": ""}]},
+        {"variants": [{"label": "bad label"}]},
+        {"variants": [{"label": "a"}, {"label": "a"}]},
+        {"variants": [{"label": "a", "think": "maybe"}]},
+        {"variants": [{"label": "a", "temperature": "hot"}]},
+    ],
+)
+def test_parse_variants_rejects_bad_files(data):
+    with pytest.raises(ValueError):
+        rw.parse_variants(data)
+
+
+def test_build_matrix_is_contexts_times_variants_times_repeats():
+    variants = rw.parse_variants(yaml.safe_load(VARIANTS_YAML))[:2]
+    jobs = rw.build_matrix(["r1", "r2", "r3"], variants, 2)
+    assert len(jobs) == 3 * 2 * 2
+    assert jobs[0].slug == "r1__prod__k1" and jobs[-1].slug == "r3__nothink__k2"
+    assert len({j.slug for j in jobs}) == len(jobs)
+    with pytest.raises(ValueError):
+        rw.build_matrix(["r1"], variants, 0)
+
+
+def test_detailed_report_is_not_supported_in_wave_0():
+    with pytest.raises(ValueError, match="не поддерживается в волне 0"):
+        rw.check_supported({"run_id": "p7urhfrj", "report_type": "detailed_report"})
+    rw.check_supported({"run_id": "x", "report_type": "research_report"})
+
+
+def test_temperature_defaults_to_the_recorded_report_call():
+    prod = rw.Variant("prod")
+    calls = [{"kind": "subqueries", "temperature": 0.6}, {"kind": "report", "temperature": 0.35}]
+    assert rw.pick_report_call(calls)["temperature"] == 0.35
+    assert rw.effective_temperature(prod, rw.pick_report_call(calls)) == 0.35
+    assert rw.effective_temperature(rw.Variant("t", temperature=0.0), rw.pick_report_call(calls)) == 0.0  # 0 is a value
+    assert rw.effective_temperature(prod, None, fallback=0.4) == 0.4
+    assert rw.pick_report_call([]) is None and rw.pick_report_call(None) is None
+
+
+MSGS = [{"role": "system", "content": "role", "extra": "dropped"}, {"role": "user", "content": "prompt"}]
+
+
+def test_ollama_request_think_unset_sends_no_think_field():
+    body = rw.build_ollama_request("gemma4:12b", MSGS, 32768, 0.35, "unset")
+    assert body == {
+        "model": "gemma4:12b",
+        "messages": [{"role": "system", "content": "role"}, {"role": "user", "content": "prompt"}],
+        "stream": False,
+        "options": {"num_ctx": 32768, "temperature": 0.35},
+    }
+    assert "think" not in body and "num_predict" not in body["options"]
+
+
+@pytest.mark.parametrize("think,expected", [("false", False), ("true", True)])
+def test_ollama_request_think_false_and_true(think, expected):
+    body = rw.build_ollama_request("m", MSGS, 100, 0.1, think)
+    assert body["think"] is expected and body["stream"] is False
+    with pytest.raises(ValueError):
+        rw.build_ollama_request("m", MSGS, 100, 0.1, "auto")
+
+
+def test_parse_ollama_response_with_and_without_thinking_and_counters():
+    full = rw.parse_ollama_response({
+        "message": {"content": "report", "thinking": "abcde"},
+        "prompt_eval_count": 14000, "eval_count": 7000, "total_duration": 120_400_000_000,
+    })
+    assert full == {"content": "report", "thinking_chars": 5, "prompt_eval_count": 14000, "eval_count": 7000,
+                    "ollama_total_s": 120.4}
+    bare = rw.parse_ollama_response({"message": {"content": "x"}})
+    assert bare["thinking_chars"] == 0 and bare["prompt_eval_count"] is None and bare["ollama_total_s"] is None
+    assert rw.parse_ollama_response({})["content"] == ""
+
+
+def test_context_text_and_source_lines():
+    assert rw.context_text({"context": ["Source: https://a\nContent: x"]}) == "Source: https://a\nContent: x"
+    assert rw.context_text({"context": "plain"}) == "plain"
+    assert rw.source_lines("Source: https://b\nx\nSource: https://a\nSource: https://b") == ["https://a", "https://b"]
+
+
+def test_is_git_ref(tmp_path):
+    assert rw.is_git_ref("feat/x") is True
+    assert rw.is_git_ref(str(tmp_path)) is False
+    assert rw.is_git_ref(None) is False
+
+
+def _meta(variant, run_id="r1", k=1, **over):
+    base = {"experiment": "E1", "run_id": run_id, "variant": variant, "repeat": k, "think": "unset",
+            "prompt_chars": 57000, "prompt_eval_count": 14000, "eval_count": 7000, "thinking_chars": 0,
+            "duration_s": 100.0, "report_chars": 15000, "truncated": False, "ungrounded": 3,
+            "must_mention_pct": 80.0, "nc_patterns": 0, "off_topic_sections": 0}
+    base.update(over)
+    return base
+
+
+def test_mean_sd_formats_and_skips_missing():
+    assert rw._mean_sd([10, 20]) == "15.0 ± 5.0 (min 10, max 20, n=2)"
+    assert rw._mean_sd([None, 4]) == "4.0 ± 0.0 (min 4, max 4, n=1)"
+    assert rw._mean_sd([]) == "-" and rw._mean_sd([None]) == "-"
+
+
+def test_render_summary_has_row_per_job_and_stats_per_variant():
+    metas = [
+        _meta("prod", "r1", eval_count=8000, duration_s=120.0),
+        _meta("prod", "r2", eval_count=6000, duration_s=80.0, truncated=True),
+        _meta("nothink", "r1", think="false", eval_count=300, thinking_chars=0, duration_s=10.0, must_mention_pct=None),
+    ]
+    md = rw.render_summary("lbl", metas, total_s=600)
+    assert md.startswith("# Replay lbl") and "общее время 10.0 мин" in md
+    rows = [line for line in md.splitlines() if line.startswith("| E1 |")]
+    assert len(rows) == 3
+    assert "### prod (think=unset, n=2)" in md and "### nothink (think=false, n=1)" in md
+    assert "| eval_count | 7000.0 ± 1000.0 (min 6000, max 8000, n=2) |" in md
+    assert "| truncated (шт.) | 1 из 2 |" in md
+    assert "| must_mention_pct | - |" in md  # variant without a golden score

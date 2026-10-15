@@ -19,7 +19,7 @@ from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
 from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
 from .progress import apply_event
-from .quality import check_report_quality, check_report_truncated
+from .quality import add_prompt_truncation_banner, check_report_quality, check_report_truncated, extract_llm_stats
 
 logger = logging.getLogger("researchlab-runner")
 
@@ -282,6 +282,13 @@ class ResearchRunner:
                     "truncation_reasons": trunc_reasons,
                     "grounding": grounding_dict,
                 }
+                # MP-03: prompt size from the core's llm_calls trace; absent for an old core
+                llm_stats = extract_llm_stats(trace_data, self.settings.ollama_num_ctx)
+                quality_dict.update(llm_stats)
+                if llm_stats.get("prompt_truncation_risk"):
+                    report_md_content = add_prompt_truncation_banner(
+                        report_md_content, llm_stats["max_prompt_tokens"], self.settings.ollama_num_ctx
+                    )
 
                 # Prepend YAML frontmatter if not already present (only for validated reports)
                 if report_md_path and os.path.exists(report_md_path):

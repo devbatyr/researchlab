@@ -1,5 +1,5 @@
 import re
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 
 def check_report_quality(report_content: str, min_chars: int = 500) -> Tuple[bool, Optional[str]]:
@@ -70,3 +70,42 @@ def check_report_truncated(report_content: str) -> Tuple[bool, List[str]]:
 
     is_truncated = bool(reasons)
     return is_truncated, reasons
+
+
+PROMPT_MARGIN_TOKENS = 1024
+
+
+def extract_llm_stats(trace: Any, num_ctx: int) -> Dict[str, Any]:
+    """Prompt-size quality fields from trace.json -> content.llm_calls (MP-03, D-18).
+
+    Returns {} when the trace has no usable llm_calls (old core, missing metadata), so nothing is added then.
+    prompt_truncation_risk: the largest prompt came within PROMPT_MARGIN_TOKENS of num_ctx, where Ollama silently
+    drops the beginning of the prompt (the system instructions).
+    """
+    content = trace.get("content") if isinstance(trace, Mapping) else None
+    calls = content.get("llm_calls") if isinstance(content, Mapping) else None
+    if not isinstance(calls, list):
+        return {}
+    counts = [
+        c["prompt_eval_count"]
+        for c in calls
+        if isinstance(c, Mapping)
+        and isinstance(c.get("prompt_eval_count"), int)
+        and not isinstance(c.get("prompt_eval_count"), bool)
+    ]
+    if not counts:
+        return {}
+    max_tokens = max(counts)
+    return {
+        "max_prompt_tokens": max_tokens,
+        "prompt_truncation_risk": max_tokens >= num_ctx - PROMPT_MARGIN_TOKENS,
+    }
+
+
+def add_prompt_truncation_banner(report_md: str, max_prompt_tokens: int, num_ctx: int) -> str:
+    """Prepend the context-limit warning line; same style as the grounding banner lines."""
+    line = (
+        f"> ⚠️ **Warning: Prompt near context limit.** The largest LLM prompt of this run was {max_prompt_tokens} "
+        f"tokens of {num_ctx}; Ollama may have silently cut the beginning of it (the system instructions)."
+    )
+    return f"{line}\n{report_md}" if report_md.startswith("> ⚠️") else f"{line}\n\n{report_md}"

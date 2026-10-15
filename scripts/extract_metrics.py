@@ -5,6 +5,45 @@ import re
 import sys
 from urllib.parse import urlparse
 
+
+SOURCES_HEADING_RE = re.compile(
+    r"(?im)^(?:#{1,6}\s+|\*{2}\s*)(?:\d+[\.\)]\s*)?(?:Sources|References|Reference\s+List|Bibliography|Источники|Ссылки)"
+    r"(?:\s+\(collected automatically\))?\s*:?\*{0,2}\s*$"
+)
+NOT_STATED_RE = re.compile(r"Not stated in the collected sources", re.I)
+INLINE_MARK = "\u26a0\ufe0f[not found in sources]"
+NEAR_WINDOW_MARGIN = 1024  # same margin as quality.prompt_truncation_risk in the bot
+
+
+def classify_fact(fact: str) -> str:
+    """Rough type of a validator-flagged token: hex / function / number_unit / identifier."""
+    if re.fullmatch(r"0[xX][0-9A-Fa-f]+", fact):
+        return "hex"
+    if fact.endswith("()") or re.fullmatch(r"\w+\(.*\)", fact):
+        return "function"
+    if re.match(r"^[\d.,]+\s*\S*$", fact):
+        return "number_unit"
+    return "identifier"
+
+
+def llm_call_stats(calls):
+    """Per-kind counts and sums from content.llm_calls, plus calls within NEAR_WINDOW_MARGIN of num_ctx."""
+    by_kind = {}
+    near = []
+    for c in calls or []:
+        if not isinstance(c, dict):
+            continue
+        k = by_kind.setdefault(c.get("kind", "other"), {"n": 0, "eval_count": 0, "duration_s": 0.0, "max_prompt_tokens": 0})
+        k["n"] += 1
+        k["eval_count"] += c.get("eval_count") or 0
+        k["duration_s"] = round(k["duration_s"] + (c.get("duration_s") or 0.0), 1)
+        k["max_prompt_tokens"] = max(k["max_prompt_tokens"], c.get("prompt_eval_count") or 0)
+        pe, ctx = c.get("prompt_eval_count"), c.get("num_ctx")
+        if isinstance(pe, int) and isinstance(ctx, int) and pe >= ctx - NEAR_WINDOW_MARGIN:
+            near.append({"kind": c.get("kind"), "prompt_eval_count": pe, "num_ctx": ctx})
+    return by_kind, near
+
+
 def extract_metrics(run_dir: str):
     md_path = os.path.join(run_dir, "report.md")
     tr_path = os.path.join(run_dir, "trace.json")
@@ -30,7 +69,7 @@ def extract_metrics(run_dir: str):
     for ev in trace.get("events", []):
         txt = ev.get("data", {}).get("output", "")
         if "I will conduct my research based on the following queries:" in str(txt):
-            m = re.search(r"queries:\s*(\[.*?\])", str(txt))
+            m = re.search(r"queries:\s*(\[.*\])", str(txt), re.S)  # greedy: queries may contain "]" (BR[2:0])
             if m:
                 try:
                     subqueries = ast.literal_eval(m.group(1))
@@ -86,7 +125,34 @@ def extract_metrics(run_dir: str):
     has_sources_sec = bool(re.search(r"(?im)^(?:#{1,6}\s+|\*{2}\s*)(?:Sources|References|Bibliography|Источники|Ссылки)", body))
     has_inline_links = bool(re.search(r"\[.*?\]\(https?://.*?\)", body))
 
+    # --- baseline card additions (MP-03 step) ---
+    fm = re.match(r"^---\n(.*?)\n---\n", report_text, flags=re.DOTALL)
+    fm_text = fm.group(1) if fm else ""
+    m_tr = re.search(r"^\s+truncated:\s*(true|false)", fm_text, re.M)
+    m_mpt = re.search(r"^\s+max_prompt_tokens:\s*(\d+)", fm_text, re.M)
+    calls = (trace.get("content", {}) or {}).get("llm_calls") or []
+    by_kind, near_window = llm_call_stats(calls)
+    ascii_subs = [q for q in subqueries if isinstance(q, str) and q.isascii()]
+    inline_marks = body.count(INLINE_MARK)
+    fact_types = {}
+    for f in ungrounded_facts:
+        t = classify_fact(f)
+        fact_types[t] = fact_types.get(t, 0) + 1
+
     metrics = {
+        "truncated": (m_tr.group(1) == "true") if m_tr else None,
+        "sources_sections": len(SOURCES_HEADING_RE.findall(body)),
+        "ascii_subquery_ratio": round(len(ascii_subs) / len(subqueries), 2) if subqueries else None,
+        "subqueries": subqueries,
+        "llm_calls_total": len(calls),
+        "llm_calls_by_kind": by_kind,
+        "eval_count_total": sum(v["eval_count"] for v in by_kind.values()),
+        "max_prompt_tokens": max((v["max_prompt_tokens"] for v in by_kind.values()), default=None)
+        if calls else (int(m_mpt.group(1)) if m_mpt else None),
+        "near_window_calls": near_window,
+        "not_stated_count": len(NOT_STATED_RE.findall(body)),
+        "validator_inline_marks": inline_marks,
+        "validator_facts_by_type": fact_types,
         "report_path": md_path,
         "duration_s": dur,
         "duration_m": round(dur / 60, 1),
@@ -108,8 +174,28 @@ def extract_metrics(run_dir: str):
     }
     return metrics
 
+def metrics_table(run_dirs):
+    """Markdown table: one row per run directory."""
+    rows = ["| run | chars | truncated | sources sections | ASCII subqueries | duration s | max prompt tokens | "
+            "LLM calls | Σ eval_count | Not stated | validator marks (by type) |", "|" + "---|" * 11]
+    for d in run_dirs:
+        m = extract_metrics(d)
+        if not m:
+            continue
+        kinds = ", ".join(f"{k}×{v['n']}" for k, v in m["llm_calls_by_kind"].items()) or "-"
+        types = ", ".join(f"{k} {v}" for k, v in m["validator_facts_by_type"].items()) or "0"
+        rows.append(
+            f"| {os.path.basename(d.rstrip('/')).rsplit('_', 1)[-1]} | {m['chars']} | {m['truncated']} | "
+            f"{m['sources_sections']} | {m['ascii_subquery_ratio']} | {m['duration_s']} | {m['max_prompt_tokens']} | "
+            f"{kinds} | {m['eval_count_total']} | {m['not_stated_count']} | {m['ungrounded_count']} ({types}) |"
+        )
+    return "\n".join(rows)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 2 and sys.argv[1] == "--table":
+        print(metrics_table(sys.argv[2:]))
+    elif len(sys.argv) > 1:
         path = sys.argv[1]
         m = extract_metrics(path)
         print(json.dumps(m, indent=2, ensure_ascii=False))

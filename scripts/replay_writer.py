@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Replay the writer offline on saved contexts (MP-01): same input, different prompt variants, no search noise.
+
+  scripts/replay_writer.py --variants evals/variants/wave0-acceptance.yaml \\
+      --contexts evals/contexts/okiaxwca.json evals/contexts/xyjv5v55.json --repeats 1 --label try1
+
+For every context x variant x repeat:
+  1. render the final writer messages with prompt_render.render_combo inside the variant's core image (the patched
+     core, the variant's profiles; no prompt text is copied here);
+  2. POST them to Ollama /api/chat with the options ChatOllama sends in production (num_ctx, temperature; no
+     num_predict - ChatOllama ignores max_tokens; no `think` unless the variant sets it), stream=false;
+  3. post-process with the bot's own functions (quality check, truncation detector, grounding validator,
+     sources section) and score the result with score_report.py.
+Only the `report` call of research_report is replayed; detailed_report is not supported in wave 0.
+Output: outputs/replay/<label>/<run_id>__<variant>__k<i>/{report.md,meta.json} and outputs/replay/<label>/SUMMARY.md.
+
+Variant file (evals/variants/<name>.yaml):
+  variants:
+    - label: prod
+      core_image: localhost:5000/researchlab/gpt-researcher:0.3.7   # default: tag from helm values.yaml
+      bot_ref: null          # git ref or folder with profiles (a telegram_bot-like tree); default: current checkout
+      temperature: null      # default: temperature of the report call recorded in the context file (prod value)
+      think: unset           # unset (field not sent, like prod) | false | true
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import prompt_render as pr  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+REPLAY_DIR = ROOT / "outputs" / "replay"
+THINK_VALUES = ("unset", "false", "true")
+SUPPORTED_TYPES = ("research_report",)
+C_SCRIPTS, C_BOT, C_CTX, C_OUT = "/work/scripts", "/work/telegram_bot", "/ctx", "/out"
+
+
+# ---- pure logic -----------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Variant:
+    label: str
+    core_image: str | None = None
+    bot_ref: str | None = None
+    temperature: float | None = None
+    think: str = "unset"
+
+
+@dataclass(frozen=True)
+class Job:
+    run_id: str
+    variant: Variant
+    repeat: int
+
+    @property
+    def slug(self) -> str:
+        return f"{self.run_id}__{self.variant.label}__k{self.repeat}"
+
+
+def parse_variants(data: dict[str, Any]) -> list[Variant]:
+    raw = data.get("variants") if isinstance(data, dict) else None
+    if not raw:
+        raise ValueError("variants file has no `variants:` list")
+    out, seen = [], set()
+    for item in raw:
+        label = str(item.get("label", "")).strip()
+        if not label or not re.fullmatch(r"[\w.\-]+", label):
+            raise ValueError(f"variant label must be a non-empty word, got {item.get('label')!r}")
+        if label in seen:
+            raise ValueError(f"duplicate variant label {label!r}")
+        seen.add(label)
+        think = str(item.get("think", "unset")).lower()
+        if think not in THINK_VALUES:
+            raise ValueError(f"variant {label}: think must be one of {THINK_VALUES}, got {item.get('think')!r}")
+        temp = item.get("temperature")
+        if temp is not None and not isinstance(temp, (int, float)):
+            raise ValueError(f"variant {label}: temperature must be a number or null")
+        out.append(Variant(label, item.get("core_image"), item.get("bot_ref"),
+                           None if temp is None else float(temp), think))
+    return out
+
+
+def build_matrix(run_ids: list[str], variants: list[Variant], repeats: int) -> list[Job]:
+    if repeats < 1:
+        raise ValueError("repeats must be >= 1")
+    return [Job(r, v, k) for r in run_ids for v in variants for k in range(1, repeats + 1)]
+
+
+def check_supported(record: dict[str, Any]) -> None:
+    if record.get("report_type") not in SUPPORTED_TYPES:
+        raise ValueError(f"{record.get('run_id')}: report_type {record.get('report_type')!r} не поддерживается "
+                         "в волне 0 (только research_report)")
+
+
+def pick_report_call(llm_calls: list[dict[str, Any]]) -> dict[str, Any] | None:
+    return next((c for c in llm_calls or [] if c.get("kind") == "report"), None)
+
+
+def effective_temperature(variant: Variant, report_call: dict[str, Any] | None, fallback: float = 0.35) -> float:
+    if variant.temperature is not None:
+        return variant.temperature
+    if report_call and isinstance(report_call.get("temperature"), (int, float)):
+        return float(report_call["temperature"])
+    return fallback
+
+
+def build_ollama_request(model: str, messages: list[dict[str, str]], num_ctx: int, temperature: float,
+                         think: str) -> dict[str, Any]:
+    """Body of POST /api/chat. Mirrors ChatOllama 0.2.3 + ollama client (exclude_none): options hold only the
+    non-None values (num_ctx, temperature); `think` is sent only when the variant sets it."""
+    if think not in THINK_VALUES:
+        raise ValueError(f"think must be one of {THINK_VALUES}")
+    body: dict[str, Any] = {
+        "model": model,
+        "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
+        "stream": False,
+        "options": {"num_ctx": num_ctx, "temperature": temperature},
+    }
+    if think != "unset":
+        body["think"] = think == "true"
+    return body
+
+
+def parse_ollama_response(resp: dict[str, Any]) -> dict[str, Any]:
+    msg = resp.get("message") or {}
+    return {
+        "content": msg.get("content") or "",
+        "thinking_chars": len(msg.get("thinking") or ""),
+        "prompt_eval_count": resp.get("prompt_eval_count"),
+        "eval_count": resp.get("eval_count"),
+        "ollama_total_s": round(resp["total_duration"] / 1e9, 1) if resp.get("total_duration") else None,
+    }
+
+
+def context_text(record: dict[str, Any]) -> str:
+    return pr.pick_context(pr.trace_contexts({"content": {"context": record.get("context")}}))
+
+
+def source_lines(context: str) -> list[str]:
+    """Same extraction as runner.py when the trace has no sources: `Source:` lines of the context."""
+    found = {m.strip() for m in re.findall(r"^Source:\s*([^\n\r]+)", context, re.M) if m.strip()}
+    return sorted(found)
+
+
+def is_git_ref(ref: str | None) -> bool:
+    return bool(ref) and not Path(ref).expanduser().is_dir()
+
+
+def _mean_sd(vals: list[float]) -> str:
+    vals = [v for v in vals if isinstance(v, (int, float))]
+    if not vals:
+        return "-"
+    sd = statistics.pstdev(vals) if len(vals) > 1 else 0.0
+    return f"{statistics.mean(vals):.1f} ± {sd:.1f} (min {min(vals):g}, max {max(vals):g}, n={len(vals)})"
+
+
+ROW_FIELDS = ("prompt_chars", "prompt_eval_count", "eval_count", "thinking_chars", "duration_s", "report_chars",
+              "ungrounded", "must_mention_pct", "nc_patterns", "off_topic_sections")
+
+
+def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | None = None) -> str:
+    lines = [f"# Replay {label}", ""]
+    if total_s is not None:
+        lines += [f"Матрица: {len(metas)} вызовов, общее время {total_s / 60:.1f} мин.", ""]
+    lines += [
+        "| E# | run_id | вариант | k | prompt, симв. | prompt_eval_count | eval_count | thinking, симв. | с | отчёт, симв. | "
+        "truncated | пометки валидатора | must_mention % | нарушения (шаблонов) | off_topic |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for m in metas:
+        lines.append(
+            f"| {m.get('experiment', '-')} | {m['run_id']} | {m['variant']} | {m['repeat']} | {m['prompt_chars']} | "
+            f"{m['prompt_eval_count']} | {m['eval_count']} | {m['thinking_chars']} | {m['duration_s']} | "
+            f"{m['report_chars']} | {m['truncated']} | {m['ungrounded']} | {m['must_mention_pct']} | "
+            f"{m['nc_patterns']} | {m['off_topic_sections']} |"
+        )
+    lines += ["", "## Сводка по вариантам (среднее ± разброс)", ""]
+    for variant in sorted({m["variant"] for m in metas}):
+        group = [m for m in metas if m["variant"] == variant]
+        lines += [f"### {variant} (think={group[0]['think']}, n={len(group)})", "",
+                  "| метрика | значение |", "|---|---|"]
+        for f in ROW_FIELDS:
+            lines.append(f"| {f} | {_mean_sd([m[f] for m in group])} |")
+        lines.append(f"| truncated (шт.) | {sum(1 for m in group if m['truncated'])} из {len(group)} |")
+        lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+# ---- side effects: docker, Ollama, bot code, DB ----------------------------------------------------------------------
+
+
+def active_runs() -> list[str]:
+    """run_ids with status running in the cluster database (GPU is shared with live runs)."""
+    cmd = ["kubectl", "-n", "researchlab", "exec", "researchlab-postgres-0", "--", "psql", "-U", "researchlab",
+           "-d", "researchlab", "-tA", "-c", "select run_id from runs where status='running'"]
+    out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    return [x for x in out.split() if x]
+
+
+def wait_for_idle(max_wait_s: float, poll_s: float = 30.0) -> None:
+    deadline = time.monotonic() + max_wait_s
+    while True:
+        running = active_runs()
+        if not running:
+            return
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"в runs всё ещё есть активные прогоны: {running}")
+        print(f"в runs идёт прогон {running}, жду {poll_s:.0f} с…", file=sys.stderr)
+        time.sleep(poll_s)
+
+
+def materialize_bot(ref: str | None, cache: Path) -> Path:
+    """Folder with the bot tree for a variant: current checkout, a given folder, or `git archive <ref>`."""
+    if ref is None:
+        return ROOT / "telegram_bot"
+    p = Path(ref).expanduser()
+    if p.is_dir():
+        return (p / "telegram_bot") if (p / "telegram_bot" / "app").is_dir() else p
+    dest = cache / re.sub(r"[^\w.\-]", "_", ref)
+    if not dest.exists():
+        dest.mkdir(parents=True)
+        tar = subprocess.run(["git", "archive", ref, "telegram_bot"], cwd=ROOT, capture_output=True, check=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
+    return dest / "telegram_bot"
+
+
+def render_in_image(variant: Variant, records: list[dict[str, Any]], bot_dir: Path, work: Path,
+                    values: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """One docker run per variant: render the report messages of all contexts with the patched core."""
+    ctx_dir = work / "ctx"
+    ctx_dir.mkdir(parents=True, exist_ok=True)
+    for r in records:
+        (ctx_dir / f"{r['run_id']}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    out_dir = work / "out"
+    out_dir.mkdir(exist_ok=True)
+    image = variant.core_image or _dp().image_ref(values)
+    env = pr.env_from_config(values["config"])
+    env.update({"OPENAI_API_KEY": "dummy", "TAVILY_API_KEY": "dummy"})
+    cmd = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", "-w", "/tmp",
+           "-v", f"{ROOT / 'scripts'}:{C_SCRIPTS}:ro", "-v", f"{bot_dir}:{C_BOT}:ro",
+           "-v", f"{ctx_dir}:{C_CTX}:ro", "-v", f"{out_dir}:{C_OUT}", "-e", "RESEARCHLAB_ROOT=/work"]
+    for k, v in env.items():
+        cmd += ["-e", f"{k}={v}"]
+    cmd += ["--entrypoint", "python", image, f"{C_SCRIPTS}/replay_writer.py", "--render-in-image"]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"render failed for variant {variant.label} ({image}):\n{res.stderr[-2000:]}")
+    return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in out_dir.glob("*.json")}
+
+
+def _dp():
+    import dump_prompts
+
+    return dump_prompts
+
+
+def render_main_in_image() -> int:
+    """Runs inside the core image: /ctx/*.json -> /out/<run_id>.json with the report messages."""
+    pr.bootstrap_paths()
+    for path in sorted(Path(C_CTX).glob("*.json")):
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        combo = pr.Combo(rec["profile"], rec["tone"], rec["report_type"])
+        day = (rec.get("created_at") or "")[:10] or None
+        res = pr.render_combo_sync(combo, rec["topic"], context_text(rec), fixed_date=day)
+        call = res.first("report")
+        if call is None:
+            print(f"{rec['run_id']}: no report call rendered", file=sys.stderr)
+            return 2
+        out = {"messages": call.messages, "params": call.params, "report_instructions_chars": len(res.report_instructions),
+               "context_chars_in_prompt": res.context_chars_in_prompt}
+        (Path(C_OUT) / f"{rec['run_id']}.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    return 0
+
+
+def call_ollama(base_url: str, body: dict[str, Any], timeout_s: float = 1800) -> dict[str, Any]:
+    req = urllib.request.Request(base_url.rstrip("/") + "/api/chat", data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:  # noqa: S310 - fixed LAN endpoint from values.yaml
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def postprocess(report: str, context: str, record: dict[str, Any]) -> dict[str, Any]:
+    """The bot's own functions, in the order runner.py applies them."""
+    for p in (ROOT / "telegram_bot",):
+        if str(p) not in sys.path:
+            sys.path.insert(0, str(p))
+    from app.domain.grounding import annotate_report_with_grounding, ensure_sources_section, verify_grounding
+    from app.services.quality import check_report_quality, check_report_truncated
+
+    ok, err = check_report_quality(report, min_chars=500)
+    truncated, reasons = check_report_truncated(report)
+    chunks = pr.trace_contexts({"content": {"context": record.get("context")}})
+    grounding = verify_grounding(report, chunks)
+    final = report
+    if grounding.ungrounded_facts or truncated:
+        final = annotate_report_with_grounding(report, grounding.ungrounded_facts, 0, truncated, reasons)
+    final = ensure_sources_section(final, record.get("sources") or source_lines(context))
+    return {"final": final, "quality_ok": ok, "quality_error": err, "truncated": truncated, "truncation_reasons": reasons,
+            "grounding_rate": grounding.grounding_rate, "ungrounded": len(grounding.ungrounded_facts)}
+
+
+def score(report_path: Path, topic: str) -> dict[str, Any]:
+    import score_report as sc
+
+    gpath = sc.find_golden(topic)
+    if gpath is None:
+        return {"must_mention_pct": None, "nc_patterns": None, "off_topic_sections": None, "golden": None}
+    res = sc.score_report(report_path, sc.load_golden(gpath))
+    return {"must_mention_pct": res["must_mention"]["percent"], "nc_patterns": res["must_not_claim"]["patterns_hit"],
+            "off_topic_sections": res["off_topic"]["sections"], "golden": Path(gpath).name,
+            "must_mention_missing": res["must_mention"]["missing"],
+            "violations": [h["why"] for h in res["must_not_claim"]["hits"]]}
+
+
+# ---- main -----------------------------------------------------------------------------------------------------------
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--render-in-image", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--variants")
+    ap.add_argument("--contexts", nargs="+")
+    ap.add_argument("--repeats", type=int, default=1)
+    ap.add_argument("--label", default=time.strftime("%Y%m%d-%H%M%S"))
+    ap.add_argument("--out", default=str(REPLAY_DIR))
+    ap.add_argument("--ollama-url", help="default: ollamaBaseUrl from helm values.yaml")
+    ap.add_argument("--wait-minutes", type=float, default=60.0, help="how long to wait for running runs to finish")
+    ap.add_argument("--skip-run-check", action="store_true")
+    args = ap.parse_args()
+    if args.render_in_image:
+        return render_main_in_image()
+    if not args.variants or not args.contexts:
+        ap.error("--variants and --contexts are required")
+
+    variants = parse_variants(yaml.safe_load(Path(args.variants).read_text(encoding="utf-8")))
+    records = [json.loads(Path(p).read_text(encoding="utf-8")) for p in args.contexts]
+    for rec in records:
+        check_supported(rec)
+    jobs = build_matrix([r["run_id"] for r in records], variants, args.repeats)
+    by_id = {r["run_id"]: r for r in records}
+
+    if not args.skip_run_check:
+        wait_for_idle(args.wait_minutes * 60)
+
+    values = _dp().load_values()
+    base_url = args.ollama_url or values["config"]["ollamaBaseUrl"]
+    out_root = Path(args.out) / args.label
+    out_root.mkdir(parents=True, exist_ok=True)
+    cache = out_root / ".bot-cache"
+    t_start = time.monotonic()
+
+    rendered: dict[str, dict[str, dict[str, Any]]] = {}
+    for v in variants:
+        bot_dir = materialize_bot(v.bot_ref, cache)
+        rendered[v.label] = render_in_image(v, records, bot_dir, out_root / f".render-{v.label}", values)
+        print(f"rendered variant {v.label}: {len(rendered[v.label])} contexts", file=sys.stderr)
+
+    metas = []
+    for job in jobs:
+        rec, v = by_id[job.run_id], job.variant
+        r = rendered[v.label][job.run_id]
+        orig = pick_report_call(rec.get("llm_calls")) or {}
+        model = orig.get("model") or values["config"]["smartLlmModel"]
+        num_ctx = int(orig.get("num_ctx") or values["config"]["ollamaNumCtx"])
+        temperature = effective_temperature(v, orig, fallback=0.35)
+        body = build_ollama_request(model, r["messages"], num_ctx, temperature, v.think)
+        t0 = time.monotonic()
+        parsed = parse_ollama_response(call_ollama(base_url, body))
+        duration = round(time.monotonic() - t0, 1)
+
+        run_dir = out_root / job.slug
+        run_dir.mkdir(exist_ok=True)
+        post = postprocess(parsed["content"], context_text(rec), rec)
+        (run_dir / "report.md").write_text(post["final"], encoding="utf-8")
+        sc = score(run_dir / "report.md", rec["topic"])
+        meta = {
+            "run_id": job.run_id, "experiment": _exp(rec), "variant": v.label, "repeat": job.repeat, "think": v.think,
+            "model": model, "num_ctx": num_ctx, "temperature": temperature,
+            "prompt_chars": sum(len(m["content"]) for m in r["messages"]),
+            "system_chars": sum(len(m["content"]) for m in r["messages"] if m["role"] == "system"),
+            "report_instructions_chars": r["report_instructions_chars"],
+            "prompt_eval_count": parsed["prompt_eval_count"], "eval_count": parsed["eval_count"],
+            "thinking_chars": parsed["thinking_chars"], "duration_s": duration, "ollama_total_s": parsed["ollama_total_s"],
+            "report_chars": len(parsed["content"].strip()), "truncated": post["truncated"],
+            "truncation_reasons": post["truncation_reasons"], "quality_ok": post["quality_ok"],
+            "grounding_rate": post["grounding_rate"], "ungrounded": post["ungrounded"],
+            "original": {"prompt_chars": orig.get("prompt_chars"), "prompt_eval_count": orig.get("prompt_eval_count"),
+                         "eval_count": orig.get("eval_count"), "temperature": orig.get("temperature")},
+            **sc,
+        }
+        (run_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+        metas.append(meta)
+        print(f"{job.slug}: {duration}s, prompt_eval_count={meta['prompt_eval_count']} eval_count={meta['eval_count']}",
+              file=sys.stderr)
+
+    total = time.monotonic() - t_start
+    (out_root / "SUMMARY.md").write_text(render_summary(args.label, metas, total), encoding="utf-8")
+    print(f"-> {out_root / 'SUMMARY.md'} ({total / 60:.1f} мин)")
+    return 0
+
+
+def _exp(rec: dict[str, Any]) -> str:
+    import export_context
+
+    return export_context.experiment_of(rec)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

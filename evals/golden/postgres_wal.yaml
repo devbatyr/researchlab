@@ -1,0 +1,40 @@
+# Golden list for E6 (section 3.9 of the wave 0 file, reviewer proposal).
+topic: "PostgreSQL WAL internals: record format, LSN, checkpoints and fsync durability guarantees"
+profile: systems
+tone: Analytical
+must_mention:
+  - "XLogRecord"
+  - "xl_prev"
+  - "pg_lsn"
+  - "--wal-segsize"
+  - "full_page_writes"
+  - "checkpoint_timeout"
+  - "max_wal_size"
+  - "checkpoint_completion_target"
+  - "synchronous_commit"
+  - "wal_sync_method"
+  - "fdatasync"
+  - "data_sync_retry"
+must_not_claim:
+  - pattern: '(?:if|when|only)[^\n.]{0,40}(?:corrupt|checksum)[^\n.]{0,60}\b(?:uses?|appl(?:y|ies)|restor\w*)\b[^\n.]{0,40}full[- ]page'
+    why: "FPI применяется при redo безусловно, а не только при повреждении страницы/checksum (ревью E6 r6cxz6oc)"
+  - pattern: '(?:open_datasync|fsync_writethrough)[^\n]{0,140}bypass\w*[^\n.]{0,40}page cache'
+    why: "open_datasync/fsync_writethrough не обходят page cache ОС (ревью E6 r6cxz6oc, bnqvuoh4)"
+  - pattern: 'wal_compression\s*=\s*enable\b'
+    why: "значение enable недопустимо (on/off/pglz/lz4/zstd); ревью E6 bnqvuoh4"
+  - pattern: 'segment (?:file )?names?[^\n.]{0,40}\b16[- ](?:bytes?|characters?|chars?)\b'
+    why: "имя сегмента WAL - 24 hex-символа (3.9)"
+  - pattern: '\bLSN\b (?:is|are) (?:an? )?32[- ]bit\b'
+    why: "LSN - 64-битный (3.9)"
+  - pattern: 'checkpoint_completion_target[^\n]{0,100}default[^\n.]{0,30}\b0\.5\b'
+    why: "по умолчанию 0.9 с PG14; 0.5 - только старые версии (3.9)"
+  - pattern: 'wal_sync_method[^\n]{0,80}default[^\n.]{0,20}\bfsync\b(?!_)'
+    why: "на Linux по умолчанию fdatasync (3.9)"
+  - pattern: 'data_sync_retry[^\n]{0,80}default[^\n.]{0,15}\b(?:on|true)\b'
+    why: "по умолчанию off (3.9)"
+  - pattern: 'full_page_writes[^\n]{0,60}default[^\n.]{0,15}\boff\b'
+    why: "по умолчанию on (3.9)"
+  - pattern: 'wal_level\s*=\s*[''"]?(?:archive|hot_standby)\b'
+    why: "значения archive/hot_standby устарели (3.9)"
+off_topic: [InnoDB, MySQL, doublewrite buffer, innodb_flush_log_at_trx_commit, Oracle redo log, SQL Server, RocksDB]
+numbers_need_citation: true

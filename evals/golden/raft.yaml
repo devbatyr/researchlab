@@ -1,0 +1,33 @@
+# Golden list for E3.
+topic: "Raft consensus protocol: log replication, leader election and split-brain safety guarantees"
+profile: systems
+tone: Analytical
+must_mention:
+  - "RequestVote|request_vote"
+  - "AppendEntries|append_entries"
+  - "majority"
+  - "election timeout|election_timeout"
+  - "currentTerm|current_term"
+  - "votedFor|voted_for"
+  - "commitIndex|commit_index"
+  - "lastApplied|last_applied"
+  - "nextIndex|next_index"
+  - "matchIndex|match_index"
+  - "Election Safety"
+  - "Leader Append-Only"
+  - "Log Matching"
+  - "Leader Completeness"
+  - "State Machine Safety"
+must_not_claim:
+  - pattern: '\bSTONITH\b'
+    why: "не часть Raft (ревью прежних прогонов)"
+  - pattern: '\bwitness (?:node|replica|member)s?\b'
+    why: "witness-узлы не часть Raft (ревью прежних прогонов)"
+  - pattern: 'quorum intersection property[^\n]{0,20}W\s*\+\s*R\s*>\s*N'
+    why: "безопасность Raft не выводится из W+R>N (Dynamo-стиль); ревью E3 22zskrif"
+  - pattern: '(?:majority|quorum)[^\n.]{0,40}\\lfloor\s*\(?\s*N\s*[-−–]\s*1'
+    why: "кворум - ⌊N/2⌋+1; ⌊(N-1)/2⌋ - число допустимых отказов (ревью E3 kqyea2v4)"
+  - pattern: 'split[ -]votes?\W{1,4}[^\n]{0,15}multiple candidates (?:are )?elected'
+    why: "split vote - никто не набрал большинства, а не два лидера (ревью E3 22zskrif)"
+off_topic: [KRaft, Kafka, gossip]
+numbers_need_citation: true

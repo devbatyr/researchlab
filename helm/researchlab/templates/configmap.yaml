@@ -37,3 +37,9 @@ data:
   MAX_CONCURRENT_RUNS: {{ .Values.config.maxConcurrentRuns | default "1" | quote }}
   MIN_REPORT_CHARS: {{ .Values.config.minReportChars | default "500" | quote }}
   REPORT_LANGUAGE: {{ .Values.config.reportLanguage | default "english" | quote }}
+  MAX_ITERATIONS: {{ .Values.config.maxIterations | default "4" | quote }}
+  MAX_SEARCH_RESULTS_PER_QUERY: {{ .Values.config.maxSearchResultsPerQuery | default "5" | quote }}
+  SIMILARITY_THRESHOLD: {{ .Values.config.similarityThreshold | default "0.35" | quote }}
+  CURATE_SOURCES: {{ .Values.config.curateSources | default "false" | quote }}
+  TEMPERATURE: {{ .Values.config.temperature | default "0.4" | quote }}
+  TAVILY_SEARCH_DEPTH: {{ .Values.config.tavilySearchDepth | default "basic" | quote }}

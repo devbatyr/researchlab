@@ -1,0 +1,54 @@
+{
+  "timestamp": "2026-10-15T10:00:00",
+  "events": [],
+  "content": {
+    "query": "q",
+    "sources": [],
+    "context": [
+      "Source: https://x\nContent: y"
+    ],
+    "report": "",
+    "costs": 0.0,
+    "llm_calls": [
+      {
+        "kind": "subqueries",
+        "model": "gemma4:12b",
+        "prompt_chars": 2500,
+        "response_chars": 180,
+        "duration_s": 3.1,
+        "prompt_eval_count": 700,
+        "eval_count": 90,
+        "think": null,
+        "temperature": 0.6,
+        "num_ctx": 32768,
+        "started_at": "2026-10-15T10:00:01+00:00"
+      },
+      {
+        "kind": "report",
+        "model": "gemma4:12b",
+        "prompt_chars": 57000,
+        "response_chars": 9000,
+        "duration_s": 140.2,
+        "prompt_eval_count": 19800,
+        "eval_count": 2600,
+        "think": null,
+        "temperature": 0.35,
+        "num_ctx": 32768,
+        "started_at": "2026-10-15T10:00:10+00:00"
+      },
+      {
+        "kind": "conclusion",
+        "model": "gemma4:12b",
+        "prompt_chars": 900,
+        "response_chars": 300,
+        "duration_s": 2.0,
+        "prompt_eval_count": null,
+        "eval_count": null,
+        "think": null,
+        "temperature": 0.25,
+        "num_ctx": 32768,
+        "started_at": "2026-10-15T10:03:00+00:00"
+      }
+    ]
+  }
+}
