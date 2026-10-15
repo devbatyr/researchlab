@@ -377,20 +377,20 @@ E6 — тема вне примеров профиля Systems: нужна, чт
 
 | E# | run_id | must_mention % | пропущено | нарушения | off_topic разделов | числа с единицами |
 |---|---|---|---|---|---|---|
-| E1 | okiaxwca | 75.0 (9/12) | RING_F_EXACT_SZ, HTS, барьеры (RTE_USE_C11_MEM_MODEL/rte_smp_rmb/rte_smp_wmb) | 0 / 0 | 0 | 1 / n/a |
+| E1 | okiaxwca | 83.3 (10/12) | RING_F_EXACT_SZ, HTS | 0 / 0 | 0 | 1 / n/a |
 | E1 | fgfloe6b | 83.3 (10/12) | RING_F_EXACT_SZ, барьеры | 1 / 1 | 1 | 3 / n/a |
 | E2 | rjedodvf | 46.7 (7/15) | SQPOLL, NEED_WAKEUP, NO_SQARRAY, IORING_OFF_SQ_RING/CQ_RING/SQES, FEAT_SINGLE_MMAP, CQE_F_NOTIF | 1 / 2 | 0 | 6 / n/a |
 | E2 | xyjv5v55 | 40.0 (6/15) | io_uring_setup, io_uring_register, NEED_WAKEUP, NO_SQARRAY, IORING_OFF_* ×3, FEAT_SINGLE_MMAP, REGISTER_FILES/fixed files | 2 / 2 | 0 | 5 / n/a |
-| E3 | wdilibov | 80.0 (8/10) | RequestVote, lastApplied | 0 / 0 | 0 | 0 / n/a |
-| E3 | 22zskrif | 40.0 (4/10) | currentTerm, votedFor, commitIndex, lastApplied, nextIndex, matchIndex | 2 / 2 | 2 | 0 / n/a |
-| E3 | kqyea2v4 | 70.0 (7/10) | currentTerm, votedFor, lastApplied | 1 / 1 | 0 | 20 / n/a |
+| E3 | wdilibov | 73.3 (11/15) | RequestVote, lastApplied, Leader Append-Only, State Machine Safety | 0 / 0 | 0 | 0 / n/a |
+| E3 | 22zskrif | 33.3 (5/15) | currentTerm, votedFor, commitIndex, lastApplied, nextIndex, matchIndex, Leader Append-Only, Log Matching, Leader Completeness, State Machine Safety | 2 / 2 | 2 | 0 / n/a |
+| E3 | kqyea2v4 | 66.7 (10/15) | lastApplied, Election Safety, Leader Append-Only, Leader Completeness, State Machine Safety | 1 / 1 | 0 | 20 / n/a |
 | E4 | kjfcm2cq | 59.1 (13/22) | SPE, RXONLY, CRCNEXT, CRCEN, BIDIOE, SSOE, ERRIE, RXNEIE, TXEIE | 1 / 1 | 0 | 5 / n/a |
 | E4 | kgftsm7s | 72.7 (16/22) | LSBFIRST, SSOE, FRF, ERRIE, RXNEIE, TXEIE | 4 / 4 | 0 | 5 / n/a |
 | E5 | p7urhfrj | 40.0 (6/15) | io_uring_register, SQPOLL, NO_SQARRAY, IORING_OFF_* ×3, FEAT_SINGLE_MMAP, IORING_OP_SEND_ZC, CQE_F_NOTIF | 3 / 24 | 1 | 19 / n/a |
 | E6 | r6cxz6oc | 50.0 (6/12) | XLogRecord, xl_prev, --wal-segsize, checkpoint_timeout, synchronous_commit, data_sync_retry | 2 / 2 | 2 | 9 / n/a |
 | E6 | bnqvuoh4 | 50.0 (6/12) | xl_prev, pg_lsn, --wal-segsize, full_page_writes, synchronous_commit, data_sync_retry | 2 / 2 | 0 | 6 / n/a |
 
-Среднее покрытие `must_mention` — 59 % (E1 79 %, E2 43 %, E3 63 %, E4 66 %, E5 40 %, E6 50 %). Подтверждает пункт 6 выводов 3.8: `NO_SQARRAY`, `IORING_OFF_*`, `F_NOTIF` пропущены во всех трёх отчётах по io_uring. Команда: `scripts/score_report.py --table <папки прогонов>`.
+Среднее покрытие `must_mention` — 58 % (E1 83 %, E2 43 %, E3 58 %, E4 66 %, E5 40 %, E6 50 %); таблица пересчитана после R-0.1/R-0.2 (у E3 покрытие упало из-за пяти добавленных свойств безопасности, у E1 выросло из-за варианта `CONFIG_RTE_USE_C11_MEM_MODEL`). Подтверждает пункт 6 выводов 3.8: `NO_SQARRAY`, `IORING_OFF_*`, `F_NOTIF` пропущены во всех трёх отчётах по io_uring. Команда: `scripts/score_report.py --table <папки прогонов>`.
 
 #### 3.11 Калибровка: ошибки из 3.8, которые ловит автосчёт
 
@@ -434,3 +434,7 @@ E6 — тема вне примеров профиля Systems: нужна, чт
   `Leader Append-Only`, `Log Matching`, `Leader Completeness`, `State Machine Safety`.
 - Принято к сведению: FRXTH помечается и при явной оговорке «F7» — допустимо, пока эталон RM0090; `BR`/`NSS`
   в `must_mention` тривиальны (backlog, MP-31).
+
+#### Исправление R-0.1, R-0.2 (2026-10-15, рабочий агент)
+
+R-0.1: в `raft.yaml` для идентификаторов состояния и RPC добавлены варианты snake_case (`currentTerm|current_term`, `votedFor|voted_for`, `commitIndex|commit_index`, `lastApplied|last_applied`, `nextIndex|next_index`, `matchIndex|match_index`, `RequestVote|request_vote`, `AppendEntries|append_entries`, `election timeout|election_timeout`). Остальные четыре файла проверены автоматически: все 28 пропущенных терминов сверены с отчётами в нормализованном виде (без регистра и разделителей), других написаний идентификаторов нет, кроме одного — в `rte_ring.yaml` у `RTE_USE_C11_MEM_MODEL` добавлен вариант с префиксом `CONFIG_` (так он назван в отчёте `okiaxwca`). Не добавлено как не являющееся написанием того же идентификатора: `io_uring_register_buffers_update_tag` и `io_uring_registered_buffers` (другие функции/man-страницы), `pg-lsn` (часть URL), «full-page writes» и «LSB First» (проза), «current term» (проза). R-0.2: в `raft.yaml` добавлены пять свойств безопасности. Шаблоны `must_not_claim` не менялись, ложных срабатываний по-прежнему 0 (19 срабатываний шаблонов, 41 вхождение, как и раньше).

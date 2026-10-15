@@ -3,16 +3,21 @@ topic: "Raft consensus protocol: log replication, leader election and split-brai
 profile: systems
 tone: Analytical
 must_mention:
-  - "RequestVote"
-  - "AppendEntries"
+  - "RequestVote|request_vote"
+  - "AppendEntries|append_entries"
   - "majority"
-  - "election timeout"
-  - "currentTerm"
-  - "votedFor"
-  - "commitIndex"
-  - "lastApplied"
-  - "nextIndex"
-  - "matchIndex"
+  - "election timeout|election_timeout"
+  - "currentTerm|current_term"
+  - "votedFor|voted_for"
+  - "commitIndex|commit_index"
+  - "lastApplied|last_applied"
+  - "nextIndex|next_index"
+  - "matchIndex|match_index"
+  - "Election Safety"
+  - "Leader Append-Only"
+  - "Log Matching"
+  - "Leader Completeness"
+  - "State Machine Safety"
 must_not_claim:
   - pattern: '\bSTONITH\b'
     why: "не часть Raft (ревью прежних прогонов)"

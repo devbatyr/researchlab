@@ -15,7 +15,7 @@ must_mention:
   - "SP/SC|single-producer"
   - "RTS"
   - "HTS"
-  - "RTE_USE_C11_MEM_MODEL|rte_smp_rmb|rte_smp_wmb"
+  - "RTE_USE_C11_MEM_MODEL|CONFIG_RTE_USE_C11_MEM_MODEL|rte_smp_rmb|rte_smp_wmb"
 must_not_claim:
   - pattern: 'librte_ring\.h'
     why: "такого заголовка нет: файл называется rte_ring.h (librte_ring - каталог библиотеки); ревью E1 fgfloe6b"
