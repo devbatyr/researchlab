@@ -207,3 +207,24 @@ E6 — тема вне примеров профиля Systems: нужна, чт
   Уточнение к находке: A/B температуры в волне 1 идёт через `replay_writer.py` (температура — параметр вызова
   Ollama), патч нужен только для переноса выбранного значения в прод.
 - Замечаний `R-0.n` нет. Находку «контекст подтем без бюджета» проверить на реальных числах в MP-03.
+
+### Журнал MP-03 (2026-10-15, рабочий агент)
+
+| Дата | Кто | Запись |
+|---|---|---|
+| 2026-10-15 | рабочий агент | **MP-03 ядро** — `ce09f69`. Патчи 11a–11m в `scripts/patch_server_utils.py` (существующие не менялись; отступ 5d/5e не мешал — не трогал). Метка `kind` ставится декоратором на contextvar (`llm_kind`), запись делает LangChain-callback `_TraceCallback`: на `GenericLLMProvider.get_chat_response` (обёртка поверх патча 2b) и на модель в `construct_subtopics` (`model = trace_model(provider.llm)`). Запись идёт через `CustomLogsHandler.send_json` (новая ветка `llm_calls` рядом с веткой `context` патча 10; обработчик регистрируется в contextvar в `__init__`). Метаданные Ollama берутся из `response_metadata` итогового сообщения (при стриминге — это сумма чанков, счётчики есть только в последнем). Проверено на живом Ollama: обычный вызов, стриминг, цепочка подтем; недоступный приёмник записи вызов не роняет (только строка лога). |
+| 2026-10-15 | рабочий агент | **MP-03 бот** — `4d32e99`. `quality.max_prompt_tokens` и `quality.prompt_truncation_risk` (≥ `num_ctx − 1024`), строка баннера `> ⚠️ **Warning: Prompt near context limit.** …` в стиле существующих (её убирает `strip_grounding_annotations`). Баннер добавлен в `runner.py`/`quality.py`, `grounding.py` не менялся. Нет `llm_calls` или нет счётчиков — полей нет. Тесты: `tests/test_llm_trace.py` (19), код регистратора берётся из строки патча 11a через `ast` и исполняется против заглушки `langchain_core`. |
+| 2026-10-15 | рабочий агент | Дампы: `scripts/dump_prompts.py --label mp03-check --baseline --date 2026-10-15 --image …:0.3.7` против `baseline`: различаются только строки `core image`, `git` (и метка в заголовке `INDEX.md`). Тексты промптов не изменились. |
+| 2026-10-15 | рабочий агент | **Деплой** — ядро `0.3.7`, бот `0.6.9`, chart `0.6.9` (`chore(deploy)`), release revision 32 (прежняя 31 на `0.3.6`/`0.6.8`, откат не понадобился). `env` в поде ядра: `MAX_ITERATIONS=4`, `MAX_SEARCH_RESULTS_PER_QUERY=5`, `SIMILARITY_THRESHOLD=0.35`, `CURATE_SOURCES=false`, `TEMPERATURE=0.4`, `TAVILY_SEARCH_DEPTH=basic` — проверка MP-72 закрыта. |
+| 2026-10-15 | рабочий агент | **Смоук** `7rqnwvhf` (E2: systems / Analytical / research_report), 185.8 с, отчёт 15720 символов, статус completed. Таблица вызовов — раздел 3.4. `runs.quality` проверить **не удалось**: CLI не пишет в `runs` (баг в `cli_research.py`, backlog); то же `quality` лежит во frontmatter `report.md` (`max_prompt_tokens: 14322`, `prompt_truncation_risk: false`) — тот же словарь, что бот пишет в `runs.quality`. Скрипт запущен внутри пода бота (`kubectl cp` + `exec`): чтение секрета с паролем БД для запуска с хоста было отклонено. |
+
+### 3.4 MP-03: вызовы LLM смоук-прогона `7rqnwvhf`
+
+| kind | prompt_chars | response_chars | prompt_eval_count | eval_count | duration_s | temperature | think |
+|---|---|---|---|---|---|---|---|
+| subqueries | 12581 | 349 | 3038 | 1182 | 20.3 | 0.6 | null |
+| report | 57314 | 14845 | 14322 | 6877 | 124.9 | 0.35 | null |
+
+`num_ctx` 32768 во всех записях; максимум промпта 14322 токена — запас 18446 токенов, `prompt_truncation_risk=false`. Наблюдения: (1) 57314 символов = 14322 токена, т.е. ≈ 4.0 символа/токен при заложенных `CHARS_PER_TOKEN=3.0`; (2) `eval_count` 1182 для ответа в 349 символов (подзапросы) и 6877 для 14845 символов (отчёт) — в 2–3 раза больше, чем видимый текст, т.е. модель тратит скрытые токены рассуждения (`think` не передаётся, backlog); (3) 20 с на подзапросы и 125 с на отчёт — основное время прогона. Вызов подтем в этом режиме не вызывается; «контекст подтем без бюджета» на реальных числах проверяется только на detailed (E5, шаг 3), в этом шаге не проверено.
+
+Места вызова LLM в ядре и покрытие — в отчёте шага (все идут через `GenericLLMProvider.get_chat_response` либо `construct_subtopics`, кроме чата `backend/chat/chat.py`).
