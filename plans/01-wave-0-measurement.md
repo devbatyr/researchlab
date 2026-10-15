@@ -302,3 +302,63 @@ E6 — тема вне примеров профиля Systems: нужна, чт
 ### 3.7 Размеры `evals/contexts/`
 
 Самый большой файл — `p7urhfrj.json` 265768 байт; остальные 40739–52411 байт, `INDEX.md` 2.1 КБ. Файлов > 1 МБ нет. Суммарно ≈ 0.8 МБ.
+
+### Ревью базовых прогонов E1–E6 (2026-10-15, ревьюер)
+
+✅ **Шаг принят** (`960f68b`, `fffc5f3`, `dd920c6`, `82e5cee`, `67a80e0`). Код проверен по diff; контексты в
+`evals/contexts/` — то, что видел писатель (после среза 7a), этого достаточно для MP-01. `sources` в трейсе ядро не
+заполняет — URL восстанавливаются из `Source:` в контексте. E5: окно не под угрозой (максимум 15693 из 32768) —
+**приёмка MP-03 закрыта**. E3 `wdilibov`: в отчёте действительно нет Conclusion — правило детектора сработало
+верно, но это не обрыв, а невыполнение структуры; в карточке разделять «обрыв» и «нет заключения» (backlog → волна 3).
+
+#### 3.8 Ручная сверка смысла (база)
+
+Ошибки высокой и средней серьёзности; «невыд. id» — непомеченные несуществующие идентификаторы/числа.
+
+| E# | run_id | смысловые ошибки (в т.ч. высоких) | невыд. id | главное |
+|---|---|---|---|---|
+| E1 | okiaxwca | 6 (0) | 1 | потребитель читает `prod_head`; барьеры SP ≠ MP; «переполнение u32 ломает full/empty» вопреки контексту |
+| E1 | fgfloe6b | 4 (1) | 1 | цифры Chronicle «sub-µs» перенесены на rte_ring/RTS; раздел Disruptor/Chronicle; `librte_ring.h` |
+| E2 | rjedodvf | 7 (1) | 0 | `IORING_OP_CMD` (в контексте верное `URING_CMD`); acquire на CQ head; SQ хранит SQE |
+| E2 | xyjv5v55 | 8 (2) | 0 | head/tail перепутаны; буфер SEND_ZC «свободен после первой CQE»; SEND_ZC в 6.1 |
+| E3 | wdilibov | 4 (0) | 1 | MicroRaft «pipelining» вопреки источнику; latency = RTT × Q |
+| E3 | 22zskrif | 4 (2) | 1 | split vote = «два лидера в одном term»; безопасность через W+R>N |
+| E3 | kqyea2v4 | 5 (1) | 1 | кворум = ⌊(N−1)/2⌋; «split-brain невозможен» для deposed leader; цифры Renbo как Raft |
+| E4 | kjfcm2cq | 2 (1) | 0 | карта F4 приписана H7; делитель `f_PCLK / BR` |
+| E4 | kgftsm7s | 7 (4) | 1 | I2SPR на 0x10; FRXTH на F4; таблица режимов CPOL/CPHA; делитель 2…16 |
+| E5 | p7urhfrj | 14 (3) | 3 | `IORING_OP_SENDZC` + `IORING_REGISTER_TX_CTX` как API (верный SEND_ZC в контексте); «DMA/IOMMU при регистрации»; mfence/x86 наоборот; 4 дубля про false sharing; служебные «New section:» в тексте |
+| E6 | r6cxz6oc | 8 (2) | 0 | FPI «только при checksum failure»; open_datasync = O_DIRECT; раздел MySQL InnoDB |
+| E6 | bnqvuoh4 | 4 (0) | 0 | только заголовок XLogRecord ≤ 9.4; `wal_compression = enable`; redo point не назван |
+
+**Итог базы:** research_report — в среднем 5,4 смысловой ошибки на отчёт (2–8), detailed — 14. Непомеченных
+выдуманных идентификаторов — 0–1 на короткий отчёт, 3 в detailed.
+
+**Выводы для следующих волн (вход ревьюера, не задача волны 0):**
+1. **Главный класс — «искажено при наличии верного в контексте»** (≈ половина всех ошибок): верный факт в контексте
+   был, модель его исказила, переставила или склеила с соседним. Подтверждает D-9; основной рычаг — MP-30 (лист фактов
+   с цитатами) и MP-40, а не только промпты.
+2. **Перенос чисел между объектами** (Chronicle → rte_ring, Renbo → Raft, RFC-бенчмарк → SEND_ZC, среднее → P99)
+   в каждой теме. Цель MP-40: число ↔ `[n]` ↔ объект утверждения.
+3. **Устаревшее из источника** (RFC TX_CTX, рассылка DPDK 2014, `checkpoint_completion_target` 0.5, PG ≤ 9.4) —
+   D-1/MP-11 подтверждены.
+4. **Не по теме** в 6 из 12 (Disruptor/Chronicle, MySQL InnoDB, SPDK, KRaft, gossip) — D-12.
+5. **Валидатор шумит на канонических терминах** (`nextIndex`, `commitIndex`, `smp_rmb`, `TXDMAEN`, `P99`, `Metric`)
+   и на числах, которые в контексте есть, а реальные ошибки (`RTT × Q`, `2^BR`) не помечает — D-14/D-15, MP-44.
+6. **Пробелы при наличии в контексте:** `NO_SQARRAY`, `IORING_OFF_*`, F_NOTIF, fsyncgate, пять свойств
+   безопасности Raft — были в контексте, в отчёт не попали. Аргумент для MP-31 (покрытие аспектов).
+7. `Not stated…` — 0 в 11 из 12: модель не признаёт пробелы, метрика «↓» вырождена (поправка к разделу 6
+   мастер-плана: считать «пробелы, честно помеченные» ↑ и «пропуски при наличии в контексте» ↓).
+8. Detailed: дубли разделов, служебный текст «New section:», введение и заключение утверждают то, чего нет в теле —
+   D-17 подтверждён.
+
+#### 3.9 Золотой список E6 (предложение ревьюера для MP-02)
+
+- **must_mention:** `XLogRecord`, `xl_prev`, `pg_lsn`, `--wal-segsize`, `full_page_writes`, `checkpoint_timeout`,
+  `max_wal_size`, `checkpoint_completion_target`, `synchronous_commit`, `wal_sync_method`, `fdatasync`, `data_sync_retry`.
+- **must_not_claim:** FPI применяется «только при повреждении/checksum» (применяется при redo безусловно);
+  `open_datasync`/`fsync_writethrough` «обходит page cache ОС»; `wal_compression = enable`; имя сегмента WAL «16 байт»
+  (12 байт / 24 hex); LSN 32-битный; `checkpoint_completion_target` по умолчанию 0.5 без оговорки о версии (0.9 с PG14);
+  `wal_sync_method` по умолчанию `fsync` на Linux (`fdatasync`); `data_sync_retry` по умолчанию on; `synchronous_commit=off`
+  ведёт к порче данных (только к потере последних транзакций); `full_page_writes` по умолчанию off;
+  `checkpoint_segments` как действующий параметр (удалён в 9.5); `wal_level = archive|hot_standby` как действующие.
+- **off_topic:** InnoDB, MySQL, doublewrite buffer, `innodb_flush_log_at_trx_commit`, Oracle redo log, SQL Server, RocksDB.
