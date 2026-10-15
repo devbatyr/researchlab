@@ -1,0 +1,238 @@
+"""MP-03: bot side of the LLM call trace (quality fields, banner) and the core-side recorder from the patch script.
+
+The recorder lives inside scripts/patch_server_utils.py (a string applied to the core image). Its code is extracted
+with ast and executed here against a tiny langchain_core stub, so response_metadata parsing is tested without the image.
+"""
+
+import ast
+import asyncio
+import json
+import sys
+import types
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from app.config import Settings
+from app.services.quality import add_prompt_truncation_banner, extract_llm_stats
+from app.services.runner import ResearchRunner
+
+FIXTURES = Path(__file__).parent / "fixtures" / "traces"
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _trace(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+# ---- bot: quality fields -------------------------------------------------------------------------------------------
+
+
+def test_max_prompt_tokens_ignores_missing_counts_and_flags_no_risk():
+    stats = extract_llm_stats(_trace("trace_llm_calls.json"), num_ctx=32768)
+    assert stats == {"max_prompt_tokens": 19800, "prompt_truncation_risk": False}
+
+
+def test_truncation_risk_boundary_is_num_ctx_minus_1024():
+    near = _trace("trace_llm_calls_near_limit.json")  # 31744 == 32768 - 1024
+    assert extract_llm_stats(near, 32768) == {"max_prompt_tokens": 31744, "prompt_truncation_risk": True}
+    assert extract_llm_stats(near, 32769)["prompt_truncation_risk"] is False
+
+
+@pytest.mark.parametrize(
+    "trace",
+    [
+        json.loads((FIXTURES / "trace_summary.json").read_text(encoding="utf-8")),  # old core, no llm_calls
+        {"content": {"llm_calls": []}},
+        {"content": {"llm_calls": [{"kind": "report"}, {"prompt_eval_count": None}, {"prompt_eval_count": True}]}},
+        {"content": {"llm_calls": "garbage"}},
+        {"content": None},
+        {},
+        None,
+    ],
+)
+def test_no_usable_llm_calls_gives_no_fields(trace):
+    assert extract_llm_stats(trace, 32768) == {}
+
+
+def test_banner_follows_existing_banner_style():
+    out = add_prompt_truncation_banner("# Report\n", 31744, 32768)
+    assert out.startswith("> ⚠️ **Warning: Prompt near context limit.**")
+    assert "31744 tokens of 32768" in out
+    assert out.endswith("\n\n# Report\n")
+    with_fact_banner = add_prompt_truncation_banner("> ⚠️ **Fact check:** 1 values\n\n# R\n", 31744, 32768)
+    assert with_fact_banner.splitlines()[1].startswith("> ⚠️ **Fact check:**")
+
+
+def _runner_for(tmp_path, trace):
+    report = tmp_path / "task_report.md"
+    report.write_text("# T\n\n## 1. Body\n\nText.\n\n## Conclusion\n\nDone.\n", encoding="utf-8")
+    trace_file = tmp_path / "task_trace.json"
+    trace_file.write_text(json.dumps(trace), encoding="utf-8")
+
+    class Client:
+        async def run(self, payload, on_event):
+            return {"md": str(report), "json": str(trace_file)}
+
+    settings = Settings(telegram_bot_token="test", outputs_dir=str(tmp_path), min_report_chars=20)
+    return ResearchRunner(settings=settings, gptr_client=Client())
+
+
+async def _run(runner):
+    from app.domain.models import ResearchRequest
+
+    async def noop(_):
+        pass
+
+    req = ResearchRequest(user_id=1, chat_id=1, status_msg_id=1, query="io_uring")
+    return await runner.run_task(req=req, on_progress=noop, on_queue_update=noop)
+
+
+async def test_runner_records_prompt_stats_and_banner_on_risk(tmp_path):
+    res = await _run(_runner_for(tmp_path, _trace("trace_llm_calls_near_limit.json")))
+    assert res.success
+    assert res.quality["max_prompt_tokens"] == 31744
+    assert res.quality["prompt_truncation_risk"] is True
+    assert "Warning: Prompt near context limit" in res.report_content
+
+
+async def test_runner_without_risk_has_fields_but_no_banner(tmp_path):
+    res = await _run(_runner_for(tmp_path, _trace("trace_llm_calls.json")))
+    assert res.quality["max_prompt_tokens"] == 19800
+    assert res.quality["prompt_truncation_risk"] is False
+    assert "Prompt near context limit" not in res.report_content
+
+
+async def test_runner_old_trace_without_llm_calls_adds_nothing(tmp_path):
+    res = await _run(_runner_for(tmp_path, _trace("trace_summary.json")))
+    assert res.success
+    assert "max_prompt_tokens" not in res.quality
+    assert "prompt_truncation_risk" not in res.quality
+
+
+# ---- core: recorder code from the patch script ---------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def core():
+    """Exec the helper block that patch 11a injects into llm_provider/generic/base.py."""
+    tree = ast.parse((ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8"))
+    code = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "base_new_11a":
+            code = ast.literal_eval(node.value)
+    assert code, "patch 11a not found in scripts/patch_server_utils.py"
+    code = code.rsplit("class GenericLLMProvider:", 1)[0]
+
+    class BaseCallbackHandler:
+        pass
+
+    stub_cb = types.ModuleType("langchain_core.callbacks")
+    stub_cb.BaseCallbackHandler = BaseCallbackHandler  # type: ignore[attr-defined]
+    saved = {k: sys.modules.get(k) for k in ("langchain_core", "langchain_core.callbacks")}
+    sys.modules["langchain_core"] = types.ModuleType("langchain_core")
+    sys.modules["langchain_core.callbacks"] = stub_cb
+    ns: dict = {}
+    try:
+        exec(compile(code, "patch_11a", "exec"), ns)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    return SimpleNamespace(**ns)
+
+
+def _llm_end(text, meta):
+    gen = SimpleNamespace(message=SimpleNamespace(response_metadata=meta), text=text)
+    return SimpleNamespace(generations=[[gen]])
+
+
+def _msgs(*contents):
+    return [[SimpleNamespace(content=c) for c in contents]]
+
+
+def _handler(core):
+    return core._TraceCallback("report", SimpleNamespace(model="gemma4:12b", temperature=0.35, num_ctx=32768))
+
+
+def test_core_parses_plain_response_metadata(core):
+    h = _handler(core)
+    h.on_chat_model_start({}, _msgs("sys", "user text"), invocation_params={"think": False})
+    h.on_llm_end(_llm_end("answer", {"prompt_eval_count": 120, "eval_count": 30, "done": True}))
+    (rec,) = h.records
+    assert rec["kind"] == "report" and rec["model"] == "gemma4:12b"
+    assert rec["prompt_chars"] == len("sys") + len("user text") and rec["response_chars"] == 6
+    assert (rec["prompt_eval_count"], rec["eval_count"]) == (120, 30)
+    assert rec["think"] is False and rec["temperature"] == 0.35 and rec["num_ctx"] == 32768
+    assert rec["started_at"].endswith("+00:00") and rec["duration_s"] >= 0 and "error" not in rec
+
+
+def test_core_parses_streaming_metadata_from_aggregated_last_chunk(core):
+    # a streamed message is the sum of chunks; only the final chunk carries the counters
+    h = _handler(core)
+    h.on_chat_model_start({}, _msgs("hello"), invocation_params={})
+    h.on_llm_end(_llm_end("streamed answer", {"model": "gemma4:12b", "done": True, "prompt_eval_count": 22, "eval_count": 36}))
+    assert (h.records[0]["prompt_eval_count"], h.records[0]["eval_count"]) == (22, 36)
+    assert h.records[0]["think"] is None
+
+
+def test_core_tolerates_missing_fields(core):
+    h = _handler(core)
+    h.on_chat_model_start({}, _msgs("x"))
+    h.on_llm_end(SimpleNamespace(generations=[]))  # no generations at all
+    h.on_chat_model_start({}, _msgs("x"))
+    h.on_llm_end(_llm_end("t", {}))  # no counters
+    assert h.records[0]["response_chars"] == 0 and h.records[0]["prompt_eval_count"] is None
+    assert h.records[1]["prompt_eval_count"] is None and h.records[1]["eval_count"] is None
+
+
+def test_core_records_errors_and_ignores_end_without_start(core):
+    h = _handler(core)
+    h.on_llm_end(_llm_end("orphan", {}))
+    assert h.records == []
+    h.on_chat_model_start({}, _msgs("x"))
+    h.on_llm_error(RuntimeError("boom"))
+    assert "boom" in h.records[0]["error"]
+
+
+def test_core_kind_by_report_type(core):
+    assert core.kind_by_report_type((), {"report_type": "subtopic_report"}) == "subtopic_report"
+    assert core.kind_by_report_type((), {"report_type": "research_report"}) == "report"
+    assert core.kind_by_report_type(("q", "c", "r", "subtopic_report"), {}) == "subtopic_report"
+    assert core.kind_by_report_type((), {}) == "report"
+
+
+def test_core_decorator_sets_kind_and_flushes_to_sink_without_failing_the_call(core):
+    class Sink:
+        def __init__(self, fail=False):
+            self.calls, self.fail = [], fail
+
+        async def send_json(self, data):
+            if self.fail:
+                raise RuntimeError("disk full")
+            self.calls += data["llm_calls"]
+
+    seen = {}
+
+    @core.llm_kind("subtopics")
+    async def work():
+        seen["kind"] = core._LLM_KIND.get()
+        h = _handler(core)
+        h.kind = core._LLM_KIND.get()
+        core._TRACE_HANDLERS.get().append(h)
+        h.on_chat_model_start({}, _msgs("p"))
+        h.on_llm_end(_llm_end("r", {"prompt_eval_count": 5}))
+        return "result"
+
+    async def scenario(sink):
+        core._TRACE_SINK.set(sink)
+        return await work()
+
+    ok = Sink()
+    assert asyncio.run(scenario(ok)) == "result"
+    assert seen["kind"] == "subtopics" and core._LLM_KIND.get() == "other"
+    assert [c["kind"] for c in ok.calls] == ["subtopics"]
+    assert asyncio.run(scenario(Sink(fail=True))) == "result"  # tracing failure must not break the run
