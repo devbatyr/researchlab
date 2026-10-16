@@ -237,6 +237,7 @@ def test_pu33_subquery_prompt_has_format_example_and_no_objective_opinion():
 def numbering():
     ns: dict = {}
     helpers = _apply_args("patch_15a_numbered_sources_helpers")[1].split("    return instructions, True", 1)[1]
+    assert _apply_args("patch_15a_numbered_sources_helpers")[0].endswith("    return instructions, True")  # anchor: the end of 14a
     exec(helpers, ns)
     return SimpleNamespace(**ns)
 

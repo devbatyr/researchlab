@@ -80,7 +80,7 @@ def build_universal_rules(language: str = "english", tone: str = "Analytical") -
         conclusions,
         "4. Missing data: if the collected sources do not state a value, write \"Not stated in the collected sources\". "
         "You may explain a mechanism in general terms, but every number, limit, register, flag, or function name must "
-        "come from the sources with a link. Describe risks and failures only if the sources document them.",
+        "come from the sources with a [n] reference. Describe risks and failures only if the sources document them.",
         style,
         "6. Math: write equations in LaTeX ($formula$ and $$formula$$).",
     ]

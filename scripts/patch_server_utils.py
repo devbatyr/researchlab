@@ -1331,8 +1331,10 @@ apply(prompts_path, "patch_14g_subquery_format",
 
 # 15. Phase 4 (MP-20, PU-4.1 ... PU-4.4): numbered sources, source_map in trace.json, message structure.
 # 15a. helpers in actions/report_generation.py (used by 7a and 7b); add_marker=False: the anchor is inside a function
-rg_old_15a = "    return instructions, True"
-rg_new_15a = r'''    return instructions, True
+rg_old_15a = r'''        return "\n".join(keep), False
+    return instructions, True'''
+rg_new_15a = r'''        return "\n".join(keep), False
+    return instructions, True
 
 import contextvars as _src_cv
 import re as _src_re
