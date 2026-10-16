@@ -146,3 +146,86 @@ def test_patch_7a_wires_the_formula_to_both_prompt_calls_and_drops_the_conclusio
     assert "cfg.total_words" not in text
     assert "or conclusions beyond what the gathered sources state" not in text  # PU-1.4: single wording lives in rule 3
     assert "Not stated in the collected sources" in text
+
+
+# ---- phase 3: stage coverage (PU-3.1 ... PU-3.3) --------------------------------------------------------------------
+
+UNIVERSAL = (
+    "Reporting rules:\n1. Scope: describe isolated components only.\n2. Language: write everything in English.\n"
+    "3. Conclusions: draw a direct conclusion.\n4. Missing data: write \"Not stated in the collected sources\".\n"
+    "5. Style: skip textbook definitions.\n6. Math: write equations in LaTeX."
+)
+FULL = "Report Requirements:\n- Tables: compare components.\n\n- Selected Tone Directive (Analytical):\nCompare.\n\n" + UNIVERSAL
+
+
+@pytest.fixture(scope="module")
+def directives():
+    ns: dict = {}
+    code = _apply_args("patch_14a_directives_by_report_type")[1].split("\n\n\n", 1)[1]
+    exec(code, ns)
+    return ns["_researchlab_directives"]
+
+
+def test_pu32_research_report_gets_the_full_set_and_the_grounding_block(directives):
+    assert directives(FULL, "research_report") == (FULL, True)
+    assert directives(FULL, "resource_report") == (FULL, True)  # other types keep the old behavior
+
+
+def test_pu32_subtopic_report_gets_only_the_universal_rules_without_tables(directives):
+    text, grounding = directives(FULL, "subtopic_report")
+    assert text == UNIVERSAL and grounding is False
+    assert "Tables" not in text and "Tone Directive" not in text and "Report Requirements" not in text
+
+
+def test_pu32_outline_report_gets_only_scope_and_missing_data(directives):
+    text, grounding = directives(FULL, "outline_report")
+    assert grounding is False
+    assert text.splitlines() == [
+        "Reporting rules:", "1. Scope: describe isolated components only.",
+        "4. Missing data: write \"Not stated in the collected sources\".",
+    ]
+
+
+@pytest.mark.parametrize("report_type", ["research_report", "subtopic_report", "outline_report"])
+def test_pu32_without_profile_instructions_or_marker_the_old_behavior_is_kept(directives, report_type):
+    assert directives(None, report_type) == (None, True)
+    assert directives("", report_type) == ("", True)
+    assert directives("some other text", report_type) == ("some other text", True)
+
+
+def test_pu32_patch_7a_uses_the_helper_and_skips_the_grounding_block_when_told():
+    text = _literal("rg_new_7a")
+    assert "_researchlab_directives(instructions, report_type)" in text
+    assert "if not _grounding_block:" in text
+    assert text.count("Grounding rules:") == 1  # no second copy of the texts
+
+
+def test_pu31_introduction_gets_a_grounding_line():
+    old, new = _apply_args("patch_14b_intro_grounding")
+    assert new.startswith(old)
+    assert "Use only facts from the information above; keep the links to its sources and add no new numbers." in new
+
+
+def test_pu31_conclusion_prompt_has_limitations_and_open_questions_instead_of_next_steps():
+    parts = [_apply_args(pid)[1] for pid in
+             ("patch_14c_conclusion_summary_line", "patch_14d_conclusion_points", "patch_14e_conclusion_heading")]
+    new = "\n".join(parts)
+    for gone in ("next steps", "implications", "Discuss any"):
+        assert gone not in new
+    assert "State the limitations and open questions: what the sources do not answer" in new
+    assert "Use only facts from the report above; keep its links to sources and add no new numbers" in new
+    assert 'Start the conclusion with the heading "## Conclusion".' in new
+
+
+def test_pu31_outline_prompt_ends_with_a_conclusion_section():
+    old, new = _apply_args("patch_14f_outline_conclusion")
+    assert new.startswith(old) and '## Conclusion' in new
+
+
+def test_pu33_subquery_prompt_has_format_example_and_no_objective_opinion():
+    old, new = _apply_args("patch_14g_subquery_format")
+    assert "objective opinion" in old and "objective opinion" not in new and "google" not in new
+    assert "{max_iterations} search queries" in new  # the number of queries is unchanged
+    assert "3-8 words of plain keywords, no quotes or operators, one aspect per query" in new
+    assert new.count("Example for the task") == 1
+    assert not re.search(r"(?i)io_uring|epoll|raft|postgres|dpdk|stm32", new)  # the example is neutral

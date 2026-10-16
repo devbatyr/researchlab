@@ -138,7 +138,7 @@ def context_budget_chars(env: Mapping[str, str]) -> int:
 
 
 def requested_subqueries(user_message: str) -> int | None:
-    m = re.search(r"Write (\d+) google search queries", user_message)
+    m = re.search(r"Write (\d+) (?:google )?search queries", user_message)
     return int(m.group(1)) if m else None
 
 

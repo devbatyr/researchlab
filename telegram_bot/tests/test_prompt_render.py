@@ -103,6 +103,7 @@ def test_context_budget_matches_patch_7a_arithmetic():
 def test_requested_subqueries():
     assert pr.requested_subqueries('Write 4 google search queries to search online ... "task"') == 4
     assert pr.requested_subqueries("Write 3 google search queries") == 3
+    assert pr.requested_subqueries('Write 4 search queries to find information on the following task: "t"') == 4  # phase 3
     assert pr.requested_subqueries("something else") is None
 
 

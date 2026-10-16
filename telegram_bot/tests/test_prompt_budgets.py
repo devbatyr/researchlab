@@ -107,3 +107,8 @@ def test_core_patch_8_boundary_is_one_line_without_example_or_handoff():
     text = _patch_literal("prompts_new")
     assert "Architecture Agent" not in text and "Edge layers" not in text and "CRITICAL" not in text
     assert text.count("isolated component") == 1
+
+
+@pytest.mark.parametrize("pid,tone", COMBOS)
+def test_pu33_search_directives_of_a_profile_fit_400_chars(pid, tone):
+    assert len(get_profile(pid, tone=tone)["subquery_guidance"]) <= 400

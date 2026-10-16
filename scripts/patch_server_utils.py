@@ -683,6 +683,7 @@ rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3
         content = f"{generate_prompt(query, context, report_source, report_format=cfg.report_format, tone=tone, total_words=_total_words, language=cfg.language)}"
 
     instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
+    instructions, _grounding_block = _researchlab_directives(instructions, report_type)
     _closed_domain = (
         "\\n\\nGrounding rules:\\n"
         "1. Facts, registers, bits, hex addresses, numbers, and limits must be taken only from the gathered sources/context; "
@@ -690,6 +691,8 @@ rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3
         "2. If they are not present in the gathered sources, write the canonical phrase: "
         "'Not stated in the collected sources'. Do not extrapolate or guess."
     )
+    if not _grounding_block:
+        _closed_domain = ""
     if instructions:
         content = f"{content}\\n\\nReporting directives:\\n{instructions}\\n{_closed_domain}"
     else:
@@ -1251,6 +1254,68 @@ def degenerate_cut(text, min_span=500, min_span_multiline=2000, hard_cap=_DEGEN_
 
 def _check_pkg(pkg: str) -> None:'''
 apply(base_path, "patch_13a_degenerate_detector", base_old_13a, base_new_13a)
+
+# 14. Phase 3 (PU-3.1 ... PU-3.3). add_marker=False where the anchor sits inside a string literal.
+# 14a. PU-3.2: directives by report type (helper used by patch 7a)
+rg_old_14a = "    return int(min(2500, max(700, context_chars / 15)))"
+rg_new_14a = '''    return int(min(2500, max(700, context_chars / 15)))
+
+
+def _researchlab_directives(instructions, report_type):
+    """(directives, with_grounding_block) for one report type (PU-3.2).
+
+    subtopic_report: only the universal "Reporting rules" (scope, language, conclusions, missing data with links, style),
+    no profile requirements or tables per subsection; outline_report: scope (rule 1) and missing data (rule 4) only;
+    everything else: the full set plus the closed-domain grounding block.
+    """
+    if not instructions or "Reporting rules:" not in instructions:
+        return instructions, True
+    rules = instructions[instructions.index("Reporting rules:"):]
+    if report_type == "subtopic_report":
+        return rules, False
+    if report_type == "outline_report":
+        keep = [ln for ln in rules.split("\\n") if ln.startswith(("Reporting rules:", "1. ", "4. "))]
+        return "\\n".join(keep), False
+    return instructions, True'''
+apply(rg_path, "patch_14a_directives_by_report_type", rg_old_14a, rg_new_14a, add_marker=False)
+
+# 14b. PU-3.1: introduction - grounding
+apply(prompts_path, "patch_14b_intro_grounding",
+      "- The introduction should be preceded by an H1 heading with a suitable topic for the entire report.\n",
+      "- The introduction should be preceded by an H1 heading with a suitable topic for the entire report.\n"
+      "- Use only facts from the information above; keep the links to its sources and add no new numbers.\n",
+      add_marker=False)
+
+# 14c. PU-3.1: conclusion - grounding, limitations and open questions instead of implications / next steps, heading
+apply(prompts_path, "patch_14c_conclusion_summary_line",
+      "summarizes the main findings and their implications:",
+      "summarizes the main findings and what remains open:", add_marker=False)
+apply(prompts_path, "patch_14d_conclusion_points",
+      "    1. Recap the main points of the research\n"
+      "    2. Highlight the most important findings\n"
+      "    3. Discuss any implications or next steps\n"
+      "    4. Be approximately 2-3 paragraphs long\n",
+      "    1. Recap the main findings of the research\n"
+      "    2. State the limitations and open questions: what the sources do not answer\n"
+      "    3. Use only facts from the report above; keep its links to sources and add no new numbers\n"
+      "    4. Be approximately 2-3 paragraphs long\n", add_marker=False)
+apply(prompts_path, "patch_14e_conclusion_heading",
+      'If there is no "## Conclusion" section title written at the end of the report, please add it to the top of your conclusion.',
+      'Start the conclusion with the heading "## Conclusion".', add_marker=False)
+
+# 14d. PU-3.1: the outline ends with a Conclusion section too
+apply(prompts_path, "patch_14f_outline_conclusion",
+      '        " Use appropriate Markdown syntax to format the outline and ensure readability."\n',
+      '        " Use appropriate Markdown syntax to format the outline and ensure readability."\n'
+      '        \' End the outline with a "## Conclusion" section.\'\n', add_marker=False)
+
+# 14e. PU-3.3: sub-query prompt - format instead of "form an objective opinion"
+apply(prompts_path, "patch_14g_subquery_format",
+      'return f"""Write {max_iterations} google search queries to search online that form an objective opinion from the following task: "{task}"',
+      'return f"""Write {max_iterations} search queries to find information on the following task: "{task}"\n\n'
+      'Query format: 3-8 words of plain keywords, no quotes or operators, one aspect per query. '
+      'Example for the task "how a heat pump works": ["heat pump refrigerant cycle", "heat pump coefficient of performance"].',
+      add_marker=False)
 
 print("All patches successfully processed.")
 

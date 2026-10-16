@@ -18,7 +18,7 @@ focus_areas_en:
   socket buffer sizing.'
 - 'Behavior under stress: backpressure, degradation under queue saturation, file descriptor and memory leaks, known kernel
   and runtime bugs (STRICTLY without fabricating external links).'
-base_subquery_guidance: "Target official documentation, source code, closed GitHub issues, creators' engineering blogs, and benchmark reports about the internals of the component named in the task: threading model, memory layout, latency and throughput limits, batching, backpressure, and known bugs."
+base_subquery_guidance: "Target official documentation, source code, closed GitHub issues, engineering blogs, and benchmarks on the internals of the component in the task: threading model, memory layout, limits, backpressure, known bugs."
 report_requirements_en: "Report Requirements:\n- Cover the characteristics and limits of the component: throughput and saturation thresholds, memory and CPU profile, threading and runtime model, protocol overhead, buffering and batching, behavior under saturation and backpressure, known crash bugs.\n- Use primary sources only: official documentation, source code, closed GitHub issues, creators' engineering blogs.\n- Tables: compare components in a table when the topic compares two or more of them; for a single component give a parameter table (e.g., latency P99, throughput ceiling, memory per connection, buffer limits, when the sources state them). Include only values stated in the sources and add no rows or columns without data.\n- Check specification compliance and completeness, including advanced features, not only basic connectivity.\n- FFI vs core attribution: for wrapper crates or bindings, say whether a bug is in the wrapper or in the native core library.\n"
 tones:
   Objective:
@@ -28,7 +28,7 @@ tones:
       formal Linux kernel constraints. No evaluative judgments.'
     when_ru: Нужна чистая техническая справка без авторских выводов.
     when_en: A pure technical reference without subjective conclusions is needed.
-    search_directive: "Target official documentation, man pages, specifications, and the source definitions of data structures and interfaces of the component in the task. Avoid subjective opinion pieces."
+    search_directive: "Target official documentation, man pages, specifications, and source definitions of the component's interfaces and data structures."
     report_directive_en: "Dry, rigorous specification: the interfaces, data structures, and formal limits that the sources describe."
   Critical:
     hint_ru: 'Ищет, где всё сломается: утечки файловых дескрипторов, дедлоки, падения ядра при IORING_OP_POLL_ADD, проблемы
@@ -37,7 +37,7 @@ tones:
       in Docker, degradation during context switching.'
     when_ru: Аудит надёжности перед деплоем.
     when_en: Reliability audit before deployment.
-    search_directive: "Target failure modes of the component in the task: crash bugs, resource leaks, deadlocks, closed and open issues, regressions, and runtime incompatibilities."
+    search_directive: "Target failure modes of the component in the task: crash bugs, resource leaks, deadlocks, issues, regressions, runtime incompatibilities."
     report_directive_en: "Reliability audit: single points of failure, resource leaks, deadlocks, behavior on node failure, boundary conditions, and known crash bugs under peak load."
   Explanatory:
     hint_ru: 'Объясняет физику процесса: как именно io_uring использует shared ring buffers между user-space и kernel-space,
@@ -46,7 +46,7 @@ tones:
       overhead vanishes, and submission/completion queue mechanics.'
     when_ru: Нужно разобраться в новой концепции с нуля и понять механику.
     when_en: Understand a new concept from scratch and grasp the mechanics.
-    search_directive: "Target explanations of the internal mechanics of the component in the task: architecture descriptions and the operating principles of its queues and protocols."
+    search_directive: "Target explanations of the component's internal mechanics: architecture descriptions and operating principles."
     report_directive_en: "Detailed breakdown of the underlying mechanics: explain step by step how components interact, why specific data structures are chosen, and how queues and algorithms work."
   Analytical:
     hint_ru: 'Препарирует trade-offs: строит матрицу задержек P99, сравнивает throughput при разных размерах пакетов, сопоставляет
@@ -55,5 +55,5 @@ tones:
       against debugging complexity.'
     when_ru: Выбор решения между технологиями A и B.
     when_en: Selecting between technologies A and B.
-    search_directive: "Target direct comparisons of the component in the task with its alternatives: throughput and latency benchmarks across message and batch sizes, memory overhead, and trade-offs."
+    search_directive: "Target comparisons of the component in the task with its alternatives: throughput and latency benchmarks, memory overhead, trade-offs."
     report_directive_en: "Analysis of trade-offs: compare the metrics that the sources state (throughput, latency, memory and CPU overhead) and weigh them against operational and debugging complexity."
