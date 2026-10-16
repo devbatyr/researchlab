@@ -165,6 +165,7 @@ config:
   # Source of truth for each default: plans/01-wave-0-measurement.md, journal 2026-10-15.
   maxIterations: "4"
   maxSearchResultsPerQuery: "5"
+  maxChunksPerSource: "4"
   similarityThreshold: "0.35"
   curateSources: "false"
   temperature: "0.4"
