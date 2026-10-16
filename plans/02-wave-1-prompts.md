@@ -216,6 +216,38 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-15 | — | ревьюер | Волна открыта после слияния волны 0. Добавлена фаза 0 (A/B рассуждения, решение 8) с правилом решения; температура писателя в A/B исправлена на 0.35. |
 | 2026-10-15 | 0 | рабочий агент | **PU-0.1** `2995f56`: `replay_writer.py --stream` (`stream=true` + `"tools": []`, content и thinking собираются из чанков раздельно, счётчики — из финального чанка `done=true`; без флага поведение прежнее; ожидание свободного GPU теперь и перед каждым вызовом Ollama). Тесты (25 в `test_replay_writer.py`): сборка из чанков (обычный, только thinking, без финального чанка, пустой), счётчики, тело запроса. Живая проверка на Ollama: `think` не задан — 97 символов `thinking`, 35 токенов на «OK.»; `think=false` — 0 и 3. **PU-0.2** `cddf92d`: `evals/variants/wave1-ph0-think.yaml`; матрица 5 контекстов × `prod`/`nothink` × K=3 с `--stream`, метка `wave1-ph0-think`, 30 вызовов, **общее время 43.1 мин**, ожиданий свободного GPU в логе нет (живых прогонов не было). **PU-0.3** — подраздел «Фаза 0: результаты» ниже. Выводов «кто лучше» здесь нет: решение принимает ревьюер после ручной сверки (PU-0.4). |
 | 2026-10-16 | 0 | ревьюер | PU-0.1–0.3 ✅: код `--stream` проверен, тесты 227 passed / 4 skipped, ruff и mypy чистые; заголовки вставленного `SUMMARY.md` понижены, чтобы не ломать оглавление. PU-0.4 ✅ — ручная сверка 20 отчётов (ниже). Решение 8: **`nothink`**, переход к фазе 0b. |
+| 2026-10-16 | 0b | рабочий агент | **PU-0b.1–0b.3** — подробности в подразделе «Фаза 0b: результаты» ниже. Патч 2b: Ollama по `isinstance(self.llm, ChatOllama)` (с распаковкой `.bound`), `think` из `OLLAMA_THINK` в `ainvoke` и `astream`, один повтор с `think=false` при пустом `content` в обеих ветках, в `llm_calls` поля `think` и `retry_reason`; бот считает `llm_retries`. Ядро `0.3.8`, бот `0.6.10`, chart `0.6.10`, revision 33. Смоук `7szke7zm`. |
+
+### Фаза 0b: результаты
+
+**Проверка, что `think` доходит** (образ `0.3.7`, до правки): `ollama` 0.6.3, `langchain-ollama` 0.2.3; `Client.chat(..., think: bool|str|None)` есть;
+`ChatOllama` слова `think` не знает, но `_chat_params(..., **kwargs)` кладёт лишние kwargs в параметры, поэтому `llm.ainvoke(m, think=False)` и
+`llm.astream(m, think=False)` доходят до `AsyncClient.chat(think=False)` (проверено подменой `AsyncClient.chat` в образе; без аргумента `think` в вызове нет). Обходной путь
+(`bind`, `model_kwargs`) не понадобился. Импортируется копия `/usr/src/app/gpt_researcher` (`b.__file__` в образе и в поде), патчится она же.
+Подтемы (`construct_subtopics`, патчи 11i–11k) идут мимо `get_chat_response` и `think` не получают — в `backlog.md`.
+
+**Живая проверка в поде ядра `0.3.8`** (`kubectl exec`, `GenericLLMProvider.from_provider("ollama", model="gemma4:12b")`, «Reply with OK.», `AsyncClient.chat` обёрнут шпионом, который собирает потоковые `thinking`/`content`):
+
+| вызов | `think` в запросе | `thinking` в ответе Ollama | `content` | `eval_count` | `retry_reason` |
+|---|---|---|---|---|---|
+| `stream=False` | `false` | пусто (0 символов) | `OK` | 2 | `null` |
+| `stream=True` | `false` | пусто (0 символов) | `OK` | 2 | `null` |
+
+В пробе D-20 без `think`: 58 токенов и 194 символа `thinking`. `_is_ollama()` в поде — `True`, `provider`-атрибута по-прежнему нет.
+
+**Смоук** `7szke7zm` (E1, `systems`/`Analytical`/`research_report`, ядро 0.3.8, бот 0.6.10), `completed`, 96 с в БД:
+
+| стадия | время |
+|---|---|
+| планирование (до подзапросов) | 12,5 с |
+| сбор (поиск, скрапинг, сжатие) | 9,6 с |
+| писатель (`writing_report` → `report_written`) | 73,3 с |
+| всего | 95,4 с по событиям, 96 с в `runs` |
+
+`trace.json`, `content.llm_calls` (2 записи): `subqueries` — `think=false`, `retry_reason=null`, eval 70, 4,9 с; `report` — `think=false`, `retry_reason=null`, eval 3736, prompt 16 417 токенов, 73,25 с, T=0,35. Повторов нет (`quality.llm_retries=0` в БД), в логе ядра «empty content» 0 раз. Время писателя 73 с против 113 с у `prod` в переигрывании и 58 с у `nothink` (там без поиска и с `stream`); eval_count 3736 против 3282 в `nothink`-переигрывании и ≈ 6900 в смоуках с рассуждением.
+Отчёт 14 262 символа (`runs.report_chars`), не обрезан, `has_thinking=false`, CJK 0. `extract_metrics`: валидатор `grounding_rate=0,8333`, 5 непроверенных фактов (`memory_order_relaxed`, `Metric`, `P99`, `MESI`, `MOESI`). `score_report`: `must_mention` 58,3 % (7 из 12; нет `RING_F_EXACT_SZ`, `power of two`, `prod_tail`, `cons_tail`, C11-модель), `must_not_claim` 0/0, `off_topic` 0.
+Один прогон — шум; сравнивать с базой E1 (волна 0, 3.8) как с ориентиром, не как с A/B.
+
 
 ### Фаза 0: результаты
 

@@ -104,7 +104,7 @@ flowchart TB
 | # | Файл ядра | Что меняет |
 |---|---|---|
 | 1 | `backend/server/server_utils.py` | Имя файла ≤160 байт UTF-8 — кириллица не ломает ext4 |
-| 2, 2b | `llm_provider/generic/base.py` | `num_ctx` для Ollama из `OLLAMA_NUM_CTX` (32768); `think` из `OLLAMA_THINK` (`false`) в каждый вызов; при пустом ответе — повтор с `think=False` |
+| 2, 2b | `llm_provider/generic/base.py` | `num_ctx` для Ollama из `OLLAMA_NUM_CTX` (32768); `think` из `OLLAMA_THINK` (`false`) в каждый вызов `get_chat_response` (`ainvoke` и `astream`); Ollama определяется по `isinstance(self.llm, ChatOllama)`; при пустом `content` — один повтор с `think=False`, в `llm_calls` отдельной записью с `retry_reason="empty_content"` (с ядра 0.3.8; до того ветка не срабатывала) |
 | 3 | `agent.py` | Роль и имя агента из `headers`; язык из `headers.language` |
 | 4, 4b–c | `skills/researcher.py` | `subquery_guidance` профиля добавляется к роли при планировании; `headers` передаются в планирование; исходная тема не добавляется в подзапросы, если в ней кириллица/CJK (D1) |
 | 4d | `document/document.py` | `.md` в «Моих документах» читается `TextLoader` — заголовки и таблицы сохраняются (P32) |
