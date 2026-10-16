@@ -643,8 +643,7 @@ rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3
         "'Not stated in the collected sources'. Do not extrapolate or guess.\\n"
         "3. Translate all source quotes and technical statements into English.\\n"
         "4. Describe risks, failures, and concurrency issues ONLY if they are explicitly documented in the gathered sources "
-        "(do NOT invent speculative unreferenced failure modes such as 'memory leaks').\\n"
-        "5. Do NOT make unverified engineering claims or conclusions beyond what the gathered sources state."
+        "(do NOT invent speculative unreferenced failure modes such as 'memory leaks')."
     )
     if instructions:
         content = f"{content}\\n\\nCRITICAL ENGINEERING & REPORTING DIRECTIVES:\\n{instructions}\\n{_closed_domain}"
@@ -1033,6 +1032,99 @@ su_new_11m = """        elif 'llm_calls' in data:
             if self.websocket:
                 await self.websocket.send_json(data)"""
 apply(su_path, "patch_11m_llm_calls_branch", su_old_11m, su_new_11m)
+
+# 12. PU-1.5: upstream report prompts (research_report, subtopic_report, outline) - one citation scheme, no APA/author/date,
+#     no "own opinion" for Objective, no career line, target length instead of "at least N words / as long as you can".
+#     add_marker=False: the anchors sit inside string literals.
+prompts_old_12a = r'''    reference_prompt = ""
+    if report_source == ReportSource.Web.value:
+        reference_prompt = f"""
+You MUST write all used source urls at the end of the report as references, and make sure to not add duplicated sources, but only one reference for each.
+Every url should be hyperlinked: [url website](url)
+Additionally, you MUST include hyperlinks to the relevant URLs wherever they are referenced in the report: 
+
+eg: Author, A. A. (Year, Month Date). Title of web page. Website Name. [url website](url)
+"""
+    else:
+        reference_prompt = f"""
+You MUST write all used source document names at the end of the report as references, and make sure to not add duplicated sources, but only one reference for each."
+"""
+
+    tone_prompt = f"Write the report in a {tone.value} tone." if tone else ""
+
+    return f"""
+Information: "{context}"
+---
+Using the above information, answer the following query or task: "{question}" in a detailed report --
+The report should focus on the answer to the query, should be well structured, informative, 
+in-depth, and comprehensive, with facts and numbers if available and at least {total_words} words.
+You should strive to write the report as long as you can using all relevant and necessary information provided.
+
+Please follow all of the following guidelines in your report:
+- You MUST determine your own concrete and valid opinion based on the given information. Do NOT defer to general and meaningless conclusions.
+- You MUST write the report with markdown syntax and {report_format} format.
+- You MUST prioritize the relevance, reliability, and significance of the sources you use. Choose trusted sources over less reliable ones.
+- You must also prioritize new articles over older articles if the source can be trusted.
+- Use in-text citation references in {report_format} format and make it with markdown hyperlink placed at the end of the sentence or paragraph that references them like this: ([in-text citation](url)).
+- Don't forget to add a reference list at the end of the report in {report_format} format and full url links without hyperlinks.
+- {reference_prompt}
+- {tone_prompt}
+
+You MUST write the report in the following language: {language}.
+Please do your best, this is very important to my career.
+Assume that the current date is {date.today()}.
+"""
+'''
+prompts_new_12a = r'''    if report_source == ReportSource.Web.value:
+        reference_prompt = f"""
+Cite sources in the text with markdown hyperlinks placed at the end of the sentence or paragraph that uses them: ([source title](url)). Use only URLs that appear in the information above.
+The "## References" section lists every used source URL once, as a plain full URL, without duplicates.
+Do NOT invent authors, publication dates, years, titles or URLs. If the information does not give an author or a date, leave it out.
+"""
+    else:
+        reference_prompt = f"""
+Name the source documents you used in the "## References" section, once per document. Do NOT invent authors, dates or titles.
+"""
+
+    tone_prompt = f"Write the report in a {tone.value} tone." if tone else ""
+    if tone is not None and getattr(tone, "name", "") == "Objective":
+        stance_prompt = "State only what the information says. Do NOT add your own evaluations, rankings or recommendations."
+    else:
+        stance_prompt = "Draw a concrete conclusion when the information supports it, and say what is unknown when it does not. Do NOT defer to general and meaningless conclusions."
+
+    return f"""
+Information: "{context}"
+---
+Using the above information, answer the following query or task: "{question}" in a detailed report --
+The report should focus on the answer to the query, should be well structured, informative and in-depth, with facts and numbers where the information provides them.
+Target ≈ {total_words} words. Stop when the sources are exhausted; never pad the report to reach the target.
+
+Please follow all of the following guidelines in your report:
+- {stance_prompt}
+- You MUST write the report with markdown syntax.
+- You MUST prioritize the relevance, reliability, and significance of the sources you use. Choose trusted sources over less reliable ones.
+- You must also prioritize new articles over older articles if the source can be trusted.
+- The report MUST end with a "## Conclusion" section, followed by the "## References" section.
+- {reference_prompt}
+- {tone_prompt}
+
+You MUST write the report in the following language: {language}.
+Assume that the current date is {date.today()}.
+"""
+'''
+apply(prompts_path, "patch_12a_report_prompt", prompts_old_12a, prompts_new_12a, add_marker=False)
+
+apply(prompts_path, "patch_12b_subtopic_prompt_format",
+      '- Use markdown syntax and follow the {report_format.upper()} format.\n',
+      "- Use markdown syntax.\n", add_marker=False)
+apply(prompts_path, "patch_12c_subtopic_prompt_length",
+      '- The report should have a minimum length of {total_words} words.\n- Use an {tone.value} tone throughout the report.\n',
+      "- Target \u2248 {total_words} words. Stop when the sources are exhausted; never pad.\n- Use an {tone.value} tone throughout the report.\n",
+      add_marker=False)
+apply(prompts_path, "patch_12d_outline_prompt_length",
+      ' f" The research report should be detailed, informative, in-depth, and a minimum of {total_words} words."\n',
+      ' f" The research report should be detailed, informative and in-depth, with a target of about {total_words} words; do not pad it."\n',
+      add_marker=False)
 
 print("All patches successfully processed.")
 
