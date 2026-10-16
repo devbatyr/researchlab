@@ -1,0 +1,14 @@
+# Wave 1, phase 3, PU-3.3: sub-query prompt of phase 2 against phase 3. Run with --kind subqueries --stream, K=3.
+# Temperature: null = the value of the rendered sub-query call (0.6, set by the core; TEMPERATURE=0.4 of values.yaml
+# is used for the sub-topic call only).
+variants:
+  - label: ph2
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.11
+    bot_ref: d536f94     # phase-2 profile texts
+    temperature: null
+    think: "false"
+  - label: ph3
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.12
+    bot_ref: null
+    temperature: null
+    think: "false"

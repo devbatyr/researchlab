@@ -233,6 +233,66 @@ def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | Non
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
+# ---- sub-queries (--kind subqueries, phase 3) -----------------------------------------------------------------------
+
+OPERATOR_RE = re.compile(r"(?i)\b(?:site|intitle|inurl|filetype|intext):|\b(?:OR|AND)\b|(?:^|\s)-\w|[()\"'\u201c\u201d]")
+STOP_JACCARD = 0.8
+
+
+def parse_queries(text: str) -> list[str]:
+    """The list of strings the sub-query prompt asks for; tolerant to text around it."""
+    m = re.search(r"\[.*\]", text, re.S)
+    if m:
+        try:
+            data = json.loads(m.group(0))
+            if isinstance(data, list):
+                return [str(x).strip() for x in data if str(x).strip()]
+        except json.JSONDecodeError:
+            pass
+    return [q.strip() for q in re.findall(r'"([^"\n]+)"', text) if q.strip()]
+
+
+def query_stats(queries: list[str]) -> dict[str, Any]:
+    """Words per query, queries with quotes/operators, near-duplicates inside the set (word-set Jaccard >= 0.8)."""
+    words = [len(q.split()) for q in queries]
+    sets = [set(re.findall(r"\w+", q.lower())) for q in queries]
+    repeats = 0
+    for i, cur in enumerate(sets):
+        for prev in sets[:i]:
+            union = cur | prev
+            if union and len(cur & prev) / len(union) >= STOP_JACCARD:
+                repeats += 1
+                break
+    return {"n": len(queries), "words": words, "with_operators": sum(1 for q in queries if OPERATOR_RE.search(q)),
+            "repeats": repeats}
+
+
+def render_subqueries_summary(label: str, metas: list[dict[str, Any]], total_s: float | None = None) -> str:
+    lines = [f"# Sub-queries replay {label}", ""]
+    if total_s is not None:
+        lines += [f"Матрица: {len(metas)} вызовов, общее время {total_s / 60:.1f} мин.", ""]
+    lines += ["## Сводка по вариантам", "",
+              "| вариант | наборов | запросов | слов в запросе (среднее) | слов (максимум) | с кавычками/операторами | повторов внутри набора |",
+              "|---|---|---|---|---|---|---|"]
+    for variant in sorted({m["variant"] for m in metas}):
+        g = [m for m in metas if m["variant"] == variant]
+        words = [w for m in g for w in m["stats"]["words"]]
+        n = sum(m["stats"]["n"] for m in g)
+        ops = sum(m["stats"]["with_operators"] for m in g)
+        rep = sum(m["stats"]["repeats"] for m in g)
+        if not n:
+            lines.append(f"| {variant} | {len(g)} | 0 | - | - | - | - |")
+            continue
+        lines.append(f"| {variant} | {len(g)} | {n} | {statistics.mean(words):.1f} | {max(words)} | "
+                     f"{ops} из {n} ({100 * ops / n:.0f} %) | {rep} из {n} ({100 * rep / n:.0f} %) |")
+    lines += ["", "## Наборы запросов", ""]
+    for m in metas:
+        lines.append(f"### {m['experiment']} {m['run_id']} / {m['variant']} / k{m['repeat']}")
+        lines += [f"- {q}" for q in m["queries"]] or ["- (пусто)"]
+        lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
 # ---- side effects: docker, Ollama, bot code, DB ----------------------------------------------------------------------
 
 
@@ -338,6 +398,9 @@ def render_main_in_image() -> int:
             return 2
         out = {"messages": call.messages, "params": call.params, "report_instructions_chars": len(res.report_instructions),
                "context_chars_in_prompt": res.context_chars_in_prompt}
+        sub = res.first("subqueries")
+        if sub is not None:  # --kind subqueries replays this call
+            out["subqueries"] = {"messages": sub.messages, "params": sub.params}
         (Path(C_OUT) / f"{rec['run_id']}.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     return 0
 
@@ -538,6 +601,8 @@ def main() -> int:
     ap.add_argument("--skip-run-check", action="store_true")
     ap.add_argument("--context-chars", type=int, metavar="N",
                     help="cut every context to N chars on a document boundary (thin-context check of MP-32)")
+    ap.add_argument("--kind", choices=("report", "subqueries"), default="report",
+                    help="which call to replay: the report writer (default) or the sub-query call (phase 3)")
     ap.add_argument("--no-retry", action="store_true",
                     help="detect a degenerate or empty answer and clean it, but do not repeat the call (raw frequency)")
     ap.add_argument("--stream", action="store_true",
@@ -574,6 +639,37 @@ def main() -> int:
         bot_dir = materialize_bot(v.bot_ref, cache)
         rendered[v.label] = render_in_image(v, records, bot_dir, out_root / f".render-{v.label}", values)
         print(f"rendered variant {v.label}: {len(rendered[v.label])} contexts", file=sys.stderr)
+
+    if args.kind == "subqueries":
+        metas = []
+        for job in jobs:
+            rec, v = by_id[job.run_id], job.variant
+            sub = rendered[v.label][job.run_id].get("subqueries")
+            if sub is None:
+                raise RuntimeError(f"{job.slug}: no sub-query call rendered")
+            if not args.skip_run_check:
+                wait_for_idle(args.wait_minutes * 60)
+            temperature = effective_temperature(v, {"temperature": sub["params"].get("temperature")}, fallback=0.6)
+            model = sub["params"].get("model") or values["config"]["strategicLlmModel"]
+            num_ctx = int(values["config"]["ollamaNumCtx"])
+            body = build_ollama_request(model, sub["messages"], num_ctx, temperature, v.think, stream=True)
+            t0 = time.monotonic()
+            parsed = call_ollama_stream(base_url, body)
+            queries = parse_queries(parsed["content"])
+            run_dir = out_root / job.slug
+            run_dir.mkdir(exist_ok=True)
+            meta = {"run_id": job.run_id, "experiment": _exp(rec), "variant": v.label, "repeat": job.repeat, "think": v.think,
+                    "model": model, "temperature": temperature, "queries": queries, "stats": query_stats(queries),
+                    "prompt_chars": sum(len(m["content"]) for m in sub["messages"]),
+                    "prompt_eval_count": parsed["prompt_eval_count"], "eval_count": parsed["eval_count"],
+                    "duration_s": round(time.monotonic() - t0, 1), "raw": parsed["content"]}
+            (run_dir / "queries.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+            metas.append(meta)
+            print(f"{job.slug}: {meta['duration_s']}s, {len(queries)} queries", file=sys.stderr)
+        total = time.monotonic() - t_start
+        (out_root / "SUMMARY.md").write_text(render_subqueries_summary(args.label, metas, total), encoding="utf-8")
+        print(f"-> {out_root / 'SUMMARY.md'} ({total / 60:.1f} мин)")
+        return 0
 
     metas = []
     for job in jobs:

@@ -268,3 +268,44 @@ def test_summary_shows_conclusion_column_and_count():
     assert "| ## Conclusion |" in md
     assert "| есть `## Conclusion` | 1 из 2 |" in md
     assert [line for line in md.splitlines() if line.startswith("| E1 | r1 | old")][0].endswith("| - |")
+
+
+# ---- --kind subqueries (phase 3) ---------------------------------------------------------------------------------------
+
+
+def test_parse_queries_reads_the_list_and_tolerates_text_around_it():
+    assert rw.parse_queries('["a b c", "d e f"]') == ["a b c", "d e f"]
+    assert rw.parse_queries('Here you go:\n```json\n["x y z", "q w e"]\n```') == ["x y z", "q w e"]
+    assert rw.parse_queries('"one two three"\n"four five six"') == ["one two three", "four five six"]  # not a valid list
+    assert rw.parse_queries("no queries here") == []
+    assert rw.parse_queries('["", "  ", "ok words here"]') == ["ok words here"]
+
+
+def test_query_stats_counts_words_operators_and_near_duplicates():
+    stats = rw.query_stats([
+        "raft leader election timeout",           # 4 words
+        'raft "leader election" timeout',          # quotes -> operator flag; same word set as the first -> repeat
+        "site:github.com raft log replication",    # operator
+        "raft AND paxos comparison",               # operator
+        "split brain safety guarantee",            # clean, different
+        "raft term vote persistence",
+    ])
+    assert stats["n"] == 6
+    assert stats["words"] == [4, 4, 4, 4, 4, 4]
+    assert stats["with_operators"] == 3
+    assert stats["repeats"] == 1
+    assert rw.query_stats([])["words"] == []
+    assert rw.query_stats(["a long-term plan - not an operator"])["with_operators"] == 0
+    assert rw.query_stats(["read -x flag"])["with_operators"] == 1  # a minus operator before a word
+
+
+def test_subqueries_summary_has_rates_per_variant_and_the_lists():
+    def meta(variant, queries):
+        return {"run_id": "r1", "experiment": "E3", "variant": variant, "repeat": 1, "queries": queries,
+                "stats": rw.query_stats(queries)}
+
+    md = rw.render_subqueries_summary("lbl", [meta("ph2", ['"raft" AND log', "leader election timeout raft"]),
+                                              meta("ph3", ["raft leader election", "raft log replication safety"])], 120)
+    assert "### E3 r1 / ph2 / k1" in md and "- leader election timeout raft" in md
+    assert "| ph2 | 1 | 2 | 3.5 | 4 | 1 из 2 (50 %) | 0 из 2 (0 %) |" in md
+    assert "| ph3 | 1 | 2 | 3.5 | 4 | 0 из 2 (0 %) | 0 из 2 (0 %) |" in md
