@@ -21,6 +21,7 @@ except ImportError:  # pragma: no cover - exercised by the tests
     from researchlab_source_meta import doc_key, is_old_marker, source_type, tier, version, version_key
 
 MIN_PARAGRAPH = 40
+MAILING_LIST_NOTE = " (proposal; may differ from the merged API)"  # R-1.2: the model ignored a bare `mailing-list`
 TIER_RANK = {"primary": 1, "secondary": 2, "community": 3, "deny": 4}
 HEADER_RE = re.compile(
     r"(?m)^[ \t]*(?:\[(\d+)\] )?Source: ([^\n]+?)((?: \| (?:Tier|Type|Version): [^|\n]*)*)[ \t]*\n(?=(?:Title|Content|Section):)"
@@ -56,6 +57,8 @@ def header_line(n: int, url: str, meta: Optional[Mapping[str, Any]]) -> str:
     if not meta:
         return f"[{n}] Source: {url}"
     parts = f"[{n}] Source: {url} | Tier: {meta['tier']} | Type: {meta['type']}"
+    if meta["type"] == "mailing-list":
+        parts += MAILING_LIST_NOTE
     if meta.get("version"):
         parts += f" | Version: {meta['version']}" + (" (old)" if meta.get("old") else "")
     return parts
@@ -83,8 +86,13 @@ def _count_paragraph_duplicates(chunks: list[dict[str, Any]]) -> int:
 
 
 def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: dict[str, int], budget_chars: int,
-                  max_per_source: int = 4, label: str = "", kind: str = "") -> dict[str, Any]:
-    """Returns {"text", "stats", "dropped_old_versions", "built"}; built=False when the context has no source headers (text = input)."""
+                  max_per_source: int = 4, label: str = "", kind: str = "",
+                  type_registry: Optional[dict[str, str]] = None) -> dict[str, Any]:
+    """Returns {"text", "stats", "dropped_old_versions", "built"}; built=False when the context has no source headers (text = input).
+
+    type_registry (url -> type) lives as long as the run: the type of a URL is decided once, from its title and the text of its
+    chunks in the first context where it appears, and is the same in every later context of the run (R-1.1).
+    """
     if isinstance(context, (list, tuple)):
         context = "\n\n".join(str(c) for c in context if c)
     if not isinstance(context, str):
@@ -108,7 +116,13 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
             continue
         title = _title_of(items[0]["body"])
         ver = version(url, title)
-        meta[url] = {"local": False, "tier": tier(url, profile), "type": source_type(url, title, "\n".join(i["body"] for i in items)),
+        if type_registry is not None and url in type_registry:
+            utype = type_registry[url]
+        else:
+            utype = source_type(url, title, "\n".join(i["body"] for i in items))
+            if type_registry is not None:
+                type_registry[url] = utype
+        meta[url] = {"local": False, "tier": tier(url, profile), "type": utype,
                      "version": ver, "old": is_old_marker(url, ver), "doc_key": doc_key(url)}
 
     def rank(url: str) -> int:
@@ -129,9 +143,10 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
         if version_key(m["version"]) == newest[m["doc_key"]]:
             kept_by_key.setdefault(m["doc_key"], url)
     for url, m in meta.items():
-        if not m["local"] and version_key(m["version"]) < newest[m["doc_key"]]:
+        # an explicit old marker (DPDK < 17, PostgreSQL < 14) goes out always (R-1.3); kept_url is null without a newer copy
+        if not m["local"] and (m["old"] or version_key(m["version"]) < newest[m["doc_key"]]):
             stale_urls.add(url)
-            dropped_old.append({"url": url, "version": m["version"], "kept_url": kept_by_key[m["doc_key"]]})
+            dropped_old.append({"url": url, "version": m["version"], "kept_url": kept_by_key.get(m["doc_key"]) if kept_by_key.get(m["doc_key"]) != url else None})
     kept = [c for c in chunks if c["url"] not in stale_urls]
     dropped_old_chunks = len(chunks) - len(kept)
 

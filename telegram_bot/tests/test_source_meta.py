@@ -126,6 +126,9 @@ def test_doc_key_is_the_same_for_all_versions_of_a_document():
     assert keys == {"doc.dpdk.org/api/rte__ring_8h.html"}
     assert doc_key("https://doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html") == doc_key("https://doc.dpdk.org/guides/prog_guide/ring_lib.html")
     assert doc_key("http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html") == doc_key("http://dpdk.readthedocs.io/en/v17.11/prog_guide/ring_lib.html")
+    assert doc_key("http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html") == doc_key("https://doc.dpdk.org/guides/prog_guide/ring_lib.html") == "doc.dpdk.org/guides/prog_guide/ring_lib.html"  # R-1.3
+    assert doc_key("https://dpdk.readthedocs.io/en/latest/prog_guide/ring_lib.html") == "doc.dpdk.org/guides/prog_guide/ring_lib.html"
+    assert doc_key("https://eventfd.readthedocs.org/en/latest") == "eventfd.readthedocs/"  # other projects keep their own host
     assert doc_key("https://www.kernel.org/doc/html/v5.6/core-api/pin_user_pages.html") == doc_key("https://docs.kernel.org/core-api/pin_user_pages.html")
     assert doc_key("https://www.postgresql.org/docs/8.1/runtime-config-wal.html") == doc_key("https://www.postgresql.org/docs/current/runtime-config-wal.html")
     assert doc_key("https://docs.rs/io-uring/latest/io_uring/struct.Submitter.html") == doc_key("https://docs.rs/io-uring/0.7.1/io_uring/struct.Submitter.html")

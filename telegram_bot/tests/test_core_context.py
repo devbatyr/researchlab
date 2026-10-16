@@ -47,18 +47,65 @@ def headers(text):
     return [ln for ln in text.splitlines() if ln.startswith("[") and "] Source: " in ln]
 
 
-def test_header_has_tier_type_and_optional_version_and_old_marker():
+def test_header_has_tier_type_and_optional_version():
     r = build(
         chunk("https://man7.org/linux/man-pages/man2/eventfd.2.html", "eventfd(2) - Linux manual page"),
         chunk("https://doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html", "Ring Library 21.02.0 documentation"),
-        chunk("http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html", "Ring Library 16.04.0 documentation"),
         chunk("https://example.com/post", "A post"),
     )
     h = headers(r["text"])
     assert h[0] == "[1] Source: https://man7.org/linux/man-pages/man2/eventfd.2.html | Tier: primary | Type: docs"
     assert h[1] == "[2] Source: https://doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html | Tier: primary | Type: docs | Version: 21.02"
-    assert h[2].endswith("| Tier: secondary | Type: docs | Version: 16.04 (old)")
-    assert h[3] == "[4] Source: https://example.com/post | Tier: community | Type: other"
+    assert h[2] == "[3] Source: https://example.com/post | Tier: community | Type: other"
+
+
+def test_mailing_list_header_says_it_is_a_proposal():
+    """R-1.2: the model ignored a bare `Type: mailing-list`."""
+    r = build(chunk("https://mails.dpdk.org/archives/dev/2019-January/123477.html", "[dpdk-dev] [PATCH v2 2/5] ring: add a non-blocking implementation"))
+    assert "| Type: mailing-list (proposal; may differ from the merged API) | Version: 2019" in r["text"]
+
+
+def test_an_explicit_old_marker_is_always_dropped_with_a_null_kept_url():
+    """R-1.3: DPDK < 17 and PostgreSQL < 14 go out even when no newer copy of the page is in the context."""
+    r = build(
+        chunk("http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html", "Ring Library 16.04.0 documentation"),
+        chunk("https://www.postgresql.org/docs/8.1/runtime-config-wal.html", "PostgreSQL: Documentation: 8.1: WAL"),
+        chunk("https://www.postgresql.org/docs/16/other.html", "PostgreSQL: Documentation: 16: Other"),
+    )
+    assert [ln.split("Source: ")[1].split(" | ")[0] for ln in headers(r["text"])] == ["https://www.postgresql.org/docs/16/other.html"]
+    assert "(old)" not in r["text"]
+    assert {(d["url"], d["kept_url"]) for d in r["dropped_old_versions"]} == {
+        ("http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html", None),
+        ("https://www.postgresql.org/docs/8.1/runtime-config-wal.html", None),
+    }
+
+
+def test_readthedocs_dpdk_is_the_same_document_as_the_dpdk_guides():
+    r = build(
+        chunk("http://dpdk.readthedocs.org/en/v17.11/prog_guide/ring_lib.html", "Ring Library 17.11.0 documentation"),
+        chunk("https://doc.dpdk.org/guides/prog_guide/ring_lib.html", "Ring Library 26.07.0 documentation"),
+    )
+    assert [ln.split("Source: ")[1].split(" | ")[0] for ln in headers(r["text"])] == ["https://doc.dpdk.org/guides/prog_guide/ring_lib.html"]
+    assert r["dropped_old_versions"] == [{"url": "http://dpdk.readthedocs.org/en/v17.11/prog_guide/ring_lib.html", "version": "17.11",
+                                          "kept_url": "https://doc.dpdk.org/guides/prog_guide/ring_lib.html"}]
+
+
+def test_source_type_is_decided_once_per_run_and_is_the_same_in_every_context():
+    """R-1.1: the first context decides (title + all chunks of the URL there); the introduction, subtopics, ... reuse it."""
+    url = "https://lwn.net/Articles/879724"
+    title = "Zero-copy network transmission with io_uring [LWN.net]"
+    types: dict = {}
+    first = rc.build_context(chunk(url, title, body="the third RFC posting of the patch set " + "a" * 100), TIERS, {}, 49152, 4, "intro", "introduction", types)
+    later = rc.build_context(chunk(url, title, body="plain article text " + "b" * 100), TIERS, {}, 49152, 4, "sub", "subtopic_report", types)
+    assert "Type: mailing-list" in first["text"] and "Type: mailing-list" in later["text"]
+    assert types == {url: "mailing-list"}
+    # the other way round: decided as `other` first, stays `other` although a later chunk mentions an RFC
+    types2: dict = {}
+    a = rc.build_context(chunk(url, title, body="plain article text " + "b" * 100), TIERS, {}, 49152, 4, "intro", "introduction", types2)
+    b = rc.build_context(chunk(url, title, body="the third RFC posting of the patch set " + "a" * 100), TIERS, {}, 49152, 4, "sub", "subtopic_report", types2)
+    assert "Type: other" in a["text"] and "Type: other" in b["text"]
+    # without a registry each context decides by itself (the old behaviour, used by tools)
+    assert "mailing-list" not in rc.build_context(chunk(url, title, body="plain " + "b" * 100), TIERS, {}, 49152, 4)["text"]
 
 
 def test_only_the_newest_version_of_a_document_stays_and_the_rest_is_listed():
@@ -84,7 +131,7 @@ def test_only_the_newest_version_of_a_document_stays_and_the_rest_is_listed():
 
 
 def test_equal_versions_and_unrelated_documents_are_kept():
-    r = build(chunk("https://doc.dpdk.org/api/a.html"), chunk("https://doc.dpdk.org/api/b.html"), chunk("https://doc.dpdk.org/api-1.7/c.html"))
+    r = build(chunk("https://doc.dpdk.org/api/a.html"), chunk("https://doc.dpdk.org/api/b.html"), chunk("https://doc.dpdk.org/guides-21.02/prog_guide/c.html"))
     assert len(headers(r["text"])) == 3 and r["dropped_old_versions"] == []
 
 
@@ -176,7 +223,7 @@ def test_lwn_type_is_decided_once_per_url_from_all_its_chunks():
         chunk("https://lwn.net/Articles/879724", "Zero-copy network transmission with io_uring [LWN.net]", body="intro text " + "a" * 100),
         chunk("https://lwn.net/Articles/879724", "Zero-copy network transmission with io_uring [LWN.net]", body="the third RFC posting of the patch set " + "b" * 100),
     )
-    assert headers(r["text"]) == ["[1] Source: https://lwn.net/Articles/879724 | Tier: secondary | Type: mailing-list"]
+    assert headers(r["text"]) == ["[1] Source: https://lwn.net/Articles/879724 | Tier: secondary | Type: mailing-list (proposal; may differ from the merged API)"]
 
 
 def test_context_without_source_headers_is_returned_with_the_old_slice():

@@ -1546,7 +1546,29 @@ install_file(f"{CORE_EXT_DIR}/researchlab_context.py", f"{pkg_dir}/researchlab_c
 apply(rg_path, "patch_17b_build_helper",
       '    return _RESEARCHLAB_CHECKLIST if report_type == "research_report" else ""\n',
       '    return _RESEARCHLAB_CHECKLIST if report_type == "research_report" else ""\n\n\n'
-      '''def _researchlab_build(context, headers, registry, budget, label, kind):
+      '''_TYPE_FALLBACK = _src_cv.ContextVar("researchlab_type_registry", default=None)
+
+
+def _researchlab_type_registry(websocket):
+    """url -> source type for the whole run (R-1.1): on the run's log handler, else in a context variable."""
+    reg = getattr(websocket, "_researchlab_types", None) if websocket is not None else None
+    if reg is not None:
+        return reg
+    reg = {}
+    if websocket is not None:
+        try:
+            websocket._researchlab_types = reg
+            return reg
+        except Exception:
+            reg = {}
+    cur = _TYPE_FALLBACK.get()
+    if cur is None:
+        cur = {}
+        _TYPE_FALLBACK.set(cur)
+    return cur
+
+
+def _researchlab_build(context, headers, registry, budget, label, kind, websocket=None):
     """MP-11 / MP-21: see researchlab_context.build_context; profile tiers come from headers["source_tiers"]."""
     from ..researchlab_context import build_context
     tiers = headers.get("source_tiers") if isinstance(headers, dict) else None
@@ -1554,7 +1576,7 @@ apply(rg_path, "patch_17b_build_helper",
         k = int(os.environ.get("MAX_CHUNKS_PER_SOURCE", 4))
     except ValueError:
         k = 4
-    return build_context(context, tiers, registry, budget, k, label, kind)
+    return build_context(context, tiers, registry, budget, k, label, kind, _researchlab_type_registry(websocket))
 ''', add_marker=False)
 
 apply(rg_path, "patch_17c_report_context_build",
@@ -1571,7 +1593,7 @@ apply(rg_path, "patch_17c_report_context_build",
       """    # MP-11 / MP-21: metadata headers, newest version, fixed order, K per source, dedup, whole-chunk budget;
     # MP-20: sources get run-wide numbers [1..n] (first appearance); the model sees `[n] Source: <url> | Tier: ...` headers
     _src_registry = _researchlab_registry(websocket)
-    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, report_type)
+    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, report_type, websocket)
     context = _built["text"]
     # MP-32: target length follows the size of the context that is really sent (local documents: the document text)
     _ctx_chars = len(context) if isinstance(context, str) else sum(len(str(c)) for c in (context or []))
@@ -1629,7 +1651,7 @@ apply(rg_path, "patch_17f_intro_context_build",
         except Exception:
             pass""",
       """    _src_registry = _researchlab_registry(websocket)
-    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, "introduction")
+    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, "introduction", websocket)
     context = _built["text"]
     _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
     if websocket and hasattr(websocket, "send_json"):

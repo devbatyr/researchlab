@@ -8,6 +8,7 @@ as degenerate_cut) with a test that compares the texts. A profile is a plain map
   source_type(url, title) docs | source | mailing-list | forum | blog | other
   version(url, title)     "1.7", "21.02", "latest", "Rev 19", "2020" or None
   doc_key(url)            host + path without the version marker: the same document in different versions has one key
+                          (dpdk.readthedocs.*/en/<v>/<path> and doc.dpdk.org/guides/<path> share it)
 """
 
 from __future__ import annotations
@@ -247,6 +248,7 @@ def doc_key(url: str) -> str:
     if host_matches(host, "kernel.org") and segments[:2] == ["doc", "html"]:
         host, segments = "docs.kernel.org", segments[2:]
     host = re.sub(r"^(.+)\.readthedocs\.(?:org|io)$", r"\1.readthedocs", host)
+    dpdk_guides = host == "dpdk.readthedocs"  # the same guide as doc.dpdk.org/guides/<path> (R-1.3)
     out: list[str] = []
     for i, seg in enumerate(segments):
         m = _PREFIXED_VERSION.match(seg)
@@ -262,4 +264,6 @@ def doc_key(url: str) -> str:
         out.append(seg)
     if out and out[-1] in ("index.html", "index.htm"):
         out.pop()
+    if dpdk_guides:
+        host, out = "doc.dpdk.org", ["guides"] + out
     return host + "/" + "/".join(out)
