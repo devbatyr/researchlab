@@ -212,5 +212,5 @@ def test_numbered_core_format_is_split_into_the_original_chunks_and_matches_the_
 
 
 def test_header_of_later_subqueries_with_a_leading_space_is_a_chunk():
-    text = chunk("https://man7.org/a", "A") + " " + chunk("https://man7.org/b", "B")  # the join of sub-queries puts a space before the header
+    text = chunk("https://man7.org/a", "A") + "\n " + chunk("https://man7.org/b", "B")  # the join of sub-queries puts a space before the header
     assert [c["url"] for c in cm.parse_chunks(text)] == ["https://man7.org/a", "https://man7.org/b"]
