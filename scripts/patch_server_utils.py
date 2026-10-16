@@ -1734,8 +1734,14 @@ apply(res_path, "patch_18b_two_pass_search",
         new_search_urls = await self._get_new_urls(new_search_urls)
 """,
       """        from ..researchlab_search import passes_for, finish_search
+        from ..researchlab_cache import urls_replay
         if query_domains is None:
             query_domains = []
+
+        # SEARCH_CACHE=replay: the recorded list of URLs this sub-query scraped (same assignment and order as in the recording)
+        _replayed = urls_replay(query)
+        if _replayed is not None:
+            return await self._get_new_urls(_replayed)
 
         # MP-12: pinned and aspect queries go through the primary domains of the profile first, then without a limit
         pass_results = []
@@ -1946,6 +1952,16 @@ apply(sc_path, "patch_21f_scraper_extract_cache",
 
 from ..researchlab_cache import wrap_extract  # SEARCH_CACHE: results of the scrapers that do not use the session
 Scraper.extract_data_from_url = wrap_extract(Scraper.extract_data_from_url)""", add_marker=False)
+
+apply(res_path, "patch_21h_scrape_plan_record",
+      """        random.shuffle(new_search_urls)
+
+        return new_search_urls""",
+      """        random.shuffle(new_search_urls)
+        from ..researchlab_cache import urls_record
+        urls_record(query, new_search_urls)  # SEARCH_CACHE=record: the URLs this sub-query scrapes, in order
+
+        return new_search_urls""")
 
 wm_path = "/usr/src/app/backend/server/websocket_manager.py"
 apply(wm_path, "patch_21g_start_run",

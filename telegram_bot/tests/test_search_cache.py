@@ -252,7 +252,7 @@ def test_end_to_end_search_method_record_then_replay_same_urls(tmp_path):
     src = ("import asyncio\n\nclass R:\n    async def _get_new_urls(self, urls):\n        return list(urls)\n\n"
            "    async def _search_relevant_source_urls(self, query, query_domains=None):\n" + new + "        return sorted(new_search_urls)\n")
     ns: dict = {}
-    exec(compile(src.replace("from ..researchlab_search import", "from researchlab_search import"), "p", "exec"), ns)
+    exec(compile(src.replace("from ..researchlab_search import", "from researchlab_search import").replace("from ..researchlab_cache import", "from researchlab_cache import"), "p", "exec"), ns)
     prof = get_profile("hardware")
     headers = {"source_tiers": {k: prof[k] for k in ("primary_domains", "secondary_domains", "deny_domains")}, "aspect_subqueries": ["STM32 SPI CR1"]}
     r = ns["R"]()
@@ -268,7 +268,52 @@ def test_end_to_end_search_method_record_then_replay_same_urls(tmp_path):
     assert second == first and Tavily.live == live_calls
 
 
-@pytest.mark.parametrize("patch_id", ["patch_21b_tavily_cache", "patch_21c_subqueries_cache", "patch_21d_subtopics_cache", "patch_21e_scraper_session_cache",
+def test_the_urls_a_subquery_scraped_are_replayed_in_the_recorded_order_and_assignment(tmp_path):
+    """Patched method + patch 21h tail: the shuffle and the visited filter are recorded, a replay does not search and does not shuffle."""
+    import random
+
+    tree = ast.parse((ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8"))
+    bodies = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "apply" and len(node.args) >= 4:
+            pid = ast.literal_eval(node.args[1])
+            if pid in ("patch_18b_two_pass_search", "patch_21h_scrape_plan_record"):
+                bodies[pid] = ast.literal_eval(node.args[3])
+    head = bodies["patch_18b_two_pass_search"]
+    tail = bodies["patch_21h_scrape_plan_record"]
+    src = ("import asyncio, random\n\nclass R:\n    visited = set()\n    async def _get_new_urls(self, urls):\n        new = [u for u in urls if u not in self.visited]\n        self.visited.update(new)\n        return new\n\n"
+           "    async def _search_relevant_source_urls(self, query, query_domains=None):\n" + head + tail)
+    src = src.replace("from ..researchlab_search import", "from researchlab_search import").replace("from ..researchlab_cache import", "from researchlab_cache import")
+    ns: dict = {}
+    exec(compile(src, "patched", "exec"), ns)
+    prof = get_profile("systems")
+    headers = {"source_tiers": {k: prof[k] for k in ("primary_domains", "secondary_domains", "deny_domains")}}
+
+    def make():
+        r = ns["R"]()
+        r.visited = set()
+        r.researcher = type("X", (), {"headers": headers, "retrievers": [WrappedTavily], "websocket": None,
+                                      "cfg": type("C", (), {"max_search_results_per_query": 6})()})()
+        return r
+
+    rc.configure("record", str(tmp_path / "rec"))
+    random.seed(1)
+    r = make()
+    first = [asyncio.run(r._search_relevant_source_urls(q, [])) for q in ("q one", "q two")]
+    live = Tavily.live
+    rc.configure("replay", str(tmp_path / "rec"))
+    random.seed(99)  # another shuffle seed: the replay must not depend on it
+    r = make()
+    second = [asyncio.run(r._search_relevant_source_urls(q, [])) for q in ("q one", "q two")]
+    assert second == first and Tavily.live == live
+    # a recording made before the table existed falls back to the search answers
+    (tmp_path / "rec" / "urls.json").unlink()
+    rc.configure("replay", str(tmp_path / "rec"))
+    r = make()
+    assert sorted(asyncio.run(r._search_relevant_source_urls("q one", []))) == sorted(first[0]) and Tavily.live == live
+
+
+@pytest.mark.parametrize("patch_id", ["patch_21b_tavily_cache", "patch_21h_scrape_plan_record", "patch_21c_subqueries_cache", "patch_21d_subtopics_cache", "patch_21e_scraper_session_cache",
                                       "patch_21f_scraper_extract_cache", "patch_21g_start_run"])
 def test_patch_21_applies_once_and_is_idempotent(tmp_path, patch_id):
     tree = ast.parse((ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8"))

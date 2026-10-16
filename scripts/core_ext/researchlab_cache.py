@@ -8,6 +8,7 @@ headers as `run_id`; a replay names the recording with the payload header `searc
   search.json     {key: {"query", "include_domains", "calls": [{"results": [...], "error": {...}|null}, ...]}}   Tavily answers
   subqueries.json {key: {"query", "parent_query", "report_type", "calls": [[sub-query, ...], ...]}}              planner output
   subtopics.json  {key: {"task", "calls": [{"subtopics": [{"task": ...}]}, ...]}}                                detailed report
+  urls.json       {key: {"query", "calls": [[url, ...], ...]}}   the URLs a sub-query got to scrape (after the shuffle and the visited filter)
   pages/<md5(url)>.json     {"url", "status", "headers", "encoding", "content_b64"} or {"url", "error": {"kind", "message"}}
   results/<md5(url)>.json   {"url", "raw_content", "image_urls", "title"} for the scrapers that do not go through the session (arxiv)
 
@@ -59,6 +60,10 @@ def search_key(query: str, include_domains: Any, depth: str, max_results: Any, t
 
 def subqueries_key(query: str, parent_query: Any, report_type: Any) -> str:
     return _sha("subqueries", query, parent_query or None, report_type)
+
+
+def urls_key(query: str) -> str:
+    return _sha("urls", query)
 
 
 def subtopics_key(task: str) -> str:
@@ -181,6 +186,26 @@ def wrap_tavily_search(orig):
         return results
 
     return search
+
+
+# ---- which URLs a sub-query scraped -----------------------------------------------------------------------------------------
+# Sub-queries run concurrently and the first one to see a URL scrapes it (visited_urls); the new URLs are shuffled. Both make the context
+# of two identical searches differ, so the final list per sub-query is recorded and a replay hands the same list out again.
+
+
+def urls_record(query: str, urls: list) -> None:
+    if _STATE["mode"] == "record":
+        _record_call("urls", urls_key(query), {"query": query}, list(urls))
+
+
+def urls_replay(query: str) -> Optional[list]:
+    """The recorded URL list of a sub-query in replay mode; None outside replay or for a recording made before this table existed."""
+    if _STATE["mode"] != "replay":
+        return None
+    with _lock:
+        if not _table("urls"):
+            return None
+    return _replay_call("urls", urls_key(query))
 
 
 # ---- planner and subtopics (async functions) ---------------------------------------------------------------------------------

@@ -106,7 +106,7 @@ def test_patched_search_method_is_valid_python_and_filters_deny_before_get_new_u
            "    async def _search_relevant_source_urls(self, query, query_domains=None):\n" + new + "        random.shuffle(new_search_urls)\n        return new_search_urls\n")
     ns: dict = {}
     sys.modules["fake_pkg"] = type(sys)("fake_pkg")
-    exec(compile(src.replace("from ..researchlab_search import", "from researchlab_search import"), "patched", "exec"), ns)
+    exec(compile(src.replace("from ..researchlab_search import", "from researchlab_search import").replace("from ..researchlab_cache import", "from researchlab_cache import"), "patched", "exec"), ns)
 
     calls = []
 
