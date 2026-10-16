@@ -222,6 +222,117 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-16 | 1 | ревьюер | PU-1.1–1.5, MP-32 ✅ с замечанием **R-1.1** (вырождение в цикл, см. «Ручная сверка фазы 1»): diff текстов и патчей 12a–12e проверен, тесты 327 passed / 4 skipped, ruff и mypy чистые, кластер не тронут (0.3.8 / 0.6.10). Смысловых ошибок 38 против 49 на 10 пар. |
 | 2026-10-16 | 1 | рабочий агент | **R-1.1 и A/B температуры** (прямо в master): детектор вырождения (патч 13a) и защита в патче 2b, копия в `replay_writer`, ядро `0.3.10` собрано и запушено, **не развёрнуто** (в кластере `0.3.8`). Частота на E4: 0/6 и 0/6. A/B t035/t025/t015: 45 вызовов. **Найден пробел детектора:** 3 зацикливания у t025 (повтор пары длинных строк, единица > 20 символов) он не ловит — подробности в «R-1.1 и A/B температуры: результаты». Выводов по температуре нет. |
 | 2026-10-16 | 1 | ревьюер | R-1.1а–в ✅ с замечанием **R-1.2** (детектор не видит цикл длинных строк — моё правило «единица 1–20 символов» было слишком узким; агент честно нашёл и не стал менять границы): diff патчей 13a и 2b и `replay_writer` проверен (обрыв стрима с `aclose`, один повтор `think=false`, копия детектора сверяется тестом); тесты 385 passed / 4 skipped, ruff и mypy чистые; кластер не тронут (0.3.8). **A/B температуры закрыт: остаётся 0.35** (решение 6) — см. «Ручная сверка температуры (ревьюер)». |
+| 2026-10-17 | 2 | рабочий агент | **R-1.2 и фаза 2 (PU-2.1–2.5)** прямо в master: второе правило детектора (блок 1–4 строк × 6), потолок 35 000; тексты фазы 2; ядро `0.3.11` собрано и запушено, **не развёрнуто** (в кластере `0.3.8`), бот не пересобирался; дампы `wave1-ph2`, переигрывание `wave1-ph2` (15 вызовов). Подробности — «R-1.2 и фаза 2: результаты». Выводов нет — приёмку делает ревьюер. |
+
+### R-1.2 и фаза 2: результаты
+
+#### R-1.2: детектор повторяющихся строк (патч 13a + копия в `replay_writer`)
+
+- **Правило 2** в `degenerate_cut`: блок из 1–4 подряд идущих строк, повторённый подряд ≥ 6 раз; блок учитывается, если в его **различных строках** ≥ 20 символов, кроме пробелов и `|:-=`; строки внутри ``` не сравниваются (незакрытый ``` — до конца текста); позиция обрезки — начало второго повтора (одна копия остаётся). Правило 1 (короткая единица) не менялось. Потолок `_DEGEN_HARD_CAP` 60 000 → 35 000. Итог — минимум из найденных позиций.
+- Уточнение к формулировке: «≥ 20 символов» считается по различным строкам блока. Иначе блок из четырёх одинаковых коротких строк таблицы (`| N/A | N/A |` × 24) набирал бы 20 символов за счёт повтора одной строки.
+- **Окно хвоста.** 4000 символов не хватает: в нормальных отчётах строки доходят до 984 символов, блок из 4 таких строк × 6 повторов — до 24 000. Проверка в стриме теперь идёт по **всему ответу** каждые 200 новых символов (это же исправляет чётность ограждений ```, которую терял бы срез). Стоимость: 11 мс на отчёте в 15 000 символов, ≈ 27 мс на 35 000 — потолок ограничивает рост. `replay_writer.check_stream_tail` устроен так же.
+- **Тесты** (`test_degenerate.py`, обе реализации на общих фикстурах): блок из 1, 2, 4 строк и из 4 строк по 400 символов срабатывает на позиции начала второго повтора; пять копий — нет; ложные случаи: 6 одинаковых строк `| N/A | N/A | N/A |`, 10 одинаковых строк в блоке кода, 5 одинаковых строк ссылок подряд, 5 копий пары ссылок, 6 строк из дефисов, строки короче порога, незакрытый ``` с повторами; повторы после закрытого блока кода находятся; поток по 50 символов с блоком из 4 длинных строк обрывается сразу после шестой копии.
+- **Реальные отчёты** (`outputs/replay/*/*/report.md`, 114 файлов на момент R-1.2; тест требует `-v $PWD/outputs:/outputs:ro`): правило 2 срабатывает ровно на трёх циклах `t025` — `okiaxwca__t025__k1`, `okiaxwca__t025__k2`, `kgftsm7s__t025__k2`; на остальных 111 — ноль. `degenerate_cut` целиком — на этих трёх и на `kgftsm7s__ph1__k2` (короткая единица, как раньше). После обрезки на позиции срабатывания детектор на оставшемся тексте молчит. Копии детектора в ядре и в `replay_writer` сверяются по тексту (тест).
+
+#### Фаза 2 (PU-2.1…2.5): что убрано и переписано
+
+- **PU-2.1** `build_universal_rules`: 7 правил, 2176–2250 символов, 6 слов в caps-lock (CATEGORICALLY, STRICTLY, MANDATORY, EXCLUSIVELY, CRITICAL), пример `"Node A -> Protocol -> Node B"` → **6 пронумерованных правил, 845–866 символов**: область (запрет на проектирование систем, топологий и интеграций — **один раз**, без примера), язык, выводы (Objective — без оценок), отсутствие данных (каноническая фраза, «risks … only if the sources document them» — **один раз**), стиль (для Explanatory — «step by step»), LaTeX. Убран «SPECIFICATION PARITY» из общих правил. Из `report_requirements_en`, `base_subquery_guidance`, `role_prompt` запреты на топологию убраны; патч 8 — одна строка без примера и без «handoff to a downstream Architecture Agent»; блок `_closed_domain` (патч 7a) — два пункта «Grounding rules» (было четыре: перевод и риски убраны как повторы), заголовки `CRITICAL ENGINEERING & REPORTING DIRECTIVES` / `STRICT CLOSED-DOMAIN… (MANDATORY)` → `Reporting directives:` / `Grounding rules:`.
+- **PU-2.2** `role_prompt`: 2 предложения, 165–310 символов, без «as of 2026», «exhaustive», «mathematically rigorous», «uncompromising», «You are NOT a system architect…». Пример (systems): «You are a Principal Infrastructure Subsystems Research Engineer. You analyze one isolated component at a time (…) and report verified facts: internals, scaling limits, resource profile, and operational failure modes.»
+- **PU-2.3** `base_subquery_guidance` и `search_directive` всех 5 профилей × 4 тонов переписаны на классы источников («official documentation, source code, closed GitHub issues, creators' engineering blogs…», «reference manuals, datasheets, silicon errata», «arXiv preprints, model cards», «independent teardowns, service manuals») и «of the component/chip/model/product in the task». Убраны: io_uring, epoll, jemalloc/mimalloc, syscall, `struct io_uring_sqe`, seccomp/cgroups, timing diagrams, f_xosc, TI/Espressif/Semtech, FSK/GFSK/OOK, FlashAttention, GGUF/AWQ, llama.cpp/vLLM, MLA/MoE/RoPE, Klipper, CoreXY, Reddit. В директивах отчёта примеры оставлены только как «e.g., … when the sources state them / when relevant» (латентность P99, KV-кэш VRAM, RTX 4090).
+- **PU-2.4** «Mandatory comparative matrix (Latency P99, Throughput Ceiling…)» + «`N/A` (`Not Applicable`)» → «Compare components in a table when the topic compares two or more of them; for a single component give a parameter table (e.g., latency P99, throughput ceiling, …, when the sources state them). **Include only values stated in the sources and add no rows or columns without data.**» (systems; в general/due_diligence/local_ai аналогично, «Summary comparative matrix», «Add a table … only with values from the sources»). Analytical systems: «synthesize metrics into a comparative matrix» → «compare the metrics that the sources state … and weigh them against operational and debugging complexity»; local_ai Analytical: «MANDATORY CONSTRAINT … lookup table» → «show them as a table (no charts) for the quantization tiers the sources cover»; general Analytical — таблица по критериям, которые покрыты источниками. Objective systems: «comprehensive catalog of syscalls» → «the interfaces, data structures, and formal limits that the sources describe». Вторая фраза отсутствия `N/A` убрана везде (тест). SPECIFICATION PARITY («Check specification compliance and completeness…») — только в `systems` и `hardware` (тест).
+- **PU-2.5** Бюджет: `report_instructions` ≤ 2500 для всех 20 сочетаний (максимум 2020, systems/Explanatory) — тест `test_prompt_budgets.py`; там же: universal ≤ 1200 и ровно шесть правил, без caps-lock, топология — один раз, роли ≤ 3 предложений, нет примеров профилей в поисковых директивах, нет «Mandatory/matrix/N/A», «risks only if documented» — один раз.
+- Отступления: (1) обновлены старые тесты `test_profiles.py`, которые проверяли удалённые формулировки (`tcp_rmem`, «Latency P99» заглавными, «datasheets (TI, Espressif, NXP)», «STRICT BAN…», «Summary comparative matrix…», заголовки «OBJECTIVE SPECIFICATION»/«NO FALSE BALANCE»); (2) PU-1.3 («failure modes documented in the sources») теперь выражено единственным правилом 4 общих правил, из `hardware.yaml` повтор убран (PR-11); (3) hint-тексты для UI (`hint_*`, `when_*`, `focus_areas_en`) не менялись: они не попадают в промпты.
+
+**Бюджеты (символы, 20 сочетаний профиль × тон):**
+
+| профиль | тон | role_prompt | universal rules | report_instructions | subquery_guidance |
+|---|---|---|---|---|---|
+| systems | Objective | 310 | 866 | 1961 | 486 |
+| systems | Critical | 310 | 845 | 1989 | 461 |
+| systems | Explanatory | 310 | 859 | 2020 | 466 |
+| systems | Analytical | 310 | 845 | 2009 | 482 |
+| hardware | Objective | 227 | 866 | 1675 | 354 |
+| hardware | Critical | 227 | 845 | 1550 | 336 |
+| hardware | Explanatory | 227 | 859 | 1572 | 316 |
+| hardware | Analytical | 227 | 845 | 1562 | 360 |
+| local_ai | Objective | 233 | 866 | 1461 | 314 |
+| local_ai | Critical | 233 | 845 | 1429 | 332 |
+| local_ai | Explanatory | 233 | 859 | 1445 | 321 |
+| local_ai | Analytical | 233 | 845 | 1444 | 313 |
+| due_diligence | Objective | 211 | 866 | 1499 | 344 |
+| due_diligence | Critical | 211 | 845 | 1421 | 356 |
+| due_diligence | Explanatory | 211 | 859 | 1438 | 355 |
+| due_diligence | Analytical | 211 | 845 | 1473 | 338 |
+| general | Objective | 165 | 866 | 1263 | 328 |
+| general | Critical | 165 | 845 | 1252 | 328 |
+| general | Explanatory | 165 | 859 | 1261 | 306 |
+| general | Analytical | 165 | 845 | 1251 | 317 |
+
+**Размеры промптов: фаза 1 → фаза 2** (дампы `wave1-ph1` → `wave1-ph2`, ядро 0.3.9 → 0.3.11, контекст-заглушка, дата 2026-10-15):
+
+| комбинация | вызов | system | user | `report_instructions` |
+|---|---|---|---|---|
+| systems / analytical / research_report | report | 481 → 310 | 6780 → 4187 (-2593) | 4141 → 2009 (-2132) |
+| systems / analytical / detailed_report | subtopic_report | 481 → 310 | 8485 → 5892 (-2593) | 4141 → 2009 (-2132) |
+| systems / analytical / outline_report | report | 481 → 310 | 5646 → 3053 (-2593) | 4141 → 2009 (-2132) |
+| hardware / objective / research_report | report | 416 → 227 | 5936 → 3788 (-2148) | 3362 → 1675 (-1687) |
+| hardware / objective / detailed_report | subtopic_report | 416 → 227 | 7697 → 5549 (-2148) | 3362 → 1675 (-1687) |
+| hardware / objective / outline_report | report | 416 → 227 | 4867 → 2719 (-2148) | 3362 → 1675 (-1687) |
+| local_ai / explanatory / research_report | report | 395 → 233 | 5548 → 3572 (-1976) | 2960 → 1445 (-1515) |
+| local_ai / explanatory / detailed_report | subtopic_report | 395 → 233 | 7253 → 5277 (-1976) | 2960 → 1445 (-1515) |
+| local_ai / explanatory / outline_report | report | 395 → 233 | 4437 → 2461 (-1976) | 2960 → 1445 (-1515) |
+| due_diligence / critical / research_report | report | 411 → 211 | 5495 → 3590 (-1905) | 2865 → 1421 (-1444) |
+| due_diligence / critical / detailed_report | subtopic_report | 411 → 211 | 7200 → 5295 (-1905) | 2865 → 1421 (-1444) |
+| due_diligence / critical / outline_report | report | 411 → 211 | 4358 → 2453 (-1905) | 2865 → 1421 (-1444) |
+| general / analytical / research_report | report | 361 → 165 | 5264 → 3418 (-1846) | 2636 → 1251 (-1385) |
+| general / analytical / detailed_report | subtopic_report | 361 → 165 | 6969 → 5123 (-1846) | 2636 → 1251 (-1385) |
+| general / analytical / outline_report | report | 361 → 165 | 4130 → 2284 (-1846) | 2636 → 1251 (-1385) |
+| systems / objective / research_report | report | 481 → 310 | 6766 → 4074 (-2692) | 4192 → 1961 (-2231) |
+| systems / critical / research_report | report | 481 → 310 | 6804 → 4170 (-2634) | 4162 → 1989 (-2173) |
+| systems / explanatory / research_report | report | 481 → 310 | 6852 → 4175 (-2677) | 4236 → 2020 (-2216) |
+
+**Поиск в дампах E3 (Raft) и E6 (PostgreSQL WAL)** (`outputs/prompt-dumps/wave1-ph2-e3e6/E3_raft.md`, `E6_wal.md`, профиль `systems`, тон Analytical): `io_uring|epoll|jemalloc|mimalloc|syscall|sysctl|ulimit` — **0 совпадений** в обоих файлах. В базовых дампах `wave1-ph2` совпадения есть только в тексте темы (`Linux io_uring kernel architecture…`, тема по умолчанию), не в директивах.
+
+#### Переигрывание `ph2` против `t035`
+
+Контроль не перегонялся: `t035` из `outputs/replay/wave1-temp` (ядро 0.3.10, промпты фазы 1, T=0,35). `ph2` — ядро `0.3.11`, бот — текущий checkout, `think=false`, T=0,35, `--stream`, повтор включён, K=3 на E1–E4, E6, метка `wave1-ph2`, **13,1 мин**, ожиданий свободного GPU не было. Среднее ± разброс по 15 вызовам:
+
+| метрика | t035 (фаза 1) | ph2 |
+|---|---|---|
+| prompt, симв. | 56101.0 ± 362.1 | 53422.4 ± 191.4 |
+| system, симв. | 468.0 ± 26.0 | 293.4 ± 33.2 |
+| prompt_eval_count | 15088.0 ± 1638.1 | 14513.9 ± 1709.4 (n=14, один вызов без счётчика) |
+| eval_count | 2831.7 ± 361.4 | 3048.6 ± 865.2 |
+| время вызова, с | 50.2 ± 8.6 | 52.1 ± 13.3 |
+| длина отчёта, симв. | 10616.7 ± 1843.2 | 10466.8 ± 1777.0 |
+| слов в отчёте | 1556.5 ± 231.6 | 1532.4 ± 228.0 |
+| пометки валидатора | 4.3 ± 4.0 | 3.9 ± 4.4 |
+| must_mention, % | 53.2 ± 24.9 | 48.1 ± 23.7 |
+| must_not_claim, шаблонов | 0.4 ± 0.5 | 0.3 ± 0.6 |
+| off_topic, разделов | 0.4 ± 0.8 | 0.2 ± 0.4 |
+| truncated | 0 из 15 | 0 из 15 |
+| есть `## Conclusion` | 15 из 15 | 15 из 15 |
+| пустых content | 0 из 15 | 0 из 15 |
+| вырожденных | 0 из 15 | **1 из 15** |
+| повторов | 0 из 15 | 1 из 15 |
+
+**Вырожденный вызов:** `okiaxwca__ph2__k3` (E1) — первая попытка оборвана детектором на `eval_count` 3276 (≈ длина обычного отчёта), повтор (`retry_reason=degenerate_loop`, `think=false`) дал нормальный отчёт 10 344 символа с `## Conclusion`, `must_mention` 75,0 %, 4 пометки; суммарно 6014 токенов и 94,8 с. Текст оборванной попытки не сохранялся (в `meta.json` теперь пишется `degenerate_excerpt` — 400 символов после точки обрезки, коммит `e864112`), поэтому какое именно правило сработало и был ли это настоящий цикл или ложное срабатывание — по данным не установить; длина (≈ 3000 токенов тела + ≈ 270 токенов) согласуется с поздним циклом в хвосте. Максимум повторов одной строки в остальных 14 отчётах ph2 — 2.
+
+По контекстам (`t035` → `ph2`, среднее по K=3; сумма шаблонов `must_not_claim` по трём вызовам):
+
+| E# | must_mention, % | must_not_claim (сумма) | пометки валидатора | длина, симв. | время, с |
+|---|---|---|---|---|---|
+| E1 | 83.3 → 77.8 | 0 → 1 | 3.0 → 3.0 | 9930 → 9508 | 49.7 → 63.7 |
+| E2 | 28.9 → 31.1 | 0 → 0 | 2.0 → 1.0 | 9177 → 9864 | 45.7 → 46.7 |
+| E3 | 22.2 → 20.0 | 0 → 0 | 2.3 → 1.0 | 13685 → 12740 | 56.4 → 51.0 |
+| E4 | 75.8 → 72.7 | 3 → 1 | 12.0 → 12.3 | 8917 → 8928 | 46.1 → 46.6 |
+| E6 | 55.6 → 38.9 | 3 → 3 | 2.3 → 2.3 | 11374 → 11295 | 53.4 → 52.1 |
+
+Срабатывавшие шаблоны `must_not_claim` у `ph2`: FRXTH не в RM0090 (E4), `open_datasync` не обходит page cache (E6), умолчание `checkpoint_completion_target` 0,9 с PG14 (E6), «`librte_ring.h` не существует» (E1); у `t035`: FRXTH и `open_datasync`. Выводов нет.
+
+**Отчёты `ph2` для ручной сверки (k1 и k2, 10 файлов):** `outputs/replay/wave1-ph2/<run_id>__ph2__k<1|2>/report.md`, `<run_id>`: E1 `okiaxwca`, E2 `xyjv5v55`, E3 `22zskrif`, E4 `kgftsm7s`, E6 `r6cxz6oc`. Парные `t035`: `outputs/replay/wave1-temp/<run_id>__t035__k<1|2>/report.md`.
+
+Воспроизведение: `scripts/dump_prompts.py --label wave1-ph2 --baseline --date 2026-10-15 --image localhost:5000/researchlab/gpt-researcher:0.3.11`; `scripts/replay_writer.py --variants evals/variants/wave1-ph2.yaml --contexts evals/contexts/{okiaxwca,xyjv5v55,22zskrif,kgftsm7s,r6cxz6oc}.json --repeats 3 --stream --label wave1-ph2`.
 
 ### R-1.1 и A/B температуры: результаты
 
