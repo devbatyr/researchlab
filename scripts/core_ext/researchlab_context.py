@@ -28,6 +28,81 @@ HEADER_RE = re.compile(
 )
 
 
+# ---- MP-15: junk chunks (page furniture), rules tuned on evals/mp22_label_sheet.md --------------------------------------------
+
+MIN_CONTENT_CHARS = 80
+LISTING_MIN_LINES = 8
+LISTING_NUMBER_SHARE = 0.35
+LISTING_SEQ_SHARE = 0.27
+LISTING_SEQ_MIN = 12
+FRAGMENT_MIN_LINES = 15
+FRAGMENT_SHORT_SHARE = 0.6
+URL_LIST_MIN_URLS = 5
+COMMENT_MIN = 2
+_NUM_LINE = re.compile(r"^\s*\d{1,5}\s*(?:\||$)|^\s*\d{1,5}\s+\S")
+_BARE = re.compile(r"^\s*\d{1,5}\s*$")
+_DOXY = re.compile(r"\b(?:File|Class|Struct|Union|Namespace|Enum) Reference\b|\bMember List\b")
+_SENTENCE = re.compile(r"[A-Z][^.!?]{50,}[.!?](?:\s|$)")  # a capital letter, 50+ chars: a sentence, not a signature or "Go to the source code of this file."
+_POSTED = re.compile(r"Posted\s+[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}")
+_LINKTAG = re.compile(r"\[\s*Link\s*\]")
+_CRUMB = re.compile(r"[\w.\-]{2,25}(?: [\w.\-]{1,25})? (?:>|/|»|›) [\w.\-]{2,25}(?: [\w.\-]{1,25})? (?:>|/|»|›) [\w.\-]{2,25}")
+CRUMB_WINDOW = 120
+_FOOTER_WORDS = ("Copyright", "Contact us", "Creators", "Advertise", "Developers", "Terms", "Privacy", "Press", "How YouTube works", "Test new features")
+_URL = re.compile(r"https?://\S+")
+_CHROME = re.compile(r"^(?:Skip to (?:main )?content|You signed (?:in|out)\b.*|Reload to refresh your session\.?|to refresh your session\.?|Reload|Toggle navigation|Home|Articles|Projects|Programming|Calculators|Contact|Menu|Search|Sign (?:in|up)|Log in|Subscribe|Share|Tweet|Previous|Next|Categories|Email:.*|Post (?:author|published|category):.*|Blog|About|Privacy(?: Policy)?|Terms.*|Cookies?.*|Copyright.*|\u00a9.*|Table of contents)\s*$", re.I)
+CHROME_SHARE = 0.35
+CHROME_MIN_LINES = 8
+STUB_MAX_CHARS = 400
+STUB_MIN_LINES = 8
+STUB_AVG_LINE = 25
+
+def _sequential_numbers(lines: list) -> int:
+    """Bare-number lines that continue the previous one (+1 or +2): the line numbers of a code listing."""
+    prev, count = None, 0
+    for l in lines:
+        if _BARE.match(l):
+            n = int(l.strip())
+            if prev is not None and n - prev in (1, 2):
+                count += 1
+            prev = n
+    return count
+
+
+def junk_reason(title: str, text: str) -> Optional[str]:
+    """MP-15: why a chunk is page furniture and not content (None = keep). Rules and thresholds were tuned on the labelled chunks
+    of evals/mp22_label_sheet.md (scripts/mp15_eval.py): fewer than half of the labelled junk is structural, the rest is off-topic text."""
+    body = text.strip()
+    if len(re.sub(r"\s+", " ", body)) < MIN_CONTENT_CHARS:
+        return "empty"
+    lines = [l for l in body.splitlines() if l.strip()]
+    flat = " ".join(body.split())
+    nums = sum(1 for l in lines if _BARE.match(l) or _NUM_LINE.match(l))
+    if len(lines) >= LISTING_MIN_LINES and (nums / len(lines) >= LISTING_NUMBER_SHARE
+                                             or (nums / len(lines) >= LISTING_SEQ_SHARE and _sequential_numbers(lines) >= LISTING_SEQ_MIN)):
+        return "numbered_listing"
+    chrome = sum(1 for l in lines if _CHROME.match(l.strip()))
+    if len(lines) >= CHROME_MIN_LINES and chrome / len(lines) >= CHROME_SHARE:
+        return "page_chrome"
+    if len(flat) < STUB_MAX_CHARS and len(lines) >= STUB_MIN_LINES and len(flat) / len(lines) < STUB_AVG_LINE:
+        return "page_stub"
+    if _DOXY.search(title or "") or _DOXY.search(flat[:200]):
+        if not _SENTENCE.search(flat):
+            return "doxygen_reference"
+    if len(_POSTED.findall(flat)) >= COMMENT_MIN or len(_LINKTAG.findall(flat)) >= COMMENT_MIN:
+        return "comment_thread"
+    if _CRUMB.search(flat[:CRUMB_WINDOW]) and not _SENTENCE.search(flat):
+        return "breadcrumb_header"
+    if sum(w in flat for w in _FOOTER_WORDS) >= 4:
+        return "footer_boilerplate"
+    if len(_URL.findall(flat)) >= URL_LIST_MIN_URLS and len(_SENTENCE.findall(flat)) <= 1:
+        return "link_list"
+    if len(lines) >= FRAGMENT_MIN_LINES:
+        short = sum(1 for l in lines if len(l.split()) <= 2 and len(l) <= 14)
+        if short / len(lines) >= FRAGMENT_SHORT_SHARE and len(_SENTENCE.findall(flat)) <= 1:
+            return "fragmented_text"
+    return None
+
+
 def _is_web(url: str) -> bool:
     return url.startswith(("http://", "https://"))
 
@@ -196,6 +271,21 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
             cleaned.append({**c, "body": body})
     dropped_empty = len(limited) - len(cleaned)
 
+    # 5b. MP-15: chunks that are page furniture (line-number listings, page chrome, doxygen signatures, comment threads, stubs)
+    junk_by_rule: dict[str, int] = {}
+    useful = []
+    for c in cleaned:
+        body_text = c["body"].split("\nContent:", 1)[1] if "\nContent:" in c["body"] else c["body"]
+        reason = None if meta[c["url"]]["local"] else junk_reason(_title_of(c["body"]), body_text)
+        if reason:
+            junk_by_rule[reason] = junk_by_rule.get(reason, 0) + 1
+        else:
+            useful.append(c)
+    if not useful:  # never hand the writer an empty context because of the filter
+        useful, junk_by_rule = cleaned, {}
+    dropped_junk = len(cleaned) - len(useful)
+    cleaned = useful
+
     # 6. whole chunks up to the budget (a header is paid once per URL, chunks of a URL are joined by a newline)
     selected: list[dict[str, Any]] = []
     used = 0
@@ -231,7 +321,8 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
         "label": label, "kind": kind, "budget_chars": budget_chars, "max_chunks_per_source": max_per_source,
         "before": before, "after": after,
         "dropped": {"old_versions": dropped_old_chunks, "duplicate_chunks": dup_chunks, "per_source_limit": dropped_k,
-                    "duplicate_paragraphs": cut_pars, "empty_after_dedup": dropped_empty, "budget": over_budget},
+                    "duplicate_paragraphs": cut_pars, "empty_after_dedup": dropped_empty, "junk": dropped_junk, "budget": over_budget},
+        "junk_by_rule": junk_by_rule,
         "duplicate_paragraph_chars": cut_par_chars,
     }
     return {"text": text, "stats": stats, "dropped_old_versions": dropped_old, "built": True}

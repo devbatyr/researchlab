@@ -1901,6 +1901,80 @@ apply(su_path, "patch_19f_subtopics_skipped_branch",
         elif 'search_stats' in data:
 """)
 
+# 20. Wave 2 phase 3 (MP-15): bs scraper keeps h1-h4 as `#` lines and cuts page furniture, the PDF scraper returns text (it returned
+#     str(doc), which the Scraper cannot unpack: every PDF failed with "too many values to unpack").
+install_file(f"{CORE_EXT_DIR}/researchlab_scrape.py", f"{pkg_dir}/researchlab_scrape.py", "patch_20a_scrape_module")
+
+bs_path = "/usr/src/app/gpt_researcher/scraper/beautiful_soup/beautiful_soup.py"
+apply(bs_path, "patch_20b_bs_headings_and_furniture",
+      """            content = get_text_from_soup(soup)
+""",
+      """            from ...researchlab_scrape import soup_to_text
+            content = soup_to_text(soup)
+""")
+
+pdf_path = "/usr/src/app/gpt_researcher/scraper/pymupdf/pymupdf.py"
+apply(pdf_path, "patch_20c_pdf_scraper_returns_text",
+      """        try:
+            if self.is_url():
+                response = requests.get(self.link, timeout=5, stream=True)
+                response.raise_for_status()
+
+                with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as temp_file:
+                    temp_filename = temp_file.name  # Get the temporary file name
+                    for chunk in response.iter_content(chunk_size=8192):
+                        temp_file.write(chunk)  # Write the downloaded content to the temporary file
+
+                loader = PyMuPDFLoader(temp_filename)
+                doc = loader.load()
+
+                os.remove(temp_filename)
+            else:
+                loader = PyMuPDFLoader(self.link)
+                doc = loader.load()
+
+            return str(doc)
+
+        except requests.exceptions.Timeout:
+            print(f"Download timed out. Please check the link : {self.link}")
+        except Exception as e:
+            print(f"Error loading PDF : {self.link} {e}")""",
+      """        from ...researchlab_scrape import pdf_to_text
+        max_pages = int(os.environ.get("PDF_MAX_PAGES", 60))
+        max_chars = int(os.environ.get("PDF_MAX_CHARS", 150000))
+        max_bytes = int(float(os.environ.get("PDF_MAX_MB", 30)) * 1024 * 1024)
+        temp_filename = None
+        try:
+            if self.is_url():
+                response = (self.session or requests).get(self.link, timeout=(10, 60), stream=True)
+                response.raise_for_status()
+
+                size = 0
+                with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as temp_file:
+                    temp_filename = temp_file.name  # Get the temporary file name
+                    for chunk in response.iter_content(chunk_size=8192):
+                        size += len(chunk)
+                        if size > max_bytes:
+                            raise ValueError(f"PDF is larger than {max_bytes} bytes")
+                        temp_file.write(chunk)  # Write the downloaded content to the temporary file
+                path = temp_filename
+            else:
+                path = self.link
+
+            doc = PyMuPDFLoader(path).load()
+            title = (doc[0].metadata.get("title") if doc else "") or ""
+            # the Scraper unpacks (content, image_urls, title): text with `# Page N` lines, capped (PDF_MAX_PAGES / PDF_MAX_CHARS)
+            return pdf_to_text([d.page_content for d in doc], title, max_pages, max_chars)
+
+        except requests.exceptions.Timeout:
+            print(f"Download timed out. Please check the link : {self.link}")
+        except Exception as e:
+            print(f"Error loading PDF : {self.link} {e}")
+        finally:
+            if temp_filename and os.path.exists(temp_filename):
+                os.remove(temp_filename)
+        return "", [], \"\"""")
+
 # 21. Wave 2 (§11): SEARCH_CACHE=off|record|replay - the search answers, the planner's sub-queries, the subtopics and the downloaded
 #     pages of a live run are stored in outputs/search_cache/<run_id>/ and read back in a replay (no Tavily, no web), see researchlab_cache.py.
 install_file(f"{CORE_EXT_DIR}/researchlab_cache.py", f"{pkg_dir}/researchlab_cache.py", "patch_21a_cache_module")
