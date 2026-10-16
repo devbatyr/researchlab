@@ -39,10 +39,7 @@ report_requirements_en: "Report Requirements:\n- CATEGORICALLY FORBIDDEN from de
   \ event loops, worker pools, cooperative scheduling).\n  * Protocol overhead and serialization format limits.\n  * Buffering\
   \ constraints, batch sizing requirements, and flush/linger latency trade-offs.\n  * Behavior under saturation, degradation\
   \ profiles, and backpressure mechanisms.\n  * Proven single points of failure, crash bugs, memory leaks, and operational\
-  \ risks.\n- Decomposition at OS & runtime level when empirical benchmarks are absent:\n  * Threading model (OS threads /\
-  \ pthread vs Tokio green tasks / cooperative multitasking).\n  * Linux kernel resource limits (ulimit -n, kernel.threads-max,\
-  \ sysctl fs.file-max).\n  * Kernel socket buffers (net.ipv4.tcp_rmem, tcp_wmem), TLS session memory footprint, socket descriptor\
-  \ overhead.\n  * Degradation profile under saturation and backpressure handling.\n- FFI vs Core Attribution: when evaluating\
+  \ risks.\n- FFI vs Core Attribution: when evaluating\
   \ wrapper crates/bindings, strictly distinguish issues in the wrapper crate from bugs in the underlying C/C++ core library.\
   \ When citing issues or PRs, indicate whether the root cause is in the native C runtime or the wrapper layer.\n"
 tones:

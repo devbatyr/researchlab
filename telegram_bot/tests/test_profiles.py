@@ -15,6 +15,8 @@ PROFILES = ("systems", "hardware", "local_ai", "due_diligence", "general")
 TONES = VALID_TONES
 LANGUAGES = ("english",)
 
+CANONICAL_ABSENCE = "Not stated in the collected sources"
+
 EXPECTED_RECOMMENDED_TONES = {
     "systems": "Analytical",
     "hardware": "Objective",
@@ -94,7 +96,7 @@ def test_all_combinations_build_without_gaps_or_contradictions(profile_id: str, 
     # Specific constraints verification (English, E2)
     if profile_id == "hardware" and tone == "Objective":
         assert "datasheet" in report_inst.lower()
-        assert "register value not found in verified sources" in report_inst
+        assert CANONICAL_ABSENCE in report_inst
 
     if profile_id == "local_ai" and tone == "Analytical":
         assert "table" in report_inst.lower()
@@ -125,7 +127,7 @@ def test_p18_profile_specific_report_requirements():
     assert "Latency P99" in sys_inst
     assert "Throughput Ceiling" in sys_inst
     assert "FFI vs Core Attribution" in sys_inst
-    assert "net.ipv4.tcp_rmem" in sys_inst
+    assert "net.ipv4.tcp_rmem" not in sys_inst  # PU-1.1: the OS-level decomposition block is gone
 
     # Hardware
     hw_inst = get_profile("hardware")["report_instructions"]
@@ -179,3 +181,69 @@ def test_p24_fail_fast_on_missing_profile(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError) as exc_info:
         prof_mod._load_raw_profiles()
     assert "No profile YAML files found" in str(exc_info.value)
+
+
+# ---- phase 1 (PU-1.1 ... PU-1.4): contradictions removed from the assembled instructions -------------------------------
+
+ABSENCE_VARIANTS = re.compile(
+    r"(?i)(data is not provided|not provided in (the )?verified|not found in (the )?verified|value not found|"
+    r"no data (is )?(available|provided)|not (available|specified) in (the )?(verified|collected))"
+)
+REMOVED_PHRASES = (
+    "Decomposition at OS & runtime level",
+    "typical hardware failure modes",
+    "own opinion",
+    "as long as you can",
+    "first-principles decomposition",
+    "derived from first principles",
+)
+
+
+@pytest.mark.parametrize("profile_id", PROFILES)
+@pytest.mark.parametrize("tone", TONES)
+def test_pr05_one_canonical_absence_phrase_and_no_variants(profile_id, tone):
+    p = get_profile(profile_id, tone=tone)
+    text = "\n".join([p["report_instructions"], p["subquery_guidance"], p["role_prompt"]])
+    assert CANONICAL_ABSENCE in p["report_instructions"]
+    assert not ABSENCE_VARIANTS.findall(text), ABSENCE_VARIANTS.findall(text)
+    # the canonical phrase appears verbatim, never reworded in lower case or with other quotes around different words
+    for m in re.finditer(r"(?i)not stated in the collected sources?", text):
+        assert m.group(0) == CANONICAL_ABSENCE
+
+
+@pytest.mark.parametrize("profile_id", PROFILES)
+@pytest.mark.parametrize("tone", TONES)
+def test_removed_contradictory_phrases_are_gone(profile_id, tone):
+    p = get_profile(profile_id, tone=tone)
+    text = "\n".join([p["report_instructions"], p["subquery_guidance"], p["role_prompt"]])
+    for phrase in REMOVED_PHRASES:
+        assert phrase.lower() not in text.lower(), phrase
+    assert not re.search(r"(?i)\bat least [^.\n]*words", text)
+    assert not re.search(r"\bAPA\b", text)
+
+
+@pytest.mark.parametrize("profile_id", PROFILES)
+def test_pr03_objective_has_no_uncompromising_conclusion_and_no_evaluation_demand(profile_id):
+    objective = get_profile(profile_id, tone="Objective")["report_instructions"]
+    assert "uncompromising conclusion" not in objective.lower()
+    assert "OBJECTIVE SPECIFICATION" in objective
+    assert "No evaluative judgments" in objective
+    for tone in ("Critical", "Explanatory", "Analytical"):
+        inst = get_profile(profile_id, tone=tone)["report_instructions"]
+        assert "uncompromising conclusion" not in inst.lower()
+        assert "Draw a direct conclusion when the sources support it" in inst
+
+
+def test_pr01_rule_4_allows_mechanisms_but_pins_every_number_to_sources():
+    rules = build_universal_rules(tone="Analytical")
+    rule4 = rules[rules.index("4. EXPLICIT ABSENCE"):rules.index("5. SPECIFICATION PARITY")]
+    assert CANONICAL_ABSENCE in rule4
+    assert "explain a mechanism" in rule4
+    assert "every number, limit, register, flag, or function name must come from the sources" in rule4
+    assert "decomposition" not in rule4.lower()
+
+
+def test_pr06_hardware_failure_modes_are_tied_to_sources():
+    for tone in TONES:
+        inst = get_profile("hardware", tone=tone)["report_instructions"]
+        assert "that are documented in the sources" in inst

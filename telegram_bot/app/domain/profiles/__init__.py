@@ -72,22 +72,20 @@ def build_universal_rules(language: str = "english", tone: str = "Analytical") -
     if is_obj:
         rules.extend([
             "3. OBJECTIVE SPECIFICATION:",
-            "For Objective tone, strict factual specification takes precedence over false balance directives. Present purely objective technical characteristics, documentation parameters, and architectural boundaries without author ranking or evaluative bias.",
+            "Present only the technical characteristics, documented parameters, and architectural boundaries that the sources state. No evaluative judgments, rankings, or recommendations; where the sources do not state something, say that it is unknown.",
             "",
         ])
     else:
         rules.extend([
             "3. NO FALSE BALANCE:",
-            "Avoid artificial balance or false equivalence. If one of the technologies is objectively inferior in architecture, memory safety, reliability, standards compliance, or maintenance status, state a direct, uncompromising technical conclusion without diplomatic hedges (\"both are good, pick according to taste\").",
+            "Draw a direct conclusion when the sources support it, without diplomatic hedges or artificial balance between options. Where the sources do not support a conclusion, say what is unknown instead of guessing.",
             "",
         ])
 
     rules.extend([
         "4. EXPLICIT ABSENCE OF EVIDENCE:",
-        "If verified primary sources lack concrete empirical benchmarks, registers, or metrics for specified parameters, DO NOT make up estimates from model memory or write vague fluff.",
-        "State explicitly: \"Not stated in the collected sources\".",
-        "Describe risks and failures ONLY if they are explicitly documented in gathered sources (do not invent unreferenced failure modes such as 'memory leaks').",
-        "Follow up immediately with first-principles decomposition of physical mechanisms and component limits.",
+        "If the collected sources do not state a value, write: \"Not stated in the collected sources\". You may explain a mechanism in general terms, but every number, limit, register, flag, or function name must come from the sources and carry a link to its source. Never fill gaps from model memory and never write vague filler.",
+        "Describe risks and failures ONLY if the sources document them.",
         "",
         "5. SPECIFICATION PARITY:",
         "Always evaluate protocol specification compliance and completeness. Analyze advanced protocol features, not just basic connectivity.",

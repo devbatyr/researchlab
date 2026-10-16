@@ -29,9 +29,9 @@ report_requirements_en: 'Report Requirements:
   top of them.
 
   - Include register configuration tables, timing diagrams, and pinouts only from verified sources. If specific register data
-  is missing from sources, state ''Data is not provided in verified sources''.
+  is missing from sources, write ''Not stated in the collected sources''.
 
-  - Dissect typical hardware failure modes (voltage drops, packet drops, SPI bus hangs).
+  - Describe hardware failure modes (voltage drops, packet drops, SPI bus hangs) that are documented in the sources.
 
   - Cite official manufacturer Technical Reference Manuals (TRM), datasheets (TI, Espressif, NXP), silicon erratas, and protocol
   reverse engineering repos.
@@ -50,9 +50,7 @@ tones:
       electrical thresholds, and timing diagrams.
     report_directive_en: 'Datasheet-grade extract: GPIO pinouts, exact frequency formulas, and register values. MANDATORY
       CONSTRAINTS: 1. Register hex values must strictly cite the specific section/table of the manufacturer datasheet or Technical
-      Reference Manual. If an exact value is not verified in primary sources, explicitly state: "register value not found
-      in verified sources" ("Data is not provided in verified sources"). 2. All mathematical and RF formulas must be derived
-      from first principles rather than quoted from memory.
+      Reference Manual. If an exact value is not stated in the sources, write: "Not stated in the collected sources". 2. All mathematical and RF formulas must come from the cited sources; if a formula is not in the sources, write: "Not stated in the collected sources".
 
       '
   Critical:
