@@ -79,6 +79,7 @@ def extract_llm_stats(trace: Any, num_ctx: int) -> Dict[str, Any]:
     """Prompt-size quality fields from trace.json -> content.llm_calls (MP-03, D-18).
 
     Returns {} when the trace has no usable llm_calls (old core, missing metadata), so nothing is added then.
+    llm_retries: number of calls the core repeated (retry_reason set, e.g. "empty_content"); no banner for it.
     prompt_truncation_risk: the largest prompt came within PROMPT_MARGIN_TOKENS of num_ctx, where Ollama silently
     drops the beginning of the prompt (the system instructions).
     """
@@ -93,13 +94,15 @@ def extract_llm_stats(trace: Any, num_ctx: int) -> Dict[str, Any]:
         and isinstance(c.get("prompt_eval_count"), int)
         and not isinstance(c.get("prompt_eval_count"), bool)
     ]
-    if not counts:
-        return {}
-    max_tokens = max(counts)
-    return {
-        "max_prompt_tokens": max_tokens,
-        "prompt_truncation_risk": max_tokens >= num_ctx - PROMPT_MARGIN_TOKENS,
-    }
+    retries = sum(1 for c in calls if isinstance(c, Mapping) and c.get("retry_reason"))
+    stats: Dict[str, Any] = {}
+    if counts:
+        max_tokens = max(counts)
+        stats["max_prompt_tokens"] = max_tokens
+        stats["prompt_truncation_risk"] = max_tokens >= num_ctx - PROMPT_MARGIN_TOKENS
+    if stats or retries:
+        stats["llm_retries"] = retries
+    return stats
 
 
 def add_prompt_truncation_banner(report_md: str, max_prompt_tokens: int, num_ctx: int) -> str:
