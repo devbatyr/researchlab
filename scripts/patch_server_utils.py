@@ -62,7 +62,8 @@ base_new = """            num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
             llm = ChatOllama(base_url=os.environ["OLLAMA_BASE_URL"], **kwargs)"""
 apply(base_path, "patch_2_ollama_num_ctx", base_old, base_new)
 
-# 2b. Patch GenericLLMProvider to pass think parameter and handle reasoning exhaustion fallback
+# 2b. Pass `think` (OLLAMA_THINK) to every Ollama call and retry once with think=False on empty content.
+#     Ollama is detected by isinstance(self.llm, ChatOllama); `_RETRY_REASON` comes from helper block 11a.
 base_old_2b = """    async def get_chat_response(self, messages, stream, websocket=None):
         if not stream:
             # Getting output from the model chain using ainvoke for asynchronous invoking
@@ -92,15 +93,47 @@ base_old_2b = """    async def get_chat_response(self, messages, stream, websock
 
         return response"""
 
-base_new_2b = """    async def get_chat_response(self, messages, stream, websocket=None):
+base_new_2b = """    def _is_ollama(self):
+        # from_provider() builds the wrapper with cls(llm) and never sets self.provider, so detect the model class;
+        # the tracer (11b) may have rebound self.llm to a RunnableBinding, hence the .bound unwrapping
+        try:
+            from langchain_ollama import ChatOllama
+        except Exception:
+            return False
+        llm = self.llm
+        for _ in range(4):
+            if llm is None:
+                return False
+            if isinstance(llm, ChatOllama):
+                return True
+            llm = getattr(llm, "bound", None)
+        return False
+
+    async def _retry_empty(self, messages):
+        import logging
+        logging.getLogger("gpt_researcher").warning(
+            "Ollama returned empty content. Retrying once with think=False..."
+        )
+        token = _RETRY_REASON.set("empty_content")
+        try:
+            out = await self.llm.ainvoke(messages, think=False)
+        finally:
+            _RETRY_REASON.reset(token)
+        return out.content if isinstance(out.content, str) else ""
+
+    async def get_chat_response(self, messages, stream, websocket=None):
+        is_ollama = self._is_ollama()
         call_kwargs = {}
-        if getattr(self, "provider", None) == "ollama":
-            think_val = os.environ.get("OLLAMA_THINK", "false").lower()
+        if is_ollama:
+            think_val = os.environ.get("OLLAMA_THINK", "false").strip().lower()
             call_kwargs["think"] = think_val in ("true", "1", "yes")
 
         if not stream:
             output = await self.llm.ainvoke(messages, **call_kwargs)
-            return output.content
+            content = output.content
+            if is_ollama and isinstance(content, str) and not content.strip():
+                content = await self._retry_empty(messages)
+            return content
         else:
             return await self.stream_response(messages, websocket, call_kwargs=call_kwargs)
 
@@ -121,14 +154,9 @@ base_new_2b = """    async def get_chat_response(self, messages, stream, websock
         if paragraph:
             await self._send_output(paragraph, websocket)
 
-        # Safety fallback: if streaming returned empty content (reasoning exhaustion), retry via ainvoke(think=False)
-        if not response.strip() and getattr(self, "provider", None) == "ollama":
-            import logging
-            logging.getLogger("gpt_researcher").warning(
-                "Ollama stream returned empty content. Retrying with think=False via ainvoke..."
-            )
-            retry_out = await self.llm.ainvoke(messages, think=False)
-            response = retry_out.content or ""
+        # Empty content (reasoning ate the output): one retry with think=False, recorded as its own llm_calls entry
+        if not response.strip() and self._is_ollama():
+            response = await self._retry_empty(messages)
             if response and websocket:
                 await self._send_output(response, websocket)
 
@@ -801,6 +829,7 @@ from langchain_core.callbacks import BaseCallbackHandler as _BaseCb
 _LLM_KIND = _cv.ContextVar("researchlab_llm_kind", default="other")
 _TRACE_SINK = _cv.ContextVar("researchlab_trace_sink", default=None)
 _TRACE_HANDLERS = _cv.ContextVar("researchlab_trace_handlers", default=None)
+_RETRY_REASON = _cv.ContextVar("researchlab_retry_reason", default=None)
 _trace_log = _logging.getLogger("researchlab.trace")
 
 
@@ -836,6 +865,7 @@ class _TraceCallback(_BaseCb):
                 "started_at": _dt.now(_tz.utc).isoformat(timespec="seconds"),
                 "prompt_chars": _messages_chars(flat),
                 "params": kwargs.get("invocation_params") or {},
+                "retry_reason": _RETRY_REASON.get(),
             }
         except Exception as e:
             _trace_log.warning("llm trace: start failed: %r", e)
@@ -870,6 +900,7 @@ class _TraceCallback(_BaseCb):
             "prompt_eval_count": meta.get("prompt_eval_count"),
             "eval_count": meta.get("eval_count"),
             "think": opened["params"].get("think"),
+            "retry_reason": opened["retry_reason"],
             "temperature": getattr(self.llm, "temperature", None),
             "num_ctx": getattr(self.llm, "num_ctx", None),
             "started_at": opened["started_at"],
@@ -927,7 +958,7 @@ class GenericLLMProvider:
 '''
 apply(base_path, "patch_11a_llm_trace_helpers", base_old_11a, base_new_11a)
 
-# 11b. wrap GenericLLMProvider.get_chat_response (patch 2b stays untouched)
+# 11b. wrap GenericLLMProvider.get_chat_response (patch 2b's retry goes through the same bound llm: its own record)
 base_old_11b = "def _check_pkg(pkg: str) -> None:"
 base_new_11b = r'''_orig_get_chat_response = GenericLLMProvider.get_chat_response
 

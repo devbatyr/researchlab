@@ -31,12 +31,12 @@ def _trace(name):
 
 def test_max_prompt_tokens_ignores_missing_counts_and_flags_no_risk():
     stats = extract_llm_stats(_trace("trace_llm_calls.json"), num_ctx=32768)
-    assert stats == {"max_prompt_tokens": 19800, "prompt_truncation_risk": False}
+    assert stats == {"max_prompt_tokens": 19800, "prompt_truncation_risk": False, "llm_retries": 0}
 
 
 def test_truncation_risk_boundary_is_num_ctx_minus_1024():
     near = _trace("trace_llm_calls_near_limit.json")  # 31744 == 32768 - 1024
-    assert extract_llm_stats(near, 32768) == {"max_prompt_tokens": 31744, "prompt_truncation_risk": True}
+    assert extract_llm_stats(near, 32768) == {"max_prompt_tokens": 31744, "prompt_truncation_risk": True, "llm_retries": 0}
     assert extract_llm_stats(near, 32769)["prompt_truncation_risk"] is False
 
 
@@ -54,6 +54,21 @@ def test_truncation_risk_boundary_is_num_ctx_minus_1024():
 )
 def test_no_usable_llm_calls_gives_no_fields(trace):
     assert extract_llm_stats(trace, 32768) == {}
+
+
+def test_llm_retries_are_counted_without_prompt_counts_and_without_banner_fields():
+    calls = [
+        {"kind": "report", "prompt_eval_count": 100, "retry_reason": None},
+        {"kind": "report", "prompt_eval_count": 100, "retry_reason": "empty_content"},
+        {"kind": "subqueries", "retry_reason": "empty_content"},
+        "garbage",
+    ]
+    assert extract_llm_stats({"content": {"llm_calls": calls}}, 32768) == {
+        "max_prompt_tokens": 100,
+        "prompt_truncation_risk": False,
+        "llm_retries": 2,
+    }
+    assert extract_llm_stats({"content": {"llm_calls": calls[2:3]}}, 32768) == {"llm_retries": 1}
 
 
 def test_banner_follows_existing_banner_style():
@@ -236,3 +251,124 @@ def test_core_decorator_sets_kind_and_flushes_to_sink_without_failing_the_call(c
     assert seen["kind"] == "subtopics" and core._LLM_KIND.get() == "other"
     assert [c["kind"] for c in ok.calls] == ["subtopics"]
     assert asyncio.run(scenario(Sink(fail=True))) == "result"  # tracing failure must not break the run
+
+
+def test_core_records_retry_reason_and_think(core):
+    h = _handler(core)
+    h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": False})
+    h.on_llm_end(_llm_end("", {"eval_count": 9}))
+    token = core._RETRY_REASON.set("empty_content")
+    try:
+        h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": False})
+    finally:
+        core._RETRY_REASON.reset(token)
+    h.on_llm_end(_llm_end("OK", {"eval_count": 3}))
+    first, second = h.records
+    assert (first["think"], first["retry_reason"]) == (False, None)
+    assert (second["think"], second["retry_reason"]) == (False, "empty_content")
+
+
+# ---- core: patch 2b (think + retry on empty content) ---------------------------------------------------------------
+
+
+class _FakeChatOllama:
+    """Stands in for langchain_ollama.ChatOllama; `replies` are consumed one per call, `calls` records kwargs."""
+
+    def __init__(self, replies, core):
+        self.replies, self.calls, self.core = list(replies), [], core
+
+    def _next(self, kwargs):
+        self.calls.append({**kwargs, "_retry": self.core._RETRY_REASON.get()})
+        return self.replies.pop(0)
+
+    async def ainvoke(self, messages, **kwargs):
+        return SimpleNamespace(content=self._next(kwargs))
+
+    async def astream(self, messages, **kwargs):
+        text = self._next(kwargs)
+        for part in ([text] if text else [""]):
+            yield SimpleNamespace(content=part)
+
+
+@pytest.fixture(scope="module")
+def provider(core):
+    """Exec patch 2b's replacement methods inside a class, with ChatOllama stubbed."""
+    import os as _os
+
+    tree = ast.parse((ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8"))
+    code = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "base_new_2b":
+            code = ast.literal_eval(node.value)
+    assert code, "patch 2b not found in scripts/patch_server_utils.py"
+    stub = types.ModuleType("langchain_ollama")
+    stub.ChatOllama = _FakeChatOllama  # type: ignore[attr-defined]
+    saved = sys.modules.get("langchain_ollama")
+    sys.modules["langchain_ollama"] = stub
+    ns = {"os": _os, "_RETRY_REASON": core._RETRY_REASON}
+    exec(compile("class P:\n    def __init__(self, llm):\n        self.llm = llm\n        self.sent = []\n"
+                 "    async def _send_output(self, text, ws):\n        self.sent.append(text)\n" + code, "patch_2b", "exec"), ns)
+    yield ns["P"]
+    if saved is None:
+        sys.modules.pop("langchain_ollama", None)
+    else:
+        sys.modules["langchain_ollama"] = saved
+
+
+def _P(provider, core, replies):
+    return provider(_FakeChatOllama(replies, core))
+
+
+def test_2b_detects_ollama_by_class_also_behind_a_binding(provider, core):
+    assert _P(provider, core, [])._is_ollama() is True
+    bound = SimpleNamespace(bound=_FakeChatOllama([], core), kwargs={})  # RunnableBinding from llm.with_config(...)
+    assert provider(bound)._is_ollama() is True
+    assert provider(SimpleNamespace(bound=SimpleNamespace()))._is_ollama() is False
+    assert provider(object())._is_ollama() is False
+
+
+@pytest.mark.parametrize("env,expected", [(None, False), ("false", False), ("FALSE", False), ("true", True), ("1", True)])
+@pytest.mark.parametrize("stream", [False, True])
+def test_2b_passes_think_from_env_to_ainvoke_and_astream(provider, core, monkeypatch, env, expected, stream):
+    if env is None:
+        monkeypatch.delenv("OLLAMA_THINK", raising=False)
+    else:
+        monkeypatch.setenv("OLLAMA_THINK", env)
+    p = _P(provider, core, ["text"])
+    assert asyncio.run(p.get_chat_response([], stream)) == "text"
+    assert [c["think"] for c in p.llm.calls] == [expected]
+
+
+def test_2b_does_not_add_think_for_other_providers(provider, core):
+    class Other:
+        calls: list = []
+
+        async def ainvoke(self, messages, **kwargs):
+            Other.calls.append(kwargs)
+            return SimpleNamespace(content="x")
+
+    assert asyncio.run(provider(Other()).get_chat_response([], False)) == "x"
+    assert Other.calls == [{}]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_2b_retries_once_with_think_false_on_empty_content(provider, core, monkeypatch, stream):
+    monkeypatch.setenv("OLLAMA_THINK", "true")
+    p = _P(provider, core, ["  \n", "answer"])
+    assert asyncio.run(p.get_chat_response([], stream, websocket=object() if stream else None)) == "answer"
+    first, second = p.llm.calls
+    assert (first["think"], first["_retry"]) == (True, None)
+    assert (second["think"], second["_retry"]) == (False, "empty_content")
+    assert core._RETRY_REASON.get() is None
+    if stream:
+        assert p.sent[-1] == "answer"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_2b_retries_only_once_and_not_on_normal_content(provider, core, stream):
+    twice_empty = _P(provider, core, ["", ""])
+    assert asyncio.run(twice_empty.get_chat_response([], stream)) == ""
+    assert len(twice_empty.llm.calls) == 2
+    normal = _P(provider, core, ["fine"])
+    asyncio.run(normal.get_chat_response([], stream))
+    assert len(normal.llm.calls) == 1
