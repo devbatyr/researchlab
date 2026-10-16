@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
+from ..domain.context_analysis import analyze_contexts, quality_context
 from ..domain.grounding import (
     analyze_citations,
     annotate_report_with_grounding,
@@ -242,7 +243,7 @@ class ResearchRunner:
                 if not all_sources:
                     local_sources = set()
                     for chunk in context_chunks:
-                        for src_match in re.findall(r"^Source:\s*([^\n\r]+)", chunk, re.M):
+                        for src_match in re.findall(r"^[ \t]*(?:\[\d+\]\s*)?Source:\s*([^\n\r|]+?)(?:\s+\|[^\n\r]*)?$", chunk, re.M):
                             s = src_match.strip()
                             if s:
                                 local_sources.add(s)
@@ -306,6 +307,14 @@ class ResearchRunner:
                 }
                 if citations:
                     quality_dict["citations"] = citations
+                # MP-11 / MP-21: composition of the context the writer got (tiers, types, stale versions, duplicates)
+                if context_chunks:
+                    try:
+                        _content = trace_data.get("content") or {} if isinstance(trace_data, dict) else {}
+                        _, ctx_summary = analyze_contexts(context_chunks, get_profile(req.profile_id), _content.get("source_map"))
+                        quality_dict["context"] = quality_context(ctx_summary, _content.get("context_stats"))
+                    except Exception as e:
+                        logger.warning(f"Could not compute context metrics: {e}")
                 # MP-03: prompt size from the core's llm_calls trace; absent for an old core
                 llm_stats = extract_llm_stats(trace_data, self.settings.ollama_num_ctx)
                 quality_dict.update(llm_stats)

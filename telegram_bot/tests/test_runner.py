@@ -503,3 +503,47 @@ def test_mp11_payload_carries_the_profile_domain_lists_for_the_core():
     assert "youtube.com" in tiers["deny_domains"]
     general = req.to_gptr_payload(get_profile("general"), "english")["headers"]["source_tiers"]
     assert general["primary_domains"] == [] and general["deny_domains"] == tiers["deny_domains"]
+
+
+async def test_mp11_runner_writes_quality_context_from_the_numbered_trace_context(tmp_path):
+    """quality.context: composition of the context (core 0.3.15 format) in the result, and the YAML frontmatter."""
+    import json
+    from app.domain.models import ResearchRequest
+
+    body = "x" * 200
+    context = (
+        f"[1] Source: https://man7.org/linux/man-pages/man2/eventfd.2.html | Tier: primary | Type: docs\nTitle: eventfd(2)\nContent: {body}\n"
+        f"Title: eventfd(2)\nContent: second chunk {body}\n\n"
+        f"[2] Source: http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html | Tier: secondary | Type: docs | Version: 16.04 (old)\n"
+        f"Title: Ring Library 16.04.0 documentation\nContent: {body}\n\n"
+        f"[3] Source: https://blog.example.com/post | Tier: community | Type: blog\nTitle: Post\nContent: {body}\n"
+    )
+    stats = [{"label": "q", "kind": "research_report", "dropped": {"old_versions": 2, "per_source_limit": 1, "budget": 0}}]
+    report = tmp_path / "r.md"
+    report.write_text("# Eventfd\n\nText [1]. More [2].\n\n## Conclusion\n\nDone.\n", encoding="utf-8")
+    trace = tmp_path / "t.json"
+    trace.write_text(json.dumps({"events": [], "content": {
+        "context": [context], "context_stats": stats,
+        "source_map": {"1": "https://man7.org/linux/man-pages/man2/eventfd.2.html",
+                       "2": "http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html", "3": "https://blog.example.com/post"}}}), encoding="utf-8")
+
+    class MockGPTRClient:
+        async def run(self, payload, on_event):
+            return {"md": str(report), "json": str(trace)}
+
+    runner = ResearchRunner(settings=Settings(telegram_bot_token="test", outputs_dir=str(tmp_path), min_report_chars=20), gptr_client=MockGPTRClient())
+    req = ResearchRequest(user_id=43, chat_id=43, status_msg_id=43, query="eventfd", run_id="run_ctx", profile_id="systems", report_type="research_report")
+
+    async def _noop(x):
+        pass
+
+    res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
+    assert res.success is True
+    ctx = res.quality["context"]
+    assert ctx["sources"] == 3 and ctx["chunks"] == 4  # the two chunks of the first URL are split again
+    assert ctx["max_chunks_per_url"] == 2
+    assert 0.4 < ctx["primary_share"] < 0.6 and set(ctx["tier_share"]) == {"primary", "secondary", "community", "deny"}
+    assert ctx["stale_chunks"] == 1  # DPDK 16.04: an explicit old marker
+    assert ctx["type_share"]["docs"] > 0 and ctx["type_share"]["blog"] > 0
+    assert ctx["dropped"] == {"old_versions": 2, "per_source_limit": 1, "budget": 0}
+    assert '  context: {"sources": 3' in res.report_content  # in the YAML frontmatter too

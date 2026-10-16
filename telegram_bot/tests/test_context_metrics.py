@@ -195,3 +195,22 @@ def test_problem_lists_name_mailing_list_forum_and_stale_urls_per_topic(tmp_path
     assert "**mailing-list** (1 URL)" in out and "https://lwn.net/Articles/879724" in out
     assert "**forum** (1 URL)" in out and "stackoverflow.com" in out
     assert "**stale** (1 URL)" in out and "api-1.7" in out
+
+
+def test_numbered_core_format_is_split_into_the_original_chunks_and_matches_the_old_format():
+    a, b = "https://man7.org/a", "https://doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html"
+    old = ctx(chunk(a, "A", "one " + "x" * 80), chunk(a, "A", "two " + "y" * 80), chunk(b, "Ring 21.02.0 documentation"))
+    new = (f"[1] Source: {a} | Tier: primary | Type: docs\nTitle: A\nContent: one {'x' * 80}\nTitle: A\nContent: two {'y' * 80}\n\n"
+           f"[2] Source: {b} | Tier: primary | Type: docs | Version: 21.02\nTitle: Ring 21.02.0 documentation\nContent: filler text of this chunk {b}\n")
+    got_old = [(c["url"], c["title"]) for c in cm.parse_chunks(old)]
+    got_new = [(c["url"], c["title"]) for c in cm.parse_chunks(new)]
+    assert got_old == got_new == [(a, "A"), (a, "A"), (b, "Ring 21.02.0 documentation")]
+    m_old, m_new = analyze(old), analyze(new)
+    for key in ("chunks", "sources", "primary_share", "max_chunks_per_url", "stale_chunks"):
+        assert m_old[key] == m_new[key], key
+    assert [c["n"] for c in m_new["chunk_list"]] == [1, 1, 2]
+
+
+def test_header_of_later_subqueries_with_a_leading_space_is_a_chunk():
+    text = chunk("https://man7.org/a", "A") + " " + chunk("https://man7.org/b", "B")  # the join of sub-queries puts a space before the header
+    assert [c["url"] for c in cm.parse_chunks(text)] == ["https://man7.org/a", "https://man7.org/b"]

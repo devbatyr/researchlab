@@ -13,8 +13,8 @@ or --profile. Offline, no network: the search is live, so composition can only b
 
 What is a chunk: `content.context` holds the text the writer gets, as a list; each element is one LLM call context (research
 report: one element; detailed report: the main context first, then one per subtopic, in the order of the trace - the subtopic
-names are not in the trace). A chunk starts with a header line `Source: <url>` (wave 0-1 trace) or `[n] Source: <url>` (numbered
-form) followed by `Title:`. n = the number in the header, else `content.source_map`, else the order of the first appearance of
+names are not in the trace). A chunk starts with a header line `Source: <url>` (wave 0-1 trace) or `[n] Source: <url> | Tier: ..` (core 0.3.15, a URL's chunks
+under one header, split again at their `Title:` lines) followed by `Title:`. n = the number in the header, else `content.source_map`, else the order of the first appearance of
 the URL in the run. A paragraph is a line of >= 40 characters; it is a duplicate when its normalised text (lower case,
 collapsed spaces) already occurred earlier in the same context. The last chunk is "cut by the budget" when the context is
 as long as the budget (the old patch 7a slices the string, so a context at the budget ends mid-chunk).
@@ -36,40 +36,10 @@ for _p in (ROOT / "telegram_bot", Path("/app")):
         sys.path.insert(0, str(_p))
 
 from app.domain.profiles import get_profile  # noqa: E402
-from app.domain.source_meta import doc_key, host_of, is_old_marker, source_type, tier, version, version_key  # noqa: E402
 
-DEFAULT_BUDGET = 49152
-MIN_PARAGRAPH = 40
-HEADER_RE = re.compile(r"(?m)^(?:\[(\d+)\] )?Source: ([^\n]+)\nTitle:")
-TIERS = ("primary", "secondary", "community", "deny")
-TYPES = ("docs", "source", "mailing-list", "forum", "blog", "other")
-
-
-# ---- parsing ---------------------------------------------------------------------------------------------------------------
-
-
-def parse_chunks(context: str) -> list[dict[str, Any]]:
-    """Chunks of one context string: n (from the header, may be None), url, title, text, chars."""
-    heads = list(HEADER_RE.finditer(context))
-    chunks = []
-    for i, m in enumerate(heads):
-        end = heads[i + 1].start() if i + 1 < len(heads) else len(context)
-        raw = context[m.start():end]
-        body = raw[m.end() - m.start():]
-        title, _, text = body.partition("\nContent:")
-        chunks.append({
-            "n": int(m.group(1)) if m.group(1) else None,
-            "url": m.group(2).strip(),
-            "title": title.strip(),
-            "text": text.strip(),
-            "chars": len(raw.rstrip()),
-        })
-    return chunks
-
-
-def _paragraph_key(line: str) -> Optional[str]:
-    norm = " ".join(line.lower().split())
-    return norm if len(norm) >= MIN_PARAGRAPH else None
+from app.domain.context_analysis import (  # noqa: E402,F401
+    DEFAULT_BUDGET, MIN_PARAGRAPH, TIERS, TYPES, analyze_context, analyze_contexts, parse_chunks, summarize,
+)
 
 
 def _load(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -117,83 +87,6 @@ def subqueries_of(path: Path) -> list[str]:
 # ---- metrics ---------------------------------------------------------------------------------------------------------------
 
 
-def analyze_context(context: str, profile: dict[str, Any], registry: dict[str, int], source_map: dict[str, str],
-                    budget: int = DEFAULT_BUDGET) -> dict[str, Any]:
-    chunks = parse_chunks(context)
-    by_map = {url: int(n) for n, url in (source_map or {}).items()}
-    url_text: dict[str, str] = {}
-    for c in chunks:
-        url_text[c["url"]] = url_text.get(c["url"], "") + "\n" + c["text"]
-    meta_by_url: dict[str, dict[str, Any]] = {}
-    for c in chunks:
-        u = c["url"]
-        if u not in meta_by_url:
-            ver = version(u, c["title"])
-            meta_by_url[u] = {
-                "tier": tier(u, profile), "type": source_type(u, c["title"], url_text[u]),
-                "version": ver, "doc_key": doc_key(u), "domain": host_of(u),
-            }
-    # newest version of every document key in this context (an unversioned or `latest` copy counts as the newest)
-    newest: dict[str, tuple] = {}
-    for u, m in meta_by_url.items():
-        k = version_key(m["version"])
-        newest[m["doc_key"]] = max(newest.get(m["doc_key"], k), k)
-    seen_paragraphs: set[str] = set()
-    out_chunks = []
-    dup_count = dup_chars = 0
-    for c in chunks:
-        u = c["url"]
-        m = meta_by_url[u]
-        n = c["n"] or by_map.get(u) or registry.setdefault(u, len(registry) + 1)
-        stale_rel = version_key(m["version"]) < newest[m["doc_key"]]
-        stale = stale_rel or is_old_marker(u, m["version"])
-        for line in c["text"].splitlines():
-            key = _paragraph_key(line)
-            if key is None:
-                continue
-            if key in seen_paragraphs:
-                dup_count += 1
-                dup_chars += len(line)
-            seen_paragraphs.add(key)
-        out_chunks.append({"n": n, "url": u, "domain": m["domain"], "tier": m["tier"], "type": m["type"],
-                           "version": m["version"], "doc_key": m["doc_key"], "chars": c["chars"],
-                           "stale": stale, "stale_relative": stale_rel})
-    total = sum(c["chars"] for c in out_chunks)
-
-    def share(field: str, values: tuple[str, ...]) -> dict[str, float]:
-        sums = Counter()
-        for c in out_chunks:
-            sums[c[field]] += c["chars"]
-        return {v: round(sums[v] / total, 4) if total else 0.0 for v in values}
-
-    per_url = Counter(c["url"] for c in out_chunks)
-    order: list[str] = []
-    for c in out_chunks:
-        if c["url"] not in order:
-            order.append(c["url"])
-    stale_urls = sorted({c["url"] for c in out_chunks if c["stale"]})
-    deny = [c for c in out_chunks if c["tier"] == "deny"]
-    return {
-        "context_chars": len(context),
-        "chunks": len(out_chunks),
-        "chunk_chars": total,
-        "sources": len(order),
-        "primary_share": share("tier", TIERS)["primary"],
-        "tier_share": share("tier", TIERS),
-        "type_share": share("type", TYPES),
-        "deny_chunks": len(deny),
-        "deny_chars": sum(c["chars"] for c in deny),
-        "stale_chunks": sum(1 for c in out_chunks if c["stale"]),
-        "stale_urls": stale_urls,
-        "duplicate_paragraphs": dup_count,
-        "duplicate_chars": dup_chars,
-        "max_chunks_per_url": max(per_url.values(), default=0),
-        "at_budget": len(context) >= budget,
-        "first10": order[:10],
-        "chunk_list": out_chunks,
-    }
-
-
 def analyze_run(path: Path, profile_id: Optional[str] = None, budget: int = DEFAULT_BUDGET) -> dict[str, Any]:
     meta, content = _load(Path(path))
     pid = profile_id or meta.get("profile") or "systems"
@@ -207,38 +100,9 @@ def analyze_run(path: Path, profile_id: Optional[str] = None, budget: int = DEFA
                            "subtopic_contexts": ("per element of content.context, in trace order" if len(per_context) > 1
                                                  else "single context (no subtopic contexts in the trace)")}
     run["summary"] = summarize(per_context)
+    run["context_stats"] = content.get("context_stats")  # what the core cut (core 0.3.15+), absent in older traces
+    run["dropped_old_versions"] = content.get("dropped_old_versions") or []
     return run
-
-
-def summarize(per_context: list[dict[str, Any]]) -> dict[str, Any]:
-    """Run-level numbers: counts are sums over the contexts, shares are weighted by chunk characters."""
-    total = sum(c["chunk_chars"] for c in per_context)
-
-    def weighted(group: str, key: str) -> float:
-        return round(sum(c[group][key] * c["chunk_chars"] for c in per_context) / total, 4) if total else 0.0
-
-    urls: list[str] = []
-    for c in per_context:
-        for u in (x["url"] for x in c["chunk_list"]):
-            if u not in urls:
-                urls.append(u)
-    return {
-        "contexts": len(per_context),
-        "sources": len(urls),
-        "chunks": sum(c["chunks"] for c in per_context),
-        "chunk_chars": total,
-        "primary_share": weighted("tier_share", "primary"),
-        "tier_share": {t: weighted("tier_share", t) for t in TIERS},
-        "type_share": {t: weighted("type_share", t) for t in TYPES},
-        "deny_chunks": sum(c["deny_chunks"] for c in per_context),
-        "deny_chars": sum(c["deny_chars"] for c in per_context),
-        "stale_chunks": sum(c["stale_chunks"] for c in per_context),
-        "stale_urls": sorted({u for c in per_context for u in c["stale_urls"]}),
-        "duplicate_paragraphs": sum(c["duplicate_paragraphs"] for c in per_context),
-        "max_chunks_per_url": max((c["max_chunks_per_url"] for c in per_context), default=0),
-        "contexts_at_budget": sum(1 for c in per_context if c["at_budget"]),
-        "first10": urls[:10],
-    }
 
 
 def compare_pair(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
