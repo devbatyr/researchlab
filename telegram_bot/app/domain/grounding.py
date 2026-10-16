@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 
 class FactType(str, Enum):
@@ -612,7 +612,151 @@ def annotate_report_with_grounding(
     return f"{frontmatter}{banner}{annotated_body}"
 
 
-def ensure_sources_section(report_md: str, sources: Sequence[str]) -> str:
+# ---- MP-20: numbered sources -----------------------------------------------------------------------------------------
+# The core numbers the sources of a run ([1..n], first appearance) and writes the map to trace.json
+# (content.source_map). The model cites [n] and writes no reference list; the bot removes whatever list there is
+# and builds `## References` from the map.
+
+_SOURCES_TITLE = (
+    r"(?:Sources|References|Reference\s+List|Source\s+Documents|Sources\s+and\s+References|"
+    r"Bibliography|Источники|Ссылки|Список литературы|Список источников|Список использованных источников)"
+    r"(?:\s+\(collected automatically\))?"
+)
+_SOURCES_HEADING_RE = re.compile(rf"^(#{{1,6}})[ \t]+(?:\d+[.)]\s*)?{_SOURCES_TITLE}[ \t]*:?[ \t]*#*[ \t]*$", re.I)
+_SOURCES_BOLD_RE = re.compile(rf"^\*\*[ \t]*(?:\d+[.)]\s*)?{_SOURCES_TITLE}[ \t]*:?[ \t]*\*\*[ \t]*:?[ \t]*$", re.I)
+_ANY_HEADING_RE = re.compile(r"^(#{1,6})[ \t]+\S")
+_CITATION_RE = re.compile(r"(?<![\w`)\]])((?:\[\d{1,3}(?:[ \t]*,[ \t]*\d{1,3})*\])+)(?!\()")
+
+
+def count_sources_sections(report_md: str) -> int:
+    """Number of sources sections (heading of any level or a bold title line); fenced code is ignored."""
+    count, fenced = 0, False
+    for line in report_md.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and (_SOURCES_HEADING_RE.match(line.strip()) or _SOURCES_BOLD_RE.match(line.strip())):
+            count += 1
+    return count
+
+
+def remove_sources_sections(report_md: str) -> Tuple[str, int]:
+    """Remove every sources section the model (or the core) wrote; returns (text, number of removed sections).
+
+    A section runs from its heading to the next heading of the same or a higher level (a bold title counts as level 2)
+    or to the end of the document; a `---` rule right before it goes away with it.
+    """
+    lines = report_md.split("\n")
+    kept: List[str] = []
+    removed = 0
+    fenced = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            fenced = not fenced
+        m = None if fenced else _SOURCES_HEADING_RE.match(stripped)
+        bold = None if fenced else _SOURCES_BOLD_RE.match(stripped)
+        if not (m or bold):
+            kept.append(line)
+            i += 1
+            continue
+        level = len(m.group(1)) if m else 2
+        removed += 1
+        while kept and not kept[-1].strip():
+            kept.pop()
+        if kept and kept[-1].strip() == "---":
+            kept.pop()
+        i += 1
+        inner_fence = False
+        while i < len(lines):
+            nxt = lines[i]
+            if nxt.strip().startswith("```"):
+                inner_fence = not inner_fence
+            h = None if inner_fence else _ANY_HEADING_RE.match(nxt.strip())
+            if h and len(h.group(1)) <= level:
+                break
+            i += 1
+        if i < len(lines):
+            kept.append("")
+    text = "\n".join(kept).rstrip("\n")
+    return (text + "\n" if text else ""), removed
+
+
+def extract_citations(text: str) -> List[int]:
+    """All [n] / [2][5] / [2, 5] citation numbers in order of appearance (duplicates kept).
+
+    Code (fenced and inline), markdown links `[1](url)` and indexing such as `a[1]` are not citations.
+    """
+    plain = re.sub(r"```.*?(?:```|\Z)", "", text, flags=re.S)
+    plain = re.sub(r"`[^`\n]*`", "", plain)
+    out: List[int] = []
+    for m in _CITATION_RE.finditer(plain):
+        out.extend(int(x) for x in re.findall(r"\d+", m.group(1)))
+    return out
+
+
+def analyze_citations(report_md: str, source_map: Mapping[int, str]) -> Dict[str, List[int]]:
+    """{'cited': numbers that are in the map, 'invalid': numbers that are not}, both sorted and unique."""
+    numbers = set(extract_citations(report_md))
+    return {"cited": sorted(n for n in numbers if n in source_map), "invalid": sorted(n for n in numbers if n not in source_map)}
+
+
+def build_references(source_map: Mapping[int, str], cited: Sequence[int]) -> str:
+    """`## References`: the cited sources by number, then `### Other collected sources`."""
+    if not source_map:
+        return ""
+    cited_set = set(cited)
+    first = [n for n in sorted(source_map) if n in cited_set]
+    other = [n for n in sorted(source_map) if n not in cited_set]
+    lines = ["## References", ""]
+    lines += [f"- [{n}] {source_map[n]}" for n in first]
+    if first:
+        lines.append("")
+    if other:
+        lines += ["### Other collected sources", ""]
+        lines += [f"- [{n}] {source_map[n]}" for n in other]
+        lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def parse_source_map(raw: object) -> Dict[int, str]:
+    """content.source_map of trace.json ({"1": url, ...}) -> {1: url}; anything else gives {}."""
+    if not isinstance(raw, Mapping):
+        return {}
+    out: Dict[int, str] = {}
+    for k, v in raw.items():
+        try:
+            n = int(k)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(v, str) and v.strip():
+            out[n] = v.strip()
+    return out
+
+
+def append_references(report_md: str, source_map: Mapping[int, str]) -> str:
+    """Append `## References` built from the map after the (already cleaned) report."""
+    refs = build_references(source_map, analyze_citations(report_md, source_map)["cited"])
+    if not refs:
+        return report_md
+    return report_md.rstrip("\n") + "\n\n" + refs
+
+
+def ensure_sources_section(report_md: str, sources: Sequence[str], source_map: Optional[Mapping[int, str]] = None) -> str:
+    """Exactly one sources section at the end.
+
+    With a source map (core 0.3.13+): any section written by the model is removed and `## References` is built from the
+    map. Without it (old traces) the old behavior is kept: the model's list stays, a second one is dropped, and an
+    automatic list is appended when there is none.
+    """
+    if source_map:
+        cleaned, _ = remove_sources_sections(report_md)
+        return append_references(cleaned, source_map)
+    return _ensure_sources_section_legacy(report_md, sources)
+
+
+def _ensure_sources_section_legacy(report_md: str, sources: Sequence[str]) -> str:
     """Ensure report contains a sources section; append deterministic list if missing.
 
     D3: Matches headings #{1,6} and bold lines matching the title completely.

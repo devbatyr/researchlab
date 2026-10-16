@@ -9,9 +9,13 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
 from ..domain.grounding import (
+    analyze_citations,
     annotate_report_with_grounding,
+    append_references,
     count_cjk_fragments,
     ensure_sources_section,
+    parse_source_map,
+    remove_sources_sections,
     verify_grounding,
 )
 from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunStatus, Stage, generate_run_id
@@ -244,6 +248,17 @@ class ResearchRunner:
                     if local_sources:
                         all_sources = sorted(list(local_sources))
 
+                # MP-20: numbered sources. With a source map from the core the model's own sources section (if any)
+                # is dropped before validation and `## References` is built from the map at the end.
+                source_map: Dict[int, str] = {}
+                citations: Dict[str, Any] = {}
+                if isinstance(trace_data, dict):
+                    source_map = parse_source_map((trace_data.get("content") or {}).get("source_map"))
+                if source_map:
+                    report_md_content, removed_sections = remove_sources_sections(report_md_content)
+                    citations = {**analyze_citations(report_md_content, source_map), "model_refs_removed": removed_sections > 0}
+                    all_sources = [source_map[n] for n in sorted(source_map)]
+
                 # D4: Count CJK fragments as metric (C2 translation removed)
                 cjk_count = count_cjk_fragments(report_md_content)
                 cjk_before = cjk_count
@@ -265,7 +280,10 @@ class ResearchRunner:
                     )
 
                 # Deterministic sources list appended if missing (R4/P15, C4, D3)
-                report_md_content = ensure_sources_section(report_md_content, all_sources)
+                if source_map:
+                    report_md_content = append_references(report_md_content, source_map)
+                else:
+                    report_md_content = ensure_sources_section(report_md_content, all_sources)
 
                 grounding_dict = {
                     "rate": grounding_res.grounding_rate,
@@ -282,6 +300,8 @@ class ResearchRunner:
                     "truncation_reasons": trunc_reasons,
                     "grounding": grounding_dict,
                 }
+                if citations:
+                    quality_dict["citations"] = citations
                 # MP-03: prompt size from the core's llm_calls trace; absent for an old core
                 llm_stats = extract_llm_stats(trace_data, self.settings.ollama_num_ctx)
                 quality_dict.update(llm_stats)
