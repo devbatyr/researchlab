@@ -5,7 +5,8 @@ Installed into gpt_researcher/ by scripts/patch_server_utils.py (patch 18a). Pur
 
 Pinned queries (hardware) and aspect queries (MP-13) are searched first with include_domains = the profile's primary_domains
 (the Tavily retriever sends `query_domains` as include_domains), then the same query without a limit; the URLs are merged
-(primary first, duplicates once). A profile without primary domains, a query that is not pinned/aspect, and a run where the
+(primary first, duplicates once); the primary pass keeps only URLs of the primary tier (R-2.1: a vendor forum such as
+community.st.com matches the domain but is not primary; it may still come from the open pass). A profile without primary domains, a query that is not pinned/aspect, and a run where the
 caller already gave query_domains use a single pass. URLs of the deny list are dropped right after the search.
 """
 
@@ -14,9 +15,9 @@ from __future__ import annotations
 from typing import Any, Mapping, Optional
 
 try:
-    from .researchlab_source_meta import host_matches, host_of
+    from .researchlab_source_meta import host_matches, host_of, tier
 except ImportError:  # pragma: no cover - exercised by the tests
-    from researchlab_source_meta import host_matches, host_of
+    from researchlab_source_meta import host_matches, host_of, tier
 
 
 def _tiers(headers: Optional[Mapping[str, Any]]) -> Mapping[str, Any]:
@@ -37,14 +38,68 @@ def passes_for(query: str, headers: Optional[Mapping[str, Any]], query_domains: 
     return [{"name": "single", "include": list(query_domains or [])}]
 
 
+def classify_search_error(exc: BaseException) -> Optional[dict[str, Any]]:
+    """R-2.2: the cause of a failed Tavily request: {"status": int | None, "kind": ...}; None for an empty answer (not an error)."""
+    if str(exc).startswith("No results found"):
+        return None
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if status is None:
+        name = type(exc).__name__.lower()
+        kind = "timeout" if "timeout" in name else "network" if "connection" in name else "error"
+        return {"status": None, "kind": kind}
+    if status in (401, 403):
+        kind = "auth"
+    elif status == 429:
+        kind = "rate_limit"
+    elif status in (432, 433):
+        kind = "plan_limit"
+    elif status >= 500:
+        kind = "server"
+    else:
+        kind = "http"
+    return {"status": status, "kind": kind}
+
+
+def has_sources(context: Any) -> bool:
+    """False for an empty research context (nothing found): [], "", whitespace."""
+    if isinstance(context, (list, tuple)):
+        return any(has_sources(c) for c in context)
+    return isinstance(context, str) and bool(context.strip())
+
+
+def no_sources_message(websocket: Any = None) -> str:
+    errors = getattr(websocket, "_researchlab_search_errors", None) or {}
+    detail = ", ".join(f"{k}x{v}" for k, v in sorted(errors.items())) if errors else "no search errors recorded"
+    return f"no_sources: the research found no sources ({detail})"
+
+
+async def stop_no_sources(websocket: Any = None) -> None:
+    """R-2.2: tell the client why the run stops (type == "error", read by the bot) and raise before anything is written."""
+    msg = no_sources_message(websocket)
+    if websocket is not None and hasattr(websocket, "send_json"):
+        try:
+            await websocket.send_json({"type": "error", "output": msg})
+        except Exception:
+            pass
+    raise RuntimeError(msg)
+
+
 def finish_search(query: str, results: list[dict[str, Any]], headers: Optional[Mapping[str, Any]]) -> dict[str, Any]:
-    """results: [{"name", "include_domains", "tavily_requests", "urls": [..]}] -> {"urls": merged without deny, "stats": entry}."""
-    deny = [d for d in (_tiers(headers).get("deny_domains") or []) if isinstance(d, str)]
+    """results: [{"name", "include_domains", "tavily_requests", "urls": [..], "errors": [..]}] -> {"urls": merged, "stats": entry}."""
+    tiers = _tiers(headers)
+    deny = [d for d in (tiers.get("deny_domains") or []) if isinstance(d, str)]
+    profile = {k: tiers.get(k) or [] for k in ("primary_domains", "secondary_domains", "deny_domains")}
     merged: list[str] = []
     seen: set[str] = set()
+    not_primary: dict[str, int] = {}
     for r in results:
         for u in r["urls"]:
-            if isinstance(u, str) and u and u not in seen:
+            if not isinstance(u, str) or not u:
+                continue
+            if r["name"] == "primary" and tier(u, profile) != "primary":  # R-2.1
+                not_primary[r["name"]] = not_primary.get(r["name"], 0) + 1
+                continue
+            if u not in seen:
                 seen.add(u)
                 merged.append(u)
     kept, denied = [], []
@@ -54,9 +109,10 @@ def finish_search(query: str, results: list[dict[str, Any]], headers: Optional[M
     stats = {
         "query": query,
         "passes": [{"name": r["name"], "include_domains": r.get("include_domains", 0), "tavily_requests": r["tavily_requests"],
-                    "urls": len(r["urls"])} for r in results],
+                    "urls": len(r["urls"]), "not_primary": not_primary.get(r["name"], 0)} for r in results],
         "urls_before_deny": len(merged),
         "urls_after_deny": len(kept),
         "denied": sorted({host_of(u) for u in denied}),
+        "errors": [{"pass": r["name"], **e} for r in results for e in r.get("errors", [])],
     }
     return {"urls": kept, "stats": stats}

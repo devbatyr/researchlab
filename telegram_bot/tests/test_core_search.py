@@ -137,3 +137,136 @@ def test_patched_search_method_is_valid_python_and_filters_deny_before_get_new_u
     calls.clear()
     asyncio.run(r._search_relevant_source_urls("a model query", []))
     assert len(calls) == 1 and calls[0][1] == ()
+
+
+# ---- R-2.1 / R-2.2 ---------------------------------------------------------------------------------------------------------
+
+
+def test_primary_pass_keeps_only_primary_tier_urls_and_counts_the_rest():
+    h = headers(HW, aspects=["STM32 SPI reference manual"])
+    results = [
+        {"name": "primary", "include_domains": 7, "tavily_requests": 1, "urls": [
+            "https://www.st.com/resource/en/reference_manual/rm0090.pdf", "https://community.st.com/stm32-mcus-products-25/spi-timing-117617",
+            "https://www.st.com/resource/en/application_note/an5543.pdf"]},
+        {"name": "open", "include_domains": 0, "tavily_requests": 1, "urls": ["https://community.st.com/stm32-mcus-products-25/spi-timing-117617", "https://example.com/x"]},
+    ]
+    done = rs.finish_search("STM32 SPI reference manual", results, h)
+    assert done["urls"] == ["https://www.st.com/resource/en/reference_manual/rm0090.pdf", "https://www.st.com/resource/en/application_note/an5543.pdf",
+                            "https://community.st.com/stm32-mcus-products-25/spi-timing-117617", "https://example.com/x"]  # the forum only via the open pass
+    primary, opened = done["stats"]["passes"]
+    assert (primary["urls"], primary["not_primary"], opened["not_primary"]) == (3, 1, 0)
+
+
+def test_search_errors_are_classified_and_an_empty_answer_is_not_an_error():
+    class Resp:
+        def __init__(self, code):
+            self.status_code = code
+
+    class HTTPError(Exception):
+        def __init__(self, code):
+            super().__init__(f"{code} Client Error")
+            self.response = Resp(code)
+
+    kinds = {432: "plan_limit", 433: "plan_limit", 429: "rate_limit", 401: "auth", 403: "auth", 500: "server", 503: "server", 404: "http"}
+    for code, kind in kinds.items():
+        assert rs.classify_search_error(HTTPError(code)) == {"status": code, "kind": kind}
+    assert rs.classify_search_error(Exception("No results found with Tavily API search.")) is None
+
+    class ReadTimeout(Exception):
+        pass
+
+    class ConnectionError_(Exception):
+        pass
+
+    assert rs.classify_search_error(ReadTimeout("x")) == {"status": None, "kind": "timeout"}
+    assert rs.classify_search_error(ConnectionError_("x"))["kind"] == "network"
+
+
+def test_errors_of_the_passes_go_to_the_search_stats():
+    done = rs.finish_search("Q", [{"name": "single", "include_domains": 0, "tavily_requests": 1, "urls": [], "errors": [{"status": 432, "kind": "plan_limit"}]}], {})
+    assert done["stats"]["errors"] == [{"pass": "single", "status": 432, "kind": "plan_limit"}]
+
+
+def test_has_sources_and_the_no_sources_stop():
+    import asyncio
+
+    assert not rs.has_sources([]) and not rs.has_sources("") and not rs.has_sources(["  ", ""]) and not rs.has_sources(None)
+    assert rs.has_sources("Source: x") and rs.has_sources(["", "Source: x"])
+
+    sent = []
+
+    class WS:
+        _researchlab_search_errors = {"432": 12}
+
+        async def send_json(self, data):
+            sent.append(data)
+
+    with pytest.raises(RuntimeError, match=r"^no_sources: .*432x12"):
+        asyncio.run(rs.stop_no_sources(WS()))
+    assert sent == [{"type": "error", "output": "no_sources: the research found no sources (432x12)"}]
+    with pytest.raises(RuntimeError, match="^no_sources"):
+        asyncio.run(rs.stop_no_sources(None))
+
+
+@pytest.mark.parametrize("patch_id", ["patch_19a_tavily_last_error", "patch_19b_basic_no_sources", "patch_19c_detailed_initial_no_sources",
+                                      "patch_19d_subtopic_without_sources_is_skipped", "patch_19e_all_subtopics_skipped", "patch_19f_subtopics_skipped_branch"])
+def test_patch_19_applies_once_and_is_idempotent(tmp_path, patch_id):
+    old, new = _args(patch_id)
+    f = tmp_path / "target.py"
+    f.write_text("x = 1\n" + old + "y = 2\n", encoding="utf-8")
+    apply = _apply_fn()
+    apply(str(f), patch_id, old, new)
+    once = f.read_text(encoding="utf-8")
+    assert once != "x = 1\n" + old + "y = 2\n"
+    apply(str(f), patch_id, old, new)
+    assert f.read_text(encoding="utf-8") == once
+
+
+def test_detailed_flow_skips_a_subtopic_without_sources_and_stops_when_all_are_skipped():
+    """Run the patched bodies of DetailedReport with fakes: skip -> trace entry, the other subtopics are written, none left -> no_sources."""
+    import asyncio
+
+    old_c, new_c = _args("patch_19d_subtopic_without_sources_is_skipped")
+    old_e, new_e = _args("patch_19e_all_subtopics_skipped")
+    sent = []
+
+    class WS:
+        _researchlab_search_errors = {"432": 3}
+
+        async def send_json(self, data):
+            sent.append(data)
+
+    src = (
+        "class D:\n"
+        "    def __init__(self, ws, sub_contexts):\n"
+        "        self.websocket, self.sub_contexts = ws, sub_contexts\n"
+        "    async def _one(self, subtopic):\n"
+        "        current_subtopic_task = subtopic['task']\n"
+        "        subtopic_assistant = type('A', (), {'context': self.sub_contexts[current_subtopic_task]})()\n"
+        + new_c
+        + "        return {'topic': subtopic, 'report': 'REPORT ' + current_subtopic_task}\n"
+        "    async def _generate_subtopic_reports(self, subtopics):\n"
+        "        subtopic_reports = []\n"
+        "        subtopics_report_body = ''\n"
+        "        for subtopic in subtopics:\n"
+        "            result = await self._one(subtopic)\n"
+        "            if result['report']:\n"
+        "                subtopic_reports.append(result)\n"
+        "                subtopics_report_body += result['report']\n"
+        + new_e.replace("        return", "        return", 1)
+    )
+    src = src.replace("        await subtopic_assistant.conduct_research()\n", "")
+    ns: dict = {}
+    sys.modules["gpt_researcher"] = type(sys)("gpt_researcher")
+    sys.modules["gpt_researcher.researchlab_search"] = rs
+    exec(compile(src, "detailed", "exec"), ns)
+    subtopics = [{"task": "a"}, {"task": "b"}, {"task": "c"}]
+    d = ns["D"](WS(), {"a": "Source: x\nTitle: t\nContent: c", "b": [], "c": ""})
+    reports, body = asyncio.run(d._generate_subtopic_reports(subtopics))
+    assert [r["topic"]["task"] for r in reports] == ["a"] and body == "REPORT a"
+    assert [m["subtopics_skipped"] for m in sent] == [{"subtopic": "b", "reason": "no_sources"}, {"subtopic": "c", "reason": "no_sources"}]
+    sent.clear()
+    d2 = ns["D"](WS(), {"a": [], "b": ""})
+    with pytest.raises(RuntimeError, match="^no_sources"):
+        asyncio.run(d2._generate_subtopic_reports([{"task": "a"}, {"task": "b"}]))
+    assert sent[-1]["type"] == "error" and sent[-1]["output"].startswith("no_sources")

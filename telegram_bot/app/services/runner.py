@@ -31,6 +31,9 @@ logger = logging.getLogger("researchlab-runner")
 # R-5.1: the core stops a detailed run with this code when the model returns no subtopics
 NO_SUBTOPICS_CODE = "no_subtopics"
 NO_SUBTOPICS_MESSAGE = "Не удалось разбить тему на подтемы. Попробуйте research_report или повторите запрос."
+# R-2.2: the core stops with this code when the search found no source at all (plan limit, search error)
+NO_SOURCES_CODE = "no_sources"
+NO_SOURCES_MESSAGE = "Поиск не дал источников (лимит или ошибка поиска). Повторите позже."
 
 
 def format_yaml_metadata(
@@ -385,11 +388,18 @@ class ResearchRunner:
         except BackendError as e:
             logger.error(f"Backend error for user {user_id}: {type(e).__name__}: {e}")
             no_subtopics = str(e).startswith(NO_SUBTOPICS_CODE)
+            no_sources = str(e).startswith(NO_SOURCES_CODE)
+            if no_subtopics:
+                error_type, error_message = "Нет подтем", NO_SUBTOPICS_MESSAGE
+            elif no_sources:
+                error_type, error_message = "Нет источников", NO_SOURCES_MESSAGE
+            else:
+                error_type, error_message = type(e).__name__, str(e)
             return RunResult(
                 success=False,
                 status=RunStatus.FAILED,
-                error_type="Нет подтем" if no_subtopics else type(e).__name__,
-                error_message=NO_SUBTOPICS_MESSAGE if no_subtopics else str(e),
+                error_type=error_type,
+                error_message=error_message,
                 duration_s=time.time() - start_time
             )
         except (BackendDisconnected, BackendStalled, asyncio.TimeoutError) as e:

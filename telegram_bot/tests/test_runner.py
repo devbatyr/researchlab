@@ -546,3 +546,24 @@ async def test_mp11_runner_writes_quality_context_from_the_numbered_trace_contex
     assert ctx["type_share"]["docs"] > 0 and ctx["type_share"]["blog"] > 0
     assert ctx["dropped"] == {"old_versions": 2, "per_source_limit": 1, "budget": 0}
     assert '  context: {"sources": 3' in res.report_content  # in the YAML frontmatter too
+
+
+async def test_r22_no_sources_error_fails_the_run_with_a_short_user_message(tmp_path):
+    """R-2.2: the core's `no_sources` error (search limit / search error) ends the run as failed, no report."""
+    from app.domain.models import ResearchRequest, RunStatus
+    from app.services.gptr_client import BackendError
+
+    class MockGPTRClient:
+        async def run(self, payload, on_event):
+            raise BackendError("no_sources: the research found no sources (432x12)")
+
+    runner = ResearchRunner(settings=Settings(telegram_bot_token="test", outputs_dir=str(tmp_path)), gptr_client=MockGPTRClient())
+    req = ResearchRequest(user_id=13, chat_id=13, status_msg_id=13, query="q", run_id="run_nosrc", profile_id="systems")
+
+    async def _noop(x):
+        pass
+
+    res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
+    assert res.success is False and res.status == RunStatus.FAILED
+    assert res.error_message == "Поиск не дал источников (лимит или ошибка поиска). Повторите позже."
+    assert "432" not in res.error_message and res.report_content in (None, "")

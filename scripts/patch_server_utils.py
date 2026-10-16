@@ -1740,7 +1740,7 @@ apply(res_path, "patch_18b_two_pass_search",
         # MP-12: pinned and aspect queries go through the primary domains of the profile first, then without a limit
         pass_results = []
         for search_pass in passes_for(query, self.researcher.headers, query_domains):
-            pass_urls, pass_requests = [], 0
+            pass_urls, pass_requests, pass_errors = [], 0, []
             # Iterate through all retrievers
             for retriever_class in self.researcher.retrievers:
                 # Instantiate the retriever with the sub-query
@@ -1751,11 +1751,13 @@ apply(res_path, "patch_18b_two_pass_search",
                     retriever.search, max_results=self.researcher.cfg.max_search_results_per_query
                 )
                 pass_requests += 1
+                if getattr(retriever, "last_error", None):  # R-2.2: the cause of a failed request (432, 429, 401, 5xx ...)
+                    pass_errors.append(retriever.last_error)
 
                 # Collect new URLs from search results
                 pass_urls.extend(url.get("href") for url in search_results)
             pass_results.append({"name": search_pass["name"], "include_domains": len(search_pass["include"]),
-                                 "tavily_requests": pass_requests, "urls": pass_urls})
+                                 "tavily_requests": pass_requests, "urls": pass_urls, "errors": pass_errors})
 
         # deny domains are dropped before anything is scraped; the counts go to trace.json
         finished = finish_search(query, pass_results, self.researcher.headers)
@@ -1794,11 +1796,17 @@ apply(su_path, "patch_18d_search_stats_branch",
                                                              "urls_after_deny": 0, "by_pass": {}}
             entry = data['search_stats']
             ss['queries'].append(entry)
+            ss.setdefault('errors', {})
             for p in entry.get('passes', []):
                 ss['tavily_requests'] += p.get('tavily_requests', 0)
-                bp = ss['by_pass'].setdefault(p.get('name'), {"requests": 0, "urls": 0})
+                bp = ss['by_pass'].setdefault(p.get('name'), {"requests": 0, "urls": 0, "not_primary": 0})
                 bp['requests'] += p.get('tavily_requests', 0)
                 bp['urls'] += p.get('urls', 0)
+                bp['not_primary'] = bp.get('not_primary', 0) + p.get('not_primary', 0)
+            for err in entry.get('errors', []):
+                key = str(err.get('status') or err.get('kind'))
+                ss['errors'][key] = ss['errors'].get(key, 0) + 1
+            self._researchlab_search_errors = ss['errors']
             if entry.get('kind') != 'plan':
                 ss['urls_before_deny'] += entry.get('urls_before_deny', 0)
                 ss['urls_after_deny'] += entry.get('urls_after_deny', 0)
@@ -1817,6 +1825,72 @@ apply(qp_path, "patch_18e_aspect_subqueries",
 
     if len(sub_queries) < 3:
         target_q = parent_query or query or ""
+""")
+
+# 19. Wave 2 phase 3 (R-2.2): the cause of a failed Tavily request in the trace, `no_sources` instead of a report without sources,
+#     a subtopic without sources is skipped.
+tv_path = "/usr/src/app/gpt_researcher/retrievers/tavily/tavily_search.py"
+apply(tv_path, "patch_19a_tavily_last_error",
+      """        except Exception as e:
+            print(f"Error: {e}. Failed fetching sources. Resulting in empty response.")
+            search_response = []
+        return search_response""",
+      """        except Exception as e:
+            print(f"Error: {e}. Failed fetching sources. Resulting in empty response.")
+            search_response = []
+            from ...researchlab_search import classify_search_error
+            self.last_error = classify_search_error(e)  # None for an empty answer; {status, kind} for 432 / 429 / 401 / 5xx / timeouts
+        return search_response""")
+
+br_path = "/usr/src/app/backend/report_type/basic_report/basic_report.py"
+apply(br_path, "patch_19b_basic_no_sources",
+      """        await researcher.conduct_research()
+        report = await researcher.write_report()""",
+      """        await researcher.conduct_research()
+        from gpt_researcher.researchlab_search import has_sources, stop_no_sources
+        if not has_sources(researcher.context):  # nothing found: stop before a report is written from nothing
+            await stop_no_sources(self.websocket)
+        report = await researcher.write_report()""")
+
+apply(dr_path, "patch_19c_detailed_initial_no_sources",
+      """        await self.gpt_researcher.conduct_research()
+        self.global_context = self.gpt_researcher.context""",
+      """        await self.gpt_researcher.conduct_research()
+        from gpt_researcher.researchlab_search import has_sources, stop_no_sources
+        if not has_sources(self.gpt_researcher.context):
+            await stop_no_sources(self.websocket)
+        self.global_context = self.gpt_researcher.context""")
+
+apply(dr_path, "patch_19d_subtopic_without_sources_is_skipped",
+      """        await subtopic_assistant.conduct_research()
+""",
+      """        await subtopic_assistant.conduct_research()
+        from gpt_researcher.researchlab_search import has_sources
+        if not has_sources(subtopic_assistant.context):
+            # no sources for this subtopic: it is skipped (and listed in trace.json), not written from the model's memory
+            if self.websocket:
+                try:
+                    await self.websocket.send_json({"subtopics_skipped": {"subtopic": current_subtopic_task, "reason": "no_sources"}})
+                except Exception:
+                    pass
+            return {"topic": subtopic, "report": ""}
+""")
+
+apply(dr_path, "patch_19e_all_subtopics_skipped",
+      """        return subtopic_reports, subtopics_report_body""",
+      """        if subtopics and not subtopic_reports:
+            from gpt_researcher.researchlab_search import stop_no_sources
+            await stop_no_sources(self.websocket)
+        return subtopic_reports, subtopics_report_body""")
+
+apply(su_path, "patch_19f_subtopics_skipped_branch",
+      """        elif 'search_stats' in data:
+""",
+      """        elif 'subtopics_skipped' in data:
+            skipped = log_data['content'].get('subtopics_skipped') or []
+            skipped.append(data['subtopics_skipped'])
+            log_data['content']['subtopics_skipped'] = skipped
+        elif 'search_stats' in data:
 """)
 
 print("All patches successfully processed.")
