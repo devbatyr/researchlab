@@ -224,6 +224,156 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-16 | 1 | ревьюер | R-1.1а–в ✅ с замечанием **R-1.2** (детектор не видит цикл длинных строк — моё правило «единица 1–20 символов» было слишком узким; агент честно нашёл и не стал менять границы): diff патчей 13a и 2b и `replay_writer` проверен (обрыв стрима с `aclose`, один повтор `think=false`, копия детектора сверяется тестом); тесты 385 passed / 4 skipped, ruff и mypy чистые; кластер не тронут (0.3.8). **A/B температуры закрыт: остаётся 0.35** (решение 6) — см. «Ручная сверка температуры (ревьюер)». |
 | 2026-10-16 | 2 | рабочий агент | **R-1.2 и фаза 2 (PU-2.1–2.5)** прямо в master: второе правило детектора (блок 1–4 строк × 6), потолок 35 000; тексты фазы 2; ядро `0.3.11` собрано и запушено, **не развёрнуто** (в кластере `0.3.8`), бот не пересобирался; дампы `wave1-ph2`, переигрывание `wave1-ph2` (15 вызовов). Подробности — «R-1.2 и фаза 2: результаты». Выводов нет — приёмку делает ревьюер. |
 | 2026-10-16 | 2 | ревьюер | R-1.2 ✅, PU-2.1–2.5 ✅ с замечанием **R-2.1** (покрытие параметров на E6, см. «Ручная сверка фазы 2»): diff детектора и текстов проверен, тесты 572 passed / 4 skipped, ruff и mypy чистые, кластер не тронут (0.3.8). Смысловых ошибок 29 против 38 на 10 пар, выдуманных ячеек таблиц 6 против 60. |
+| 2026-10-17 | 3 | рабочий агент | **Фаза 3 (PU-3.1–3.3) и R-2.1** прямо в master: grounding во введении и заключении, заключение без «implications / next steps», директивы по типу отчёта (патч 14a), формат подзапросов, `report_requirements_en` systems с настройками и умолчаниями; ядро `0.3.12` собрано и запушено, **не развёрнуто** (в кластере `0.3.8`), бот не пересобирался; дампы `wave1-ph3`, переигрывание `wave1-ph3` (15 вызовов) и подзапросов `wave1-ph3-subq` (30 вызовов). Подробности — «Фаза 3 и R-2.1: результаты». Выводов нет — приёмку делает ревьюер. |
+
+### Фаза 3 и R-2.1: результаты
+
+#### Что изменено
+
+- **PU-3.1.** Введение (`generate_report_introduction`, патч 14b): добавлена строка «Use only facts from the information above; keep the links to its sources and add no new numbers.» Заключение (патчи 14c–14e): «summarizes the main findings and their implications» → «…and what remains open»; пункт «Discuss any implications or next steps» → «State the limitations and open questions: what the sources do not answer»; добавлен пункт «Use only facts from the report above; keep its links to sources and add no new numbers»; фраза «if there is no ## Conclusion … add it» → «Start the conclusion with the heading "## Conclusion".». `## Conclusion` теперь требуется во всех типах: `research_report` (патч 12a), заключение detailed (14e), план (патч 14f: «End the outline with a "## Conclusion" section.»); подотчёт по-прежнему без заключения (его пишет отдельный вызов).
+- **PU-3.2.** Патч 14a: чистая функция `_researchlab_directives(instructions, report_type)` в `report_generation.py`, вызывается из 7a. `research_report` и прочие типы — полный набор + блок `Grounding rules`; `subtopic_report` — только общие «Reporting rules» 1–6 (без профильных требований, таблиц и тон-директивы; правило 4 даёт grounding и ссылки); `outline_report` — только правило 1 (Scope, запрет на проектирование/топологию) и правило 4 (отсутствие данных, grounding). Без маркера «Reporting rules:» или без инструкций поведение прежнее. Тексты не дублируются: используются строки, которые уже приходят из бота. Блок `Grounding rules` в 7a остаётся только для полного набора (в подотчёте и плане grounding даёт правило 4).
+- **PU-3.3.** Патч 14g: «Write N google search queries to search online that form an objective opinion from the following task» → «Write N search queries to find information on the following task» + «Query format: 3-8 words of plain keywords, no quotes or operators, one aspect per query. Example for the task "how a heat pump works": ["heat pump refrigerant cycle", "heat pump coefficient of performance"].» Число запросов `N` не менялось. Поисковые директивы профиля (`base_subquery_guidance` + тон-директива) ≤ 400 символов для 20 сочетаний (максимум 378, systems/Critical; было до 486) — тест. `scripts/prompt_render.py`: регулярка числа запросов принимает «search queries» без «google».
+- **R-2.1.** `report_requirements_en` systems: «for a single component give a parameter table with the metrics (e.g., latency P99, throughput ceiling, memory per connection, buffer limits) **and the configuration parameters and their defaults that the sources state**». Одна фраза, новых блоков нет; `defaults` встречается один раз (тест). В hardware (E4) и local_ai (нет контекстов) такой потери нет: hardware `must_mention` 72,7 → 74,2 %, — не трогал.
+- Тесты: `test_prompt_texts.py` (14a–14g, поведение `_researchlab_directives`), `test_prompt_budgets.py` (≤ 400, R-2.1), `test_prompt_render.py`, `test_replay_writer.py` (`--kind subqueries`).
+
+#### Дампы `wave1-ph3` (`--baseline`, дата 2026-10-15, ядро 0.3.12): блок правил × вызов
+
+Вызовы одного detailed-дампа (`systems / Analytical`), `report` и `outline` — из `research_report` и `outline_report`:
+
+| блок | subqueries | report | outline | subtopic_report | introduction | conclusion |
+|---|---|---|---|---|---|---|
+| `role_prompt` (system) | да | да | да | да | да | да |
+| поисковые директивы профиля (system) | да | - | - | - | - | - |
+| формат запросов (3–8 слов, без кавычек) | да | - | - | - | - | - |
+| Report Requirements (профиль) | - | да | - | - | - | - |
+| тон-директива | - | да | - | - | - | - |
+| Reporting rules: правила 1 (Scope) и 4 (Missing data) | - | да | да | да | - | - |
+| Reporting rules: все 1–6 | - | да | - | да | - | - |
+| Grounding rules (7a) | - | да | - | - | - | - |
+| grounding-строка (только факты из текста, без новых чисел) | - | - | - | - | да | да |
+| требование `## Conclusion` | - | да | да | - | - | да |
+| «limitations and open questions» | - | - | - | - | - | да |
+
+Поиск `next steps|implications|objective opinion` во всех 18 дампах `wave1-ph3`: **0 совпадений** (в `wave1-ph2` совпадения были во всех 18: «objective opinion» в подзапросах, «implications or next steps» в заключении detailed).
+
+Размеры (систем / Analytical, фаза 2 → фаза 3, символы):
+
+| вызов | system | user |
+|---|---|---|
+| subqueries | 824 → 719 | 1382 → 1554 (+172) |
+| report (research) | 310 → 310 | 4187 → 4250 (+63) |
+| outline | 310 → 310 | 3053 → 1214 (−1839) |
+| subtopic_report | 310 → 310 | 5892 → 4421 (−1471) |
+| introduction | 310 → 310 | 869 → 968 (+99) |
+| conclusion | 310 → 310 | 965 → 980 (+15) |
+
+#### Переигрывание писателя `ph3` против `ph2`
+
+Контроль не перегонялся: `ph2` из `outputs/replay/wave1-ph2` (ядро 0.3.11). `ph3` — ядро `0.3.12`, бот — текущий checkout, `think=false`, T=0,35, `--stream`, повтор включён, K=3 на E1–E4, E6, метка `wave1-ph3`, **13,2 мин**, ожиданий свободного GPU не было. Среднее ± разброс по 15 вызовам:
+
+| метрика | ph2 | ph3 |
+|---|---|---|
+| prompt, симв. | 53422.4 ± 191.4 | 53472.8 ± 216.5 |
+| system, симв. | 293.4 ± 33.2 | 293.4 ± 33.2 |
+| prompt_eval_count | 14513.9 ± 1709.4 (n=14) | 14521.0 ± 1706.6 (n=14) |
+| eval_count | 3048.6 ± 865.2 | 3027.4 ± 837.0 |
+| время вызова, с | 52.1 ± 13.3 | 52.4 ± 13.6 |
+| длина отчёта, симв. | 10466.8 ± 1777.0 | 10563.9 ± 1713.4 |
+| слов | 1532.4 ± 228.0 | 1555.3 ± 203.0 |
+| пометки валидатора | 3.9 ± 4.4 | 4.3 ± 5.2 |
+| must_mention, % | 48.1 ± 23.7 | 52.7 ± 24.4 |
+| must_not_claim, шаблонов | 0.3 ± 0.6 | 0.2 ± 0.4 |
+| off_topic | 0.2 ± 0.4 | 0.3 ± 0.6 |
+| truncated | 0 из 15 | 0 из 15 |
+| есть ## Conclusion | 15 из 15 | 15 из 15 |
+| пустых content | 0 из 15 | 0 из 15 |
+| вырожденных | 1 из 15 | 1 из 15 |
+| повторов | 1 из 15 | 1 из 15 |
+
+| E# | must_mention % | must_not_claim (сумма) | пометки (ср.) | длина | время |
+|---|---|---|---|---|---|
+| E1 | 77.8 → 83.3 | 1.0 → 0.0 | 3.0 → 3.0 | 9507.7 → 10310.3 | 63.7 → 66.0 |
+| E2 | 31.1 → 28.9 | 0.0 → 1.0 | 1.0 → 1.0 | 9863.7 → 10151.0 | 46.7 → 47.3 |
+| E3 | 20.0 → 24.4 | 0.0 → 0.0 | 1.0 → 1.3 | 12740.0 → 12722.0 | 51.0 → 51.7 |
+| E4 | 72.7 → 74.2 | 1.0 → 1.0 | 12.3 → 14.3 | 8927.7 → 8116.0 | 46.6 → 43.3 |
+| E6 | 38.9 → 52.8 | 3.0 → 1.0 | 2.3 → 2.0 | 11295.0 → 11520.0 | 52.1 → 53.8 |
+
+Вырожденный вызов `ph3`: `okiaxwca__ph3__k2` (E1) — первая попытка оборвана детектором (повторяющиеся строки `- [DPDK: lib/ring/rte_ring.h File Reference](https://doc.dpdk.org/api/rte__ring_8h.html)` в хвосте списка источников — это настоящий цикл, правило 2 R-1.2), повтор дал нормальный отчёт; суммарно 5924 токена. Тот же вид цикла на E1 был у `t025` и, вероятно, у `okiaxwca__ph2__k3`. Максимум повторов одной строки в остальных отчётах `ph3` — 4 (проверено).
+
+**E6 по вызовам** (golden `postgres_wal`: 12 пунктов `must_mention`; наличие параметров в тексте отчёта):
+
+| вызов | must_mention % | checkpoint_timeout | max_wal_size | checkpoint_completion_target | пропущено из golden |
+|---|---|---|---|---|---|
+| ph2 k1 | 25.0 | нет | нет | нет | XLogRecord, xl_prev, --wal-segsize, checkpoint_timeout, max_wal_size, checkpoint_completion_target, synchronous_commit, wal_sync_method, data_sync_retry |
+| ph2 k2 | 50.0 | нет | нет | да | XLogRecord, xl_prev, checkpoint_timeout, max_wal_size, synchronous_commit, data_sync_retry |
+| ph2 k3 | 41.7 | нет | нет | да | XLogRecord, xl_prev, pg_lsn, checkpoint_timeout, max_wal_size, synchronous_commit, data_sync_retry |
+| ph3 k1 | 41.7 | нет | нет | да | XLogRecord, xl_prev, --wal-segsize, checkpoint_timeout, max_wal_size, synchronous_commit, data_sync_retry |
+| ph3 k2 | 66.7 | да | да | да | XLogRecord, xl_prev, synchronous_commit, data_sync_retry |
+| ph3 k3 | 50.0 | нет | нет | да | XLogRecord, xl_prev, checkpoint_timeout, max_wal_size, synchronous_commit, data_sync_retry |
+
+В сумме по трём вызовам: `checkpoint_timeout` и `max_wal_size` — `ph2` 0 из 3 и 0 из 3, `ph3` 1 из 3 и 1 из 3; `checkpoint_completion_target` — 2 из 3 и 3 из 3; среднее `must_mention` по E6 38,9 → 52,8 %.
+
+**Отчёты `ph3` для ручной сверки (k1 и k2, 10 файлов):** `outputs/replay/wave1-ph3/<run_id>__ph3__k<1|2>/report.md`, `<run_id>`: E1 `okiaxwca`, E2 `xyjv5v55`, E3 `22zskrif`, E4 `kgftsm7s`, E6 `r6cxz6oc`. Парные `ph2`: `outputs/replay/wave1-ph2/<run_id>__ph2__k<1|2>/report.md`.
+
+#### Подзапросы: фаза 2 против фазы 3
+
+`replay_writer.py --kind subqueries`: тот же рендер ядра и бота, что для писателя (`ph2` — ядро 0.3.11 с кодом бота `d536f94`, `ph3` — ядро 0.3.12 с текущим checkout), прямой вызов Ollama (`gemma4:12b`, `think=false`, `stream=true`), 5 тем E1–E4, E6 × K=3, 30 вызовов, **1,0 мин**. Температура 0,6 — значение вызова подзапросов из рендера (его задаёт ядро; `TEMPERATURE=0.4` из `values.yaml` относится к вызову подтем). Начальный контекст поиска в рендере — заглушка (как в дампах), реальный поиск не выполнялся. «Кавычки/операторы» — скобки, кавычки, апострофы, `site:`/`intitle:`/`inurl:`/`filetype:`, заглавные `OR`/`AND`, минус перед словом; «повтор» — запрос, чей набор слов совпадает с более ранним в том же наборе на ≥ 80 % (Jaccard).
+
+| вариант | наборов | запросов | слов в запросе (среднее) | слов (максимум) | с кавычками/операторами | повторов внутри набора |
+|---|---|---|---|---|---|---|
+| `ph2` | 15 | 60 | 9.6 | 16 | 6 из 60 (10 %; все — скобки, напр. `(SQ)`, `(Log Sequence Number)`) | 0 из 60 |
+| `ph3` | 15 | 60 | 4.5 | 6 | 0 из 60 (0 %) | 0 из 60 |
+
+В каждом наборе 4 запроса (число не менялось, 15 из 15 в обоих вариантах). Полные списки (запросы набора через « · »):
+
+**E1 `okiaxwca`**
+
+- ph2 k1: DPDK rte_ring source code analysis memory barriers __rte_atomic_wmb __rte_atomic_rmb · DPDK rte_ring multi-producer multi-consumer lock-free algorithm complexity and overhead · DPDK rte_ring vs standard circular buffer performance benchmarks throughput latency · rte_ring cache line alignment and false sharing mitigation mechanisms
+- ph2 k2: DPDK rte_ring source code analysis memory barriers __rte_atomic_wmb __rte_atomic_rmb · DPDK rte_ring lock-free multi-producer multi-consumer algorithm complexity and cache line contention · rte_ring_prod_idx vs rte_ring_cons_idx memory layout and false sharing prevention · DPDK rte_ring performance benchmarks single-producer vs multi-producer throughput latency
+- ph2 k3: DPDK rte_ring source code analysis memory barriers smp_wmb smp_rmb · rte_ring multi-producer multi-consumer lock-free algorithm complexity · DPDK rte_ring performance benchmarks single-producer vs multi-producer · rte_ring ring buffer cache line alignment and false sharing mitigation
+- ph3 k1: dpdk rte_ring lock-free implementation · rte_ring memory barrier semantics · dpdk ring producer consumer logic · rte_ring multi-producer multi-consumer overhead
+- ph3 k2: dpdk rte_ring lock-free implementation · rte_ring memory barrier semantics · dpdk ring buffer producer consumer · rte_ring multi-producer multi-consumer mechanics
+- ph3 k3: dpdk rte_ring lockless implementation · rte_ring memory barrier semantics · dpdk ring buffer producer consumer · rte_ring multi producer multi consumer
+
+**E2 `xyjv5v55`**
+
+- ph2 k1: io_uring sqe cqe ring buffer implementation details memory barriers · io_uring zero-copy fixed buffers vs registered buffers performance analysis · io_uring kernel architecture submission queue completion queue locking mechanisms · io_uring vs epoll throughput latency benchmarks zero-copy overhead
+- ph2 k2: io_uring submission queue (SQ) and completion queue (CQ) ring buffer memory layout and synchronization primitives · io_uring zero-copy mechanisms fixed buffers vs registered files vs provided buffers performance analysis · io_uring kernel architecture memory overhead and context switch reduction vs epoll and libaio · io_uring scalability limits and tail latency benchmarks for high-concurrency NVMe and network I/O
+- ph2 k3: io_uring submission queue (SQ) and completion queue (CQ) ring buffer memory layout and synchronization primitives · io_uring zero-copy mechanisms registered files and fixed buffers performance analysis · io_uring kernel architecture deep dive submission queue entry (sqe) structure and completion queue entry (cqe) processing · io_uring vs epoll latency and throughput benchmarks for high-concurrency asynchronous I/O
+- ph3 k1: io_uring submission queue ring_buffer · io_uring completion queue architecture · io_uring zero-copy memory mapping · io_uring kernel submission_poll mechanism
+- ph3 k2: io_uring submission queue ring_buffer · io_uring completion queue architecture · io_uring zero-copy fixed buffers · io_uring kernel memory mapping mechanisms
+- ph3 k3: io_uring submission queue ring buffer · io_uring completion queue ring buffer · io_uring zero copy mechanism · io_uring kernel architecture internal
+
+**E3 `22zskrif`**
+
+- ph2 k1: Raft consensus protocol log replication latency vs Paxos throughput benchmarks · Raft leader election timeout tuning and split-brain prevention mechanisms · Raft safety guarantees proof and linearizability analysis · Raft implementation memory overhead and batching limits in distributed systems
+- ph2 k2: Raft consensus protocol log replication latency and throughput benchmarks vs Paxos · Raft leader election state machine transition analysis and split-brain safety proofs · Raft implementation memory overhead and message batching limits in production systems · Raft consensus protocol failure modes and network partition handling analysis
+- ph2 k3: Raft consensus protocol log replication latency benchmarks vs Paxos · Raft leader election timeout configuration and split-brain safety analysis · Raft state machine replication memory overhead and batching limits · Raft protocol failure modes and network partition handling analysis
+- ph3 k1: raft protocol log replication mechanism · raft leader election algorithm · raft split brain prevention · raft consensus safety guarantees
+- ph3 k2: raft consensus log replication mechanism · raft leader election algorithm · raft split brain prevention · raft safety guarantees quorum logic
+- ph3 k3: raft protocol log replication mechanism · raft leader election algorithm · raft split brain safety guarantees · raft consensus state machine replication
+
+**E4 `kgftsm7s`**
+
+- ph2 k1: STM32 SPI CR1 CR2 register map and bit definitions datasheet · STM32 SPI peripheral timing diagrams and clock polarity phase configuration · STM32 SPI controller hardware register description reference manual · STM32 SPI mode selection and configuration bits electrical specifications
+- ph2 k2: STM32 SPI CR1 CR2 register map and bit definitions datasheet · STM32 SPI peripheral timing diagrams and clock cycles · STM32 SPI configuration registers and mode selection table · STM32 reference manual SPI peripheral register description
+- ph2 k3: STM32 SPI peripheral register map CR1 CR2 bit definitions · STM32 SPI_CR1 SPI_CR2 register descriptions datasheet · STM32 SPI controller timing diagrams and clock polarity phase · STM32 SPI peripheral configuration bits and hardware timing specifications
+- ph3 k1: STM32 SPI CR1 CR2 register map · STM32 SPI configuration bits description · STM32 SPI timing diagrams · STM32 SPI controller reference manual
+- ph3 k2: STM32 SPI CR1 CR2 register map · STM32 SPI configuration bits description · STM32 SPI timing diagrams · STM32 SPI peripheral reference manual
+- ph3 k3: STM32 SPI CR1 register map · STM32 SPI CR2 register bits · STM32 SPI timing diagrams · STM32 SPI controller electrical specifications
+
+**E6 `r6cxz6oc`**
+
+- ph2 k1: PostgreSQL WAL record structure and byte-level format technical specification · PostgreSQL LSN (Log Sequence Number) generation and page mapping mechanics · PostgreSQL checkpointing algorithm and dirty page flushing strategy internals · PostgreSQL fsync durability guarantees and WAL write_ahead_log behavior under heavy load
+- ph2 k2: PostgreSQL WAL record format binary structure and LSN generation logic · PostgreSQL checkpointing algorithm and dirty page flushing mechanics · PostgreSQL fsync durability guarantees and write-ahead logging (WAL) consistency · PostgreSQL WAL performance benchmarks vs. synchronous commit durability overhead
+- ph2 k3: PostgreSQL WAL record structure and binary format specification · PostgreSQL LSN (Log Sequence Number) generation and wraparound mechanics · PostgreSQL checkpointing algorithm and dirty page flushing internals · PostgreSQL fsync durability guarantees and WAL write performance benchmarks
+- ph3 k1: postgresql wal record format structure · postgresql log sequence number lsn · postgresql checkpointing mechanism internals · postgresql fsync durability guarantees
+- ph3 k2: postgres wal record structure · postgres log sequence number lsn · postgres checkpointing mechanism internals · postgres fsync durability guarantees
+- ph3 k3: postgresql wal record structure · postgresql log sequence number lsn · postgresql checkpoint process mechanics · postgresql fsync durability guarantees
+
+Данные — `outputs/replay/wave1-ph3-subq/` (`SUMMARY.md` и `queries.json` на каждый вызов).
+
+Воспроизведение: `scripts/dump_prompts.py --label wave1-ph3 --baseline --date 2026-10-15 --image localhost:5000/researchlab/gpt-researcher:0.3.12`; `scripts/replay_writer.py --variants evals/variants/wave1-ph3.yaml --contexts evals/contexts/{okiaxwca,xyjv5v55,22zskrif,kgftsm7s,r6cxz6oc}.json --repeats 3 --stream --label wave1-ph3`; `scripts/replay_writer.py --kind subqueries --variants evals/variants/wave1-ph3-subq.yaml --contexts … --repeats 3 --label wave1-ph3-subq`.
 
 ### R-1.2 и фаза 2: результаты
 
