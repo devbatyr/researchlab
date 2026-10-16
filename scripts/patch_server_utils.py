@@ -628,11 +628,14 @@ rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3
     _max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
     if isinstance(context, str) and len(context) > _max_ctx_chars:
         context = context[:_max_ctx_chars]
+    # MP-32: target length follows the size of the context that is really sent (local documents: the document text)
+    _ctx_chars = len(context) if isinstance(context, str) else sum(len(str(c)) for c in (context or []))
+    _total_words = _researchlab_total_words(_ctx_chars)
 
     if report_type == "subtopic_report":
-        content = f"{generate_prompt(query, existing_headers, relevant_written_contents, main_topic, context, report_format=cfg.report_format, tone=tone, total_words=cfg.total_words, language=cfg.language)}"
+        content = f"{generate_prompt(query, existing_headers, relevant_written_contents, main_topic, context, report_format=cfg.report_format, tone=tone, total_words=_total_words, language=cfg.language)}"
     else:
-        content = f"{generate_prompt(query, context, report_source, report_format=cfg.report_format, tone=tone, total_words=cfg.total_words, language=cfg.language)}"
+        content = f"{generate_prompt(query, context, report_source, report_format=cfg.report_format, tone=tone, total_words=_total_words, language=cfg.language)}"
 
     instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
     _closed_domain = (
@@ -1125,6 +1128,17 @@ apply(prompts_path, "patch_12d_outline_prompt_length",
       ' f" The research report should be detailed, informative, in-depth, and a minimum of {total_words} words."\n',
       ' f" The research report should be detailed, informative and in-depth, with a target of about {total_words} words; do not pad it."\n',
       add_marker=False)
+
+# 12e. MP-32: total_words from the budgeted context size (helper used by patch 7a)
+rg_old_12e = "logger = get_formatted_logger()"
+rg_new_12e = '''logger = get_formatted_logger()
+
+
+def _researchlab_total_words(context_chars: int) -> int:
+    # MP-32: clamp(context_chars / 15, 700, 2500); a context of 37500+ chars keeps the old 2500
+    return int(min(2500, max(700, context_chars / 15)))'''
+apply(rg_path, "patch_12e_total_words_helper", rg_old_12e, rg_new_12e)
+
 
 print("All patches successfully processed.")
 
