@@ -276,6 +276,7 @@ class _FakeChatOllama:
 
     def __init__(self, replies, core):
         self.replies, self.calls, self.core = list(replies), [], core
+        self.stream_completed: list[bool] = []
 
     def _next(self, kwargs):
         self.calls.append({**kwargs, "_retry": self.core._RETRY_REASON.get()})
@@ -286,8 +287,21 @@ class _FakeChatOllama:
 
     async def astream(self, messages, **kwargs):
         text = self._next(kwargs)
-        for part in ([text] if text else [""]):
-            yield SimpleNamespace(content=part)
+        done = False
+        try:
+            for i in range(0, max(len(text), 1), 100):  # 100-char chunks, like a real token stream
+                yield SimpleNamespace(content=text[i:i + 100])
+            done = True
+        finally:
+            self.stream_completed.append(done)  # False: the consumer dropped the stream early
+
+
+def _detector_code() -> str:
+    tree = ast.parse((ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "base_new_13a":
+            return ast.literal_eval(node.value).rsplit("def _check_pkg", 1)[0]
+    raise AssertionError("patch 13a not found in scripts/patch_server_utils.py")
 
 
 @pytest.fixture(scope="module")
@@ -306,6 +320,7 @@ def provider(core):
     saved = sys.modules.get("langchain_ollama")
     sys.modules["langchain_ollama"] = stub
     ns = {"os": _os, "_RETRY_REASON": core._RETRY_REASON}
+    exec(compile(_detector_code(), "patch_13a", "exec"), ns)  # degenerate_cut, _DEGEN_HARD_CAP (patch 13a)
     exec(compile("class P:\n    def __init__(self, llm):\n        self.llm = llm\n        self.sent = []\n"
                  "    async def _send_output(self, text, ws):\n        self.sent.append(text)\n" + code, "patch_2b", "exec"), ns)
     yield ns["P"]
@@ -372,3 +387,65 @@ def test_2b_retries_only_once_and_not_on_normal_content(provider, core, stream):
     normal = _P(provider, core, ["fine"])
     asyncio.run(normal.get_chat_response([], stream))
     assert len(normal.llm.calls) == 1
+
+
+# ---- core: patch 2b degenerate-loop guard (R-1.1) -----------------------------------------------------------------
+
+LOOP = "gfd" * 400  # 1200 chars of one repeated unit
+GOOD = "## Heading\n\nA normal paragraph about the ring buffer. " * 8
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_2b_degenerate_answer_is_cut_and_repeated_once_with_think_false(provider, core, monkeypatch, stream):
+    monkeypatch.setenv("OLLAMA_THINK", "true")
+    p = _P(provider, core, [GOOD + LOOP, "clean answer"])
+    assert asyncio.run(p.get_chat_response([], stream, websocket=object() if stream else None)) == "clean answer"
+    first, second = p.llm.calls
+    assert (first["think"], first["_retry"]) == (True, None)
+    assert (second["think"], second["_retry"]) == (False, "degenerate_loop")
+    assert core._RETRY_REASON.get() is None
+    if stream:
+        assert p.llm.stream_completed == [False]  # the loop was dropped mid-stream, the generation is stopped
+        assert p.sent[-1] == "clean answer" and not any("gfd" * 20 in x for x in p.sent)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_2b_both_attempts_degenerate_returns_the_longer_cleaned_text(provider, core, stream, caplog):
+    short_first, longer_second = "Short start. ", "A longer and still useful beginning of the report. "
+    p = _P(provider, core, [short_first + LOOP, longer_second + LOOP])
+    with caplog.at_level("WARNING", logger="gpt_researcher"):
+        out = asyncio.run(p.get_chat_response([], stream))
+    assert out.startswith("A longer") and "gfd" * 5 not in out
+    assert any("degenerate too" in r.message for r in caplog.records)
+    assert len(p.llm.calls) == 2  # never a third call
+
+    p = _P(provider, core, [longer_second + LOOP, short_first + LOOP])
+    assert asyncio.run(p.get_chat_response([], stream)).startswith("A longer")  # the first one is longer: keep it
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_2b_normal_answers_are_never_cut_or_repeated(provider, core, stream):
+    table = "| Parameter | A | B |\n|---|---|---|\n" + "".join(f"| row {i} | N/A | N/A |\n" for i in range(200))
+    text = GOOD + table + "=" * 80 + "\n```\n" + "nop\n" * 100 + "```\n"
+    p = _P(provider, core, [text])
+    assert asyncio.run(p.get_chat_response([], stream)) == text
+    assert len(p.llm.calls) == 1
+
+
+def test_2b_stream_hard_cap_stops_an_endless_answer(provider, core):
+    endless = " ".join(f"w{i}" for i in range(20000))  # > 60000 chars, no short repeated unit
+    assert len(endless) > 60000
+    p = _P(provider, core, [endless, "clean"])
+    assert asyncio.run(p.get_chat_response([], True)) == "clean"
+    assert p.llm.stream_completed == [False]
+
+
+def test_2b_degenerate_retry_trace_record_has_its_reason(core):
+    h = _handler(core)
+    token = core._RETRY_REASON.set("degenerate_loop")
+    try:
+        h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": False})
+    finally:
+        core._RETRY_REASON.reset(token)
+    h.on_llm_end(_llm_end("ok", {"eval_count": 9}))
+    assert h.records[0]["retry_reason"] == "degenerate_loop" and h.records[0]["think"] is False

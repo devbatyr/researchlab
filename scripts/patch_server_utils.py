@@ -109,17 +109,30 @@ base_new_2b = """    def _is_ollama(self):
             llm = getattr(llm, "bound", None)
         return False
 
-    async def _retry_empty(self, messages):
+    async def _retry_once(self, messages, reason):
+        # one repeat with think=False (same temperature), recorded as its own llm_calls entry with retry_reason=reason
         import logging
         logging.getLogger("gpt_researcher").warning(
-            "Ollama returned empty content. Retrying once with think=False..."
+            "Ollama answer needs a repeat (%s). Retrying once with think=False...", reason
         )
-        token = _RETRY_REASON.set("empty_content")
+        token = _RETRY_REASON.set(reason)
         try:
             out = await self.llm.ainvoke(messages, think=False)
         finally:
             _RETRY_REASON.reset(token)
         return out.content if isinstance(out.content, str) else ""
+
+    def _after_degenerate(self, first, retry):
+        # first: cleaned text of the degenerate attempt; retry: raw text of the repeat
+        cut = degenerate_cut(retry)
+        if cut is None:
+            return retry
+        import logging
+        logging.getLogger("gpt_researcher").warning(
+            "Ollama repeat is degenerate too; returning the longer of the two cleaned texts"
+        )
+        cleaned = retry[:cut].rstrip()
+        return cleaned if len(cleaned) >= len(first) else first
 
     async def get_chat_response(self, messages, stream, websocket=None):
         is_ollama = self._is_ollama()
@@ -131,8 +144,14 @@ base_new_2b = """    def _is_ollama(self):
         if not stream:
             output = await self.llm.ainvoke(messages, **call_kwargs)
             content = output.content
-            if is_ollama and isinstance(content, str) and not content.strip():
-                content = await self._retry_empty(messages)
+            if is_ollama and isinstance(content, str):
+                if not content.strip():
+                    content = await self._retry_once(messages, "empty_content")
+                else:
+                    cut = degenerate_cut(content)
+                    if cut is not None:
+                        first = content[:cut].rstrip()
+                        content = self._after_degenerate(first, await self._retry_once(messages, "degenerate_loop"))
             return content
         else:
             return await self.stream_response(messages, websocket, call_kwargs=call_kwargs)
@@ -141,22 +160,49 @@ base_new_2b = """    def _is_ollama(self):
         paragraph = ""
         response = ""
         call_kwargs = call_kwargs or {}
+        is_ollama = self._is_ollama()
+        degenerate_at = None
+        checked = 0
 
-        async for chunk in self.llm.astream(messages, **call_kwargs):
-            content = chunk.content
-            if content is not None:
-                response += content
-                paragraph += content
-                if "\\n" in paragraph:
-                    await self._send_output(paragraph, websocket)
-                    paragraph = ""
+        stream = self.llm.astream(messages, **call_kwargs)
+        try:
+            async for chunk in stream:
+                content = chunk.content
+                if content is not None:
+                    response += content
+                    paragraph += content
+                    if is_ollama:
+                        if len(response) > _DEGEN_HARD_CAP:
+                            degenerate_at = _DEGEN_HARD_CAP
+                            break
+                        if len(response) - checked >= 200:
+                            checked = len(response)
+                            tail_from = max(0, len(response) - 4000)
+                            cut = degenerate_cut(response[tail_from:])
+                            if cut is not None:
+                                degenerate_at = tail_from + cut
+                                break
+                    if "\\n" in paragraph:
+                        await self._send_output(paragraph, websocket)
+                        paragraph = ""
+        finally:
+            if degenerate_at is not None and hasattr(stream, "aclose"):
+                await stream.aclose()  # stop the generation on the Ollama side
+
+        if degenerate_at is not None:
+            # degenerate tail: drop it, repeat once; the unsent paragraph belongs to the dropped tail
+            first = response[:degenerate_at].rstrip()
+            response = self._after_degenerate(first, await self._retry_once(messages, "degenerate_loop"))
+            if response and websocket:
+                await self._send_output(response, websocket)
+            return response
 
         if paragraph:
             await self._send_output(paragraph, websocket)
 
         # Empty content (reasoning ate the output): one retry with think=False, recorded as its own llm_calls entry
-        if not response.strip() and self._is_ollama():
-            response = await self._retry_empty(messages)
+        if not response.strip() and is_ollama:
+            response = await self._retry_once(messages, "empty_content")
             if response and websocket:
                 await self._send_output(response, websocket)
 
@@ -1139,6 +1185,35 @@ def _researchlab_total_words(context_chars: int) -> int:
     return int(min(2500, max(700, context_chars / 15)))'''
 apply(rg_path, "patch_12e_total_words_helper", rg_old_12e, rg_new_12e)
 
+
+# 13. R-1.1: degenerate-loop detector used by patch 2b (pure function, mirrored in scripts/replay_writer.py)
+base_old_13a = "def _check_pkg(pkg: str) -> None:"
+base_new_13a = r'''import re
+
+_DEGEN_HARD_CAP = 60000
+_DEGEN_RE = re.compile(r"(.{1,20}?)\1+", re.S)
+
+
+def degenerate_cut(text, min_span=500, min_span_multiline=2000, hard_cap=_DEGEN_HARD_CAP):
+    """Position where a degenerate tail starts, or None.
+
+    Degenerate: one short unit (1-20 chars) repeated back to back over >= min_span chars (>= min_span_multiline if the
+    unit contains a newline, so repeated code or table rows do not trip it); or an answer longer than hard_cap.
+    """
+    for m in _DEGEN_RE.finditer(text):
+        unit = m.group(1)
+        if not unit.strip():
+            continue
+        need = min_span_multiline if "\n" in unit else min_span
+        if m.end() - m.start() >= need:
+            return m.start()
+    if len(text) > hard_cap:
+        return hard_cap
+    return None
+
+
+def _check_pkg(pkg: str) -> None:'''
+apply(base_path, "patch_13a_degenerate_detector", base_old_13a, base_new_13a)
 
 print("All patches successfully processed.")
 
