@@ -1517,5 +1517,172 @@ apply(dr_path, "patch_16b_no_subtopics_error",
         return all_subtopics
 """)
 
+# 17. Wave 2 (MP-11, MP-21): the writer context is built by gpt_researcher/researchlab_context.py - source metadata in the chunk
+#     headers (Tier / Type / Version), the newest version of a document only, a fixed order (tier, newer version, URL), at most
+#     MAX_CHUNKS_PER_SOURCE chunks per URL, repeated paragraphs and identical chunks once, the budget filled with whole chunks.
+#     Where the context was assembled before: skills/researcher.py `_search_relevant_source_urls` shuffles the new URLs
+#     (random.shuffle, left as it is: it only changes the scraping order), `_get_context_by_web_search` joins the compressed
+#     sub-query contexts with " " (the first chunk of every sub-query after the first starts with a space), and the budget was
+#     `context[:_max_ctx_chars]` in actions/report_generation.py (patches 7a: generate_report, 7b: write_report_introduction).
+import shutil
+
+CORE_EXT_DIR = os.environ.get("CORE_EXT_DIR", "/tmp/core_ext")
+pkg_dir = "/usr/src/app/gpt_researcher"
+
+
+def install_file(src: str, dst: str, patch_id: str) -> None:
+    if not os.path.exists(src):
+        sys.exit(f"FATAL: patch {patch_id}: source {src} not found.")
+    if os.path.exists(dst) and open(src, "rb").read() == open(dst, "rb").read():
+        print(f"[{patch_id}] Already applied to {dst}.")
+        return
+    shutil.copyfile(src, dst)
+    print(f"[{patch_id}] Successfully installed {dst}.")
+
+
+install_file(f"{CORE_EXT_DIR}/researchlab_source_meta.py", f"{pkg_dir}/researchlab_source_meta.py", "patch_17a_source_meta_module")
+install_file(f"{CORE_EXT_DIR}/researchlab_context.py", f"{pkg_dir}/researchlab_context.py", "patch_17a_context_module")
+
+apply(rg_path, "patch_17b_build_helper",
+      '    return _RESEARCHLAB_CHECKLIST if report_type == "research_report" else ""\n',
+      '    return _RESEARCHLAB_CHECKLIST if report_type == "research_report" else ""\n\n\n'
+      '''def _researchlab_build(context, headers, registry, budget, label, kind):
+    """MP-11 / MP-21: see researchlab_context.build_context; profile tiers come from headers["source_tiers"]."""
+    from ..researchlab_context import build_context
+    tiers = headers.get("source_tiers") if isinstance(headers, dict) else None
+    try:
+        k = int(os.environ.get("MAX_CHUNKS_PER_SOURCE", 4))
+    except ValueError:
+        k = 4
+    return build_context(context, tiers, registry, budget, k, label, kind)
+''', add_marker=False)
+
+apply(rg_path, "patch_17c_report_context_build",
+      """    if isinstance(context, str) and len(context) > _max_ctx_chars:
+        context = context[:_max_ctx_chars]
+    # MP-32: target length follows the size of the context that is really sent (local documents: the document text)
+    _ctx_chars = len(context) if isinstance(context, str) else sum(len(str(c)) for c in (context or []))
+    _total_words = _researchlab_total_words(_ctx_chars)
+
+    # MP-20: sources get run-wide numbers [1..n] (first appearance); the model sees `[n] Source: <url>` headers
+    _src_registry = _researchlab_registry(websocket)
+    _numbered_ctx = _researchlab_number_sources(context, _src_registry)
+""",
+      """    # MP-11 / MP-21: metadata headers, newest version, fixed order, K per source, dedup, whole-chunk budget;
+    # MP-20: sources get run-wide numbers [1..n] (first appearance); the model sees `[n] Source: <url> | Tier: ...` headers
+    _src_registry = _researchlab_registry(websocket)
+    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, report_type)
+    context = _built["text"]
+    # MP-32: target length follows the size of the context that is really sent (local documents: the document text)
+    _ctx_chars = len(context) if isinstance(context, str) else sum(len(str(c)) for c in (context or []))
+    _total_words = _researchlab_total_words(_ctx_chars)
+    _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
+""")
+
+apply(rg_path, "patch_17d_report_stats_send",
+      """            await websocket.send_json({"context": context})
+            if _src_registry:
+                await websocket.send_json({"source_map": _researchlab_source_map(_src_registry)})
+        except Exception:
+            pass
+    try:
+        report = await create_chat_completion(""",
+      """            await websocket.send_json({"context": context})
+            if _src_registry:
+                await websocket.send_json({"source_map": _researchlab_source_map(_src_registry)})
+            if _built.get("stats"):
+                await websocket.send_json({"context_stats": _built["stats"], "dropped_old_versions": _built["dropped_old_versions"]})
+        except Exception:
+            pass
+    try:
+        report = await create_chat_completion(""")
+
+apply(rg_path, "patch_17e_intro_signature",
+      """async def write_report_introduction(
+    query: str,
+    context: str,
+    agent_role_prompt: str,
+    config: Config,
+    websocket=None,
+    cost_callback: callable = None
+) -> str:""",
+      """async def write_report_introduction(
+    query: str,
+    context: str,
+    agent_role_prompt: str,
+    config: Config,
+    websocket=None,
+    cost_callback: callable = None,
+    headers=None,
+) -> str:""")
+
+apply(rg_path, "patch_17f_intro_context_build",
+      """    if isinstance(context, str) and len(context) > _max_ctx_chars:
+        context = context[:_max_ctx_chars]
+    _src_registry = _researchlab_registry(websocket)
+    _numbered_ctx = _researchlab_number_sources(context, _src_registry)
+    if websocket and hasattr(websocket, "send_json"):
+        try:
+            await websocket.send_json({"context": context})
+            if _src_registry:
+                await websocket.send_json({"source_map": _researchlab_source_map(_src_registry)})
+        except Exception:
+            pass""",
+      """    _src_registry = _researchlab_registry(websocket)
+    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, "introduction")
+    context = _built["text"]
+    _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
+    if websocket and hasattr(websocket, "send_json"):
+        try:
+            await websocket.send_json({"context": context})
+            if _src_registry:
+                await websocket.send_json({"source_map": _researchlab_source_map(_src_registry)})
+            if _built.get("stats"):
+                await websocket.send_json({"context_stats": _built["stats"], "dropped_old_versions": _built["dropped_old_versions"]})
+        except Exception:
+            pass""")
+
+apply(writer_path, "patch_17g_intro_headers",
+      """            context=self.researcher.context,
+            agent_role_prompt=self.researcher.cfg.agent_role or self.researcher.role,
+            config=self.researcher.cfg,
+            websocket=self.researcher.websocket,
+            cost_callback=self.researcher.add_costs,
+        )
+
+        if self.researcher.verbose:
+            await stream_output(
+                "logs",
+                "introduction_written",""",
+      """            context=self.researcher.context,
+            agent_role_prompt=self.researcher.cfg.agent_role or self.researcher.role,
+            config=self.researcher.cfg,
+            websocket=self.researcher.websocket,
+            cost_callback=self.researcher.add_costs,
+            headers=self.researcher.headers,
+        )
+
+        if self.researcher.verbose:
+            await stream_output(
+                "logs",
+                "introduction_written",""")
+
+apply(su_path, "patch_17h_context_stats_branch",
+      """        elif 'source_map' in data:
+            log_data['content']['source_map'] = data['source_map']
+""",
+      """        elif 'context_stats' in data:
+            # one entry per context handed to the writer (label = query or subtopic, kind = report type)
+            stats = log_data['content'].get('context_stats') or []
+            stats.append(data['context_stats'])
+            log_data['content']['context_stats'] = stats
+            dropped = log_data['content'].get('dropped_old_versions') or []
+            for item in data.get('dropped_old_versions') or []:
+                dropped.append({**item, "context": data['context_stats'].get('label')})
+            log_data['content']['dropped_old_versions'] = dropped
+        elif 'source_map' in data:
+            log_data['content']['source_map'] = data['source_map']
+""")
+
 print("All patches successfully processed.")
 

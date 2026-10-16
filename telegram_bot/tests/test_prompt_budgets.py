@@ -30,10 +30,14 @@ def _patch_literal(name: str) -> str:
 
 
 @pytest.mark.parametrize("tone", VALID_TONES)
-def test_pu21_universal_rules_fit_1200_chars_in_six_numbered_rules(tone):
+def test_pu21_universal_rules_fit_1200_chars_in_seven_numbered_rules(tone):
     rules = build_universal_rules(tone=tone)
     assert len(rules) <= 1200
-    assert re.findall(r"(?m)^(\d)\. ", rules) == list("123456")
+    assert re.findall(r"(?m)^(\d)\. ", rules) == list("1234567")
+    assert rules.endswith(
+        "7. Prefer the newest version of a document; name the version when a fact depends on it. "
+        "Mailing-list/RFC proposals are not merged APIs \u2014 say so if you cite them."
+    )  # MP-11, verbatim
     assert not CAPS.search(rules.replace("LaTeX", "")), CAPS.search(rules)
 
 

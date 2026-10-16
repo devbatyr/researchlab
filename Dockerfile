@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir \
 
 # Fix File name too long error for non-ASCII/Cyrillic queries (max 255 bytes on ext4)
 COPY scripts/patch_server_utils.py /tmp/patch_server_utils.py
-RUN python /tmp/patch_server_utils.py && rm -f /tmp/patch_server_utils.py
+COPY scripts/core_ext/ /tmp/core_ext/
+RUN python /tmp/patch_server_utils.py && rm -rf /tmp/patch_server_utils.py /tmp/core_ext
 
 # Clean up upstream default .env file so default keys/settings do not interfere
 RUN rm -f /usr/src/app/.env

@@ -84,6 +84,12 @@ class ResearchRequest:
             "agent_role_prompt": profile.get("role_prompt", ""),
             "subquery_guidance": profile.get("subquery_guidance", ""),
             "report_instructions": profile.get("report_instructions", ""),
+            # MP-11 / MP-21: the core decides tier / type / version of every source by these domain lists
+            "source_tiers": {
+                "primary_domains": list(profile.get("primary_domains") or []),
+                "secondary_domains": list(profile.get("secondary_domains") or []),
+                "deny_domains": list(profile.get("deny_domains") or []),
+            },
         }
         # Rule C6: Deterministic reference manual subqueries for Hardware profile
         if profile.get("id", self.profile_id) == "hardware":

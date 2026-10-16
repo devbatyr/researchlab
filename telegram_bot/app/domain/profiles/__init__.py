@@ -68,7 +68,7 @@ def _load_raw_profiles() -> Dict[str, Dict[str, Any]]:
 
 
 def build_universal_rules(language: str = "english", tone: str = "Analytical") -> str:
-    """Reporting rules common to all profiles (PU-2.1: <= 1200 chars, six numbered rules, no caps-lock)."""
+    """Reporting rules common to all profiles (PU-2.1: <= 1200 chars, numbered rules, no caps-lock; rule 7 is MP-11)."""
     is_obj = (tone.lower() == "objective")
     is_exp = (tone.lower() == "explanatory")
 
@@ -99,6 +99,8 @@ def build_universal_rules(language: str = "english", tone: str = "Analytical") -
         "come from the sources with a [n] reference. Describe risks and failures only if the sources document them.",
         style,
         "6. Math: write equations in LaTeX ($formula$ and $$formula$$).",
+        "7. Prefer the newest version of a document; name the version when a fact depends on it. "
+        "Mailing-list/RFC proposals are not merged APIs \u2014 say so if you cite them.",
     ]
     return "\n".join(rules)
 

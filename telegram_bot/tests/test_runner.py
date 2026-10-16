@@ -491,3 +491,15 @@ async def test_r51_other_backend_errors_keep_their_text(tmp_path):
 
     res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
     assert (res.status, res.error_type, res.error_message) == (RunStatus.FAILED, "BackendError", "Model context exceeded")
+
+
+def test_mp11_payload_carries_the_profile_domain_lists_for_the_core():
+    from app.domain.models import ResearchRequest
+    from app.domain.profiles import get_profile
+
+    req = ResearchRequest(user_id=1, chat_id=1, status_msg_id=1, query="DPDK rte_ring", profile_id="systems", report_type="research_report")
+    tiers = req.to_gptr_payload(get_profile("systems"), "english")["headers"]["source_tiers"]
+    assert "doc.dpdk.org" in tiers["primary_domains"] and "lwn.net" in tiers["secondary_domains"]
+    assert "youtube.com" in tiers["deny_domains"]
+    general = req.to_gptr_payload(get_profile("general"), "english")["headers"]["source_tiers"]
+    assert general["primary_domains"] == [] and general["deny_domains"] == tiers["deny_domains"]
