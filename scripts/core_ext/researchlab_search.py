@@ -70,6 +70,15 @@ def has_sources(context: Any) -> bool:
 def no_sources_message(websocket: Any = None) -> str:
     errors = getattr(websocket, "_researchlab_search_errors", None) or {}
     detail = ", ".join(f"{k}x{v}" for k, v in sorted(errors.items())) if errors else "no search errors recorded"
+    try:  # a replay that asked for something the recording does not have
+        try:
+            from .researchlab_cache import misses
+        except ImportError:
+            from researchlab_cache import misses
+        if misses():
+            detail += "; search cache misses: " + ", ".join(misses()[:5])
+    except Exception:
+        pass
     return f"no_sources: the research found no sources ({detail})"
 
 

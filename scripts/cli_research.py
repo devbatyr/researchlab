@@ -33,6 +33,7 @@ def parse_args():
     parser.add_argument("--profile", "-p", default="systems", help="Profile (systems, hardware, etc.)")
     parser.add_argument("--mode", "-m", default="research_report", help="Report type (research_report, detailed_report, outline_report)")
     parser.add_argument("--tone", "-t", default="Objective", help="Tone (Objective, Analytical, etc.)")
+    parser.add_argument("--replay", default="", help="SEARCH_CACHE=replay: run_id of the recording in outputs/search_cache/ to replay")
     parser.add_argument("--label", "-l", default="", help="Model label for tracking (e.g. qwen3:14b)")
     return parser.parse_args()
 
@@ -100,6 +101,7 @@ async def run_cli() -> None:
         tone=tone,
         report_source="web",
         run_id=run_id,
+        search_replay=args.replay or None,
     )
 
     print(f"🆔 run_id: {run_id}")

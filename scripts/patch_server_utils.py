@@ -1893,5 +1893,68 @@ apply(su_path, "patch_19f_subtopics_skipped_branch",
         elif 'search_stats' in data:
 """)
 
+# 21. Wave 2 (§11): SEARCH_CACHE=off|record|replay - the search answers, the planner's sub-queries, the subtopics and the downloaded
+#     pages of a live run are stored in outputs/search_cache/<run_id>/ and read back in a replay (no Tavily, no web), see researchlab_cache.py.
+install_file(f"{CORE_EXT_DIR}/researchlab_cache.py", f"{pkg_dir}/researchlab_cache.py", "patch_21a_cache_module")
+
+apply(tv_path, "patch_21b_tavily_cache",
+      """            self.last_error = classify_search_error(e)  # None for an empty answer; {status, kind} for 432 / 429 / 401 / 5xx / timeouts
+        return search_response""",
+      """            self.last_error = classify_search_error(e)  # None for an empty answer; {status, kind} for 432 / 429 / 401 / 5xx / timeouts
+        return search_response
+
+
+from ...researchlab_cache import wrap_tavily_search  # SEARCH_CACHE: record / replay of the answers
+TavilySearch.search = wrap_tavily_search(TavilySearch.search)""", add_marker=False)
+
+apply(qp_path, "patch_21c_subqueries_cache",
+      """async def plan_research_outline(
+    query: str,""",
+      """from ..researchlab_cache import wrap_subqueries as _cache_subqueries  # SEARCH_CACHE: the planner's sub-queries
+
+
+@_cache_subqueries
+async def plan_research_outline(
+    query: str,""")
+
+apply(llm_path, "patch_21d_subtopics_cache",
+      """@_llm_kind("subtopics")
+async def construct_subtopics(""",
+      """from ..researchlab_cache import wrap_subtopics as _wrap_subtopics_cache
+
+
+def _cache_subtopics(fn):
+    return _wrap_subtopics_cache(fn, Subtopics)  # SEARCH_CACHE: the subtopics of a detailed report
+
+
+@_cache_subtopics
+@_llm_kind("subtopics")
+async def construct_subtopics(""")
+
+sc_path = "/usr/src/app/gpt_researcher/scraper/scraper.py"
+apply(sc_path, "patch_21e_scraper_session_cache",
+      """        self.session.headers.update({"User-Agent": user_agent})
+""",
+      """        self.session.headers.update({"User-Agent": user_agent})
+        from ..researchlab_cache import wrap_session
+        self.session = wrap_session(self.session)  # SEARCH_CACHE: record / replay of the raw pages
+""")
+apply(sc_path, "patch_21f_scraper_extract_cache",
+      """        return scraper_class""",
+      """        return scraper_class
+
+
+from ..researchlab_cache import wrap_extract  # SEARCH_CACHE: results of the scrapers that do not use the session
+Scraper.extract_data_from_url = wrap_extract(Scraper.extract_data_from_url)""", add_marker=False)
+
+wm_path = "/usr/src/app/backend/server/websocket_manager.py"
+apply(wm_path, "patch_21g_start_run",
+      """    logs_handler = CustomLogsHandler(websocket, task)
+""",
+      """    logs_handler = CustomLogsHandler(websocket, task)
+    from gpt_researcher.researchlab_cache import start_run
+    await start_run(headers, task, websocket)  # SEARCH_CACHE: choose the recording (record / replay) for this run
+""")
+
 print("All patches successfully processed.")
 

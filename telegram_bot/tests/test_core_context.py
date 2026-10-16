@@ -189,7 +189,7 @@ def test_identical_chunks_once_and_repeated_paragraphs_cut_from_the_second_copy(
     r = build(
         chunk("https://man7.org/a", body=f"{line}\nunique line one of a with enough characters to count as a paragraph.\n" + "k" * 60),
         chunk("https://man7.org/a", body=f"{line}\nunique line one of a with enough characters to count as a paragraph.\n" + "k" * 60),
-        chunk("https://man7.org/b", body=f"  {line.upper()}  \nsecond page has its own text that is long enough to be kept as is."),
+        chunk("https://man7.org/b", body=f"  {line.upper()}  \nsecond page has its own text that is long enough to be kept as is, and then some more words to pass the empty-chunk rule."),
     )
     assert r["stats"]["dropped"]["duplicate_chunks"] == 1
     assert r["text"].lower().count(line.lower()) == 1

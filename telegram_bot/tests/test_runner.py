@@ -567,3 +567,15 @@ async def test_r22_no_sources_error_fails_the_run_with_a_short_user_message(tmp_
     assert res.success is False and res.status == RunStatus.FAILED
     assert res.error_message == "Поиск не дал источников (лимит или ошибка поиска). Повторите позже."
     assert "432" not in res.error_message and res.report_content in (None, "")
+
+
+def test_search_cache_fields_reach_the_core_payload():
+    from app.domain.models import ResearchRequest
+    from app.domain.profiles import get_profile
+
+    live = ResearchRequest(user_id=1, chat_id=1, status_msg_id=1, query="Raft: log replication", run_id="abc12345")
+    h = live.to_gptr_payload(get_profile("systems"), "english")["headers"]
+    assert h["run_id"] == "abc12345" and "search_replay" not in h
+    replay = ResearchRequest(user_id=1, chat_id=1, status_msg_id=1, query="Raft: log replication", run_id="new00001", search_replay="abc12345")
+    h = replay.to_gptr_payload(get_profile("systems"), "english")["headers"]
+    assert h["run_id"] == "new00001" and h["search_replay"] == "abc12345"

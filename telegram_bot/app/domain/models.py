@@ -76,6 +76,7 @@ class ResearchRequest:
     tone: str = "Analytical"
     report_source: str = "web"
     run_id: Optional[str] = None
+    search_replay: Optional[str] = None  # SEARCH_CACHE=replay: the run id of the recording to replay (development tool)
 
     def to_gptr_payload(self, profile: Dict[str, Any], language: str) -> Dict[str, Any]:
         headers: Dict[str, Any] = {
@@ -85,6 +86,7 @@ class ResearchRequest:
             "agent_role_prompt": profile.get("role_prompt", ""),
             "subquery_guidance": profile.get("subquery_guidance", ""),
             "report_instructions": profile.get("report_instructions", ""),
+            "run_id": self.run_id,  # SEARCH_CACHE=record names the recording after the run
             # MP-11 / MP-21: the core decides tier / type / version of every source by these domain lists
             "source_tiers": {
                 "primary_domains": list(profile.get("primary_domains") or []),
@@ -92,6 +94,8 @@ class ResearchRequest:
                 "deny_domains": list(profile.get("deny_domains") or []),
             },
         }
+        if self.search_replay:
+            headers["search_replay"] = self.search_replay
         # MP-13: aspects of a `<component>: a, b and c` topic go first as queries of their own (all profiles);
         # Rule C6: the hardware profile adds one short pinned query: the component tokens and `reference manual`
         aspects = parse_aspects(self.query)

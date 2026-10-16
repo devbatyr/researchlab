@@ -166,6 +166,7 @@ config:
   maxIterations: "6"
   maxSearchResultsPerQuery: "5"
   maxChunksPerSource: "4"
+  searchCache: "off"  # off | record | replay (development tool, see plans/03 section 11)
   similarityThreshold: "0.35"
   curateSources: "false"
   temperature: "0.4"
