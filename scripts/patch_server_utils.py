@@ -1734,7 +1734,7 @@ apply(res_path, "patch_18b_two_pass_search",
         new_search_urls = await self._get_new_urls(new_search_urls)
 """,
       """        from ..researchlab_search import passes_for, finish_search
-        from ..researchlab_cache import urls_replay
+        from ..researchlab_cache import urls_replay, mode as _cache_mode
         if query_domains is None:
             query_domains = []
 
@@ -1756,7 +1756,7 @@ apply(res_path, "patch_18b_two_pass_search",
                 search_results = await asyncio.to_thread(
                     retriever.search, max_results=self.researcher.cfg.max_search_results_per_query
                 )
-                pass_requests += 1
+                pass_requests += 0 if _cache_mode() == "replay" else 1  # a replayed answer is not a Tavily request
                 if getattr(retriever, "last_error", None):  # R-2.2: the cause of a failed request (432, 429, 401, 5xx ...)
                     pass_errors.append(retriever.last_error)
 
@@ -1782,13 +1782,15 @@ apply(res_path, "patch_18c_plan_search_stats",
       """        self.logger.info(f"Initial search results obtained: {len(search_results)} results")
 """,
       """        self.logger.info(f"Initial search results obtained: {len(search_results)} results")
+        from ..researchlab_cache import mode as _cache_mode
         _ws = self.researcher.websocket
         if _ws and hasattr(_ws, "send_json"):
             try:  # the planning search is one more Tavily request: it belongs to the count
                 await _ws.send_json({"search_stats": {"query": query, "kind": "plan", "denied": [], "urls_before_deny": len(search_results),
                                                       "urls_after_deny": len(search_results),
                                                       "passes": [{"name": "plan", "include_domains": len(query_domains or []),
-                                                                  "tavily_requests": 1, "urls": len(search_results)}]}})
+                                                                  "tavily_requests": 0 if _cache_mode() == "replay" else 1,
+                                                                  "urls": len(search_results)}]}})
             except Exception:
                 pass
 """)
