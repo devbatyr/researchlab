@@ -57,3 +57,5 @@ tones:
     when_en: Selecting between technologies A and B.
     search_directive: "Target comparisons of the component in the task with its alternatives: throughput and latency benchmarks, memory overhead, trade-offs."
     report_directive_en: "Analysis of trade-offs: compare the metrics that the sources state (throughput, latency, memory and CPU overhead) and weigh them against operational and debugging complexity."
+primary_domains: [kernel.org, man7.org, doc.dpdk.org, postgresql.org, raft.github.io, docs.rs]
+secondary_domains: [lwn.net, github.com, readthedocs.io, readthedocs.org]

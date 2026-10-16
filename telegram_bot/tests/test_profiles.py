@@ -233,3 +233,55 @@ def test_pr06_hardware_failure_modes_are_not_typical_and_documented_only_via_the
         inst = get_profile("hardware", tone=tone)["report_instructions"]
         assert "typical" not in inst.lower()
         assert "Describe risks and failures only if the sources document them." in inst  # PR-11: stated once
+
+
+# ---- wave 2, PW-0.1: domain tiers and the deny list -------------------------------------------------------------------
+
+from app.domain.profiles import get_profile as _get_profile, load_deny_domains  # noqa: E402
+from app.domain.source_meta import host_matches  # noqa: E402
+
+SYSTEMS = _get_profile("systems")
+HARDWARE = _get_profile("hardware")
+LOCAL_AI = _get_profile("local_ai")
+DD = _get_profile("due_diligence")
+GENERAL = _get_profile("general")
+
+
+
+def test_profiles_carry_tiers_as_in_mp12():
+    assert HARDWARE["primary_domains"] == ["st.com", "espressif.com", "ti.com", "nxp.com", "infineon.com", "microchip.com", "nordicsemi.com"]
+    assert {"github.com", "readthedocs.io"} <= set(HARDWARE["secondary_domains"])
+    assert {"kernel.org", "man7.org", "doc.dpdk.org", "postgresql.org", "raft.github.io", "docs.rs"} <= set(SYSTEMS["primary_domains"])
+    assert {"lwn.net", "github.com"} <= set(SYSTEMS["secondary_domains"])
+    assert LOCAL_AI["primary_domains"] == ["arxiv.org", "huggingface.co"]
+    assert LOCAL_AI["secondary_domains"] == ["github.com"]
+    assert DD["primary_domains"] == [] and GENERAL["primary_domains"] == [] and GENERAL["secondary_domains"] == []
+
+
+def test_deny_list_is_shared_and_loaded_from_its_own_file():
+    deny = load_deny_domains()
+    assert {"otvertka.kz", "chipdip.ru", "youtube.com", "pinterest.*", "facebook.com"} <= set(deny)
+    for p in (SYSTEMS, HARDWARE, LOCAL_AI, DD, GENERAL):
+        assert p["deny_domains"] == deny
+    from app.domain.profiles import PROFILE_ORDER, get_all_profiles
+
+    assert [p["id"] for p in get_all_profiles()] == list(PROFILE_ORDER)  # deny_domains.yaml is not a profile
+
+
+@pytest.mark.parametrize("host,pattern,expected", [
+    ("docs.kernel.org", "kernel.org", True),
+    ("kernel.org", "kernel.org", True),
+    ("lore.kernel.org", "docs.kernel.org", False),
+    ("notkernel.org", "kernel.org", False),
+    ("foo.readthedocs.io", "readthedocs.io", True),
+    ("pinterest.com", "pinterest.*", True),
+    ("pinterest.co.uk", "pinterest.*", True),
+    ("de.pinterest.com", "pinterest.*", True),
+    ("pinterest.example.org.evil", "pinterest.*", False),
+    ("mypinterest.com", "pinterest.*", False),
+    ("", "kernel.org", False),
+])
+def test_host_matching_covers_subdomains_and_wildcard_suffix(host, pattern, expected):
+    assert host_matches(host, pattern) is expected
+
+

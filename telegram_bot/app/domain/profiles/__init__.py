@@ -20,6 +20,22 @@ PROFILE_ORDER = ("systems", "hardware", "local_ai", "due_diligence", "general")
 
 _PROFILES_DIR = Path(__file__).parent
 _RAW_PROFILES: Dict[str, Dict[str, Any]] = {}
+_DENY_FILE = "deny_domains.yaml"  # not a profile: a list shared by all profiles
+_DENY_DOMAINS: List[str] = []
+
+
+def load_deny_domains() -> List[str]:
+    """Shared stop list (MP-12): shops, aggregators, video, social networks. Entries: host, or "name.*" for any suffix."""
+    global _DENY_DOMAINS
+    if _DENY_DOMAINS:
+        return list(_DENY_DOMAINS)
+    with open(_PROFILES_DIR / _DENY_FILE, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    domains = data.get("deny_domains") if isinstance(data, dict) else None
+    if not isinstance(domains, list) or not all(isinstance(d, str) and d.strip() for d in domains):
+        raise RuntimeError(f"Invalid {_DENY_FILE}: expected a non-empty list under 'deny_domains'")
+    _DENY_DOMAINS = [d.strip().lower() for d in domains]
+    return list(_DENY_DOMAINS)
 
 
 def _load_raw_profiles() -> Dict[str, Dict[str, Any]]:
@@ -28,7 +44,7 @@ def _load_raw_profiles() -> Dict[str, Dict[str, Any]]:
         return _RAW_PROFILES
 
     profiles: Dict[str, Dict[str, Any]] = {}
-    yaml_files = glob(str(_PROFILES_DIR / "*.yaml"))
+    yaml_files = [f for f in glob(str(_PROFILES_DIR / "*.yaml")) if Path(f).name != _DENY_FILE]
     if not yaml_files:
         raise RuntimeError(f"No profile YAML files found in {_PROFILES_DIR}")
 
@@ -157,6 +173,9 @@ def get_profile(
             "report_directive": tone_report_dir,
         },
         "tones": tones_map,
+        "primary_domains": list(base.get("primary_domains") or []),
+        "secondary_domains": list(base.get("secondary_domains") or []),
+        "deny_domains": load_deny_domains(),
     }
 
 

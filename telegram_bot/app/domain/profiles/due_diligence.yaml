@@ -56,3 +56,5 @@ tones:
     when_en: Financial and technical justification for purchasing.
     search_directive: "Target consumable and spare-part pricing, scheduled maintenance intervals, component lifespans, and labor downtime for the product in the task."
     report_directive_en: "Total Cost of Ownership breakdown: component lifespans, maintenance labor, and consumable costs. Every price states its date, currency, and source; summarize the TCO as a range (conservative to aggressive)."
+primary_domains: []
+secondary_domains: []

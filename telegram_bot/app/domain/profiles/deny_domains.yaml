@@ -1,0 +1,40 @@
+# Domains that never go into the context (MP-12): shops, aggregators and AI summaries, video, social networks.
+# Matching: the host or any of its subdomains; a trailing ".*" matches any public suffix (pinterest.com, pinterest.co.uk).
+# Not a profile: skipped by the profile loader.
+deny_domains:
+  # shops and app stores
+  - otvertka.kz
+  - chipdip.ru
+  - aliexpress.*
+  - amazon.*
+  - ebay.*
+  - ozon.ru
+  - wildberries.ru
+  - alibaba.com
+  - apps.apple.com
+  - play.google.com
+  # aggregators, auto-generated summaries, slide/document dumps, link boards
+  - emergentmind.com
+  - getmulti.ai
+  - slideshare.net
+  - scribd.com
+  - lobste.rs
+  - news.ycombinator.com
+  # mirrors of other sites
+  - netlify.app
+  # video
+  - youtube.com
+  - youtu.be
+  - vimeo.com
+  - rutube.ru
+  - tiktok.com
+  # social networks
+  - x.com
+  - twitter.com
+  - facebook.com
+  - instagram.com
+  - linkedin.com
+  - pinterest.*
+  - vk.com
+  - t.me
+  - threads.net

@@ -55,3 +55,5 @@ tones:
     when_en: Planning inference workloads for specific GPU hardware (12 GB / H200).
     search_directive: "Target memory sizing formulas and throughput benchmarks across context lengths and quantization levels, including offloading costs."
     report_directive_en: "Inference hardware budget: derive VRAM requirements against context length with the formula from the sources and show them as a table (no charts) for the quantization tiers the sources cover."
+primary_domains: [arxiv.org, huggingface.co]
+secondary_domains: [github.com]

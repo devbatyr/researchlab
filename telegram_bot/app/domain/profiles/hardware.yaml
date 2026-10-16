@@ -54,3 +54,5 @@ tones:
     when_en: Designing an energy-efficient battery-powered device.
     search_directive: "Target comparative hardware benchmarks: power consumption in sleep and active modes, DMA versus interrupt overhead, bus throughput, and driver portability."
     report_directive_en: "Comparative analysis of hardware and driver architectures: current consumption, DMA versus interrupt trade-offs, interface throughput, and driver portability."
+primary_domains: [st.com, espressif.com, ti.com, nxp.com, infineon.com, microchip.com, nordicsemi.com]
+secondary_domains: [github.com, readthedocs.io, readthedocs.org]

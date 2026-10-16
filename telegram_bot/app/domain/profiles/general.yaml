@@ -56,3 +56,5 @@ tones:
     search_directive: Target search queries at multi-dimensional trade-offs, comparative benchmarks, empirical case studies,
       and quantitative evaluations.
     report_directive_en: "Trade-off analysis: compare the alternatives in a table across the criteria that the sources cover (e.g., throughput, latency, cost, resilience, operational complexity)."
+primary_domains: []
+secondary_domains: []
