@@ -1706,5 +1706,118 @@ apply(su_path, "patch_17h_context_stats_branch",
             log_data['content']['source_map'] = data['source_map']
 """)
 
+# 18. Wave 2 (MP-12 / MP-13): two-pass search through the primary domains for pinned and aspect queries, deny filter before
+#     scraping, search statistics in trace.json (content.search_stats), aspect queries first in the sub-query list.
+install_file(f"{CORE_EXT_DIR}/researchlab_search.py", f"{pkg_dir}/researchlab_search.py", "patch_18a_search_module")
+
+res_path = "/usr/src/app/gpt_researcher/skills/researcher.py"
+apply(res_path, "patch_18b_two_pass_search",
+      """        new_search_urls = []
+        if query_domains is None:
+            query_domains = []
+
+        # Iterate through all retrievers
+        for retriever_class in self.researcher.retrievers:
+            # Instantiate the retriever with the sub-query
+            retriever = retriever_class(query, query_domains=query_domains)
+
+            # Perform the search using the current retriever
+            search_results = await asyncio.to_thread(
+                retriever.search, max_results=self.researcher.cfg.max_search_results_per_query
+            )
+
+            # Collect new URLs from search results
+            search_urls = [url.get("href") for url in search_results]
+            new_search_urls.extend(search_urls)
+
+        # Get unique URLs
+        new_search_urls = await self._get_new_urls(new_search_urls)
+""",
+      """        from ..researchlab_search import passes_for, finish_search
+        if query_domains is None:
+            query_domains = []
+
+        # MP-12: pinned and aspect queries go through the primary domains of the profile first, then without a limit
+        pass_results = []
+        for search_pass in passes_for(query, self.researcher.headers, query_domains):
+            pass_urls, pass_requests = [], 0
+            # Iterate through all retrievers
+            for retriever_class in self.researcher.retrievers:
+                # Instantiate the retriever with the sub-query
+                retriever = retriever_class(query, query_domains=search_pass["include"])
+
+                # Perform the search using the current retriever
+                search_results = await asyncio.to_thread(
+                    retriever.search, max_results=self.researcher.cfg.max_search_results_per_query
+                )
+                pass_requests += 1
+
+                # Collect new URLs from search results
+                pass_urls.extend(url.get("href") for url in search_results)
+            pass_results.append({"name": search_pass["name"], "include_domains": len(search_pass["include"]),
+                                 "tavily_requests": pass_requests, "urls": pass_urls})
+
+        # deny domains are dropped before anything is scraped; the counts go to trace.json
+        finished = finish_search(query, pass_results, self.researcher.headers)
+        _ws = self.researcher.websocket
+        if _ws and hasattr(_ws, "send_json"):
+            try:
+                await _ws.send_json({"search_stats": finished["stats"]})
+            except Exception:
+                pass
+
+        # Get unique URLs
+        new_search_urls = await self._get_new_urls(finished["urls"])
+""")
+
+apply(res_path, "patch_18c_plan_search_stats",
+      """        self.logger.info(f"Initial search results obtained: {len(search_results)} results")
+""",
+      """        self.logger.info(f"Initial search results obtained: {len(search_results)} results")
+        _ws = self.researcher.websocket
+        if _ws and hasattr(_ws, "send_json"):
+            try:  # the planning search is one more Tavily request: it belongs to the count
+                await _ws.send_json({"search_stats": {"query": query, "kind": "plan", "denied": [], "urls_before_deny": len(search_results),
+                                                      "urls_after_deny": len(search_results),
+                                                      "passes": [{"name": "plan", "include_domains": len(query_domains or []),
+                                                                  "tavily_requests": 1, "urls": len(search_results)}]}})
+            except Exception:
+                pass
+""")
+
+apply(su_path, "patch_18d_search_stats_branch",
+      """        elif 'context_stats' in data:
+""",
+      """        elif 'search_stats' in data:
+            # content.search_stats: one entry per search (query, passes, urls before/after deny) and the running totals
+            ss = log_data['content'].get('search_stats') or {"queries": [], "tavily_requests": 0, "urls_before_deny": 0,
+                                                             "urls_after_deny": 0, "by_pass": {}}
+            entry = data['search_stats']
+            ss['queries'].append(entry)
+            for p in entry.get('passes', []):
+                ss['tavily_requests'] += p.get('tavily_requests', 0)
+                bp = ss['by_pass'].setdefault(p.get('name'), {"requests": 0, "urls": 0})
+                bp['requests'] += p.get('tavily_requests', 0)
+                bp['urls'] += p.get('urls', 0)
+            if entry.get('kind') != 'plan':
+                ss['urls_before_deny'] += entry.get('urls_before_deny', 0)
+                ss['urls_after_deny'] += entry.get('urls_after_deny', 0)
+            log_data['content']['search_stats'] = ss
+        elif 'context_stats' in data:
+""")
+
+apply(qp_path, "patch_18e_aspect_subqueries",
+      """    if len(sub_queries) < 3:
+        target_q = parent_query or query or ""
+""",
+      """    # MP-13: the aspects of the topic (parsed by the bot) go first in the main research, not in every subtopic
+    aspects = (headers.get("aspect_subqueries") if headers else None) or []
+    if not parent_query:
+        sub_queries[:0] = [a for a in aspects if isinstance(a, str) and a and a not in sub_queries]
+
+    if len(sub_queries) < 3:
+        target_q = parent_query or query or ""
+""")
+
 print("All patches successfully processed.")
 
