@@ -1,5 +1,6 @@
 # Domains that never go into the context (MP-12): shops, aggregators and AI summaries, video, social networks.
-# Matching: the host or any of its subdomains; a trailing ".*" matches any public suffix (pinterest.com, pinterest.co.uk).
+# Matching: the host or any of its subdomains; "name.*" matches only name.<suffix> and www.name.<suffix> (amazon.de, pinterest.co.uk),
+# not subdomains (docs.aws.amazon.com is allowed).
 # Not a profile: skipped by the profile loader.
 deny_domains:
   # shops and app stores
@@ -21,7 +22,7 @@ deny_domains:
   - lobste.rs
   - news.ycombinator.com
   # mirrors of other sites
-  - netlify.app
+  - dreamy-noether-22777e.netlify.app
   # video
   - youtube.com
   - youtu.be

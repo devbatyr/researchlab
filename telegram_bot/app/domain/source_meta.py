@@ -21,7 +21,8 @@ TYPES = ("docs", "source", "mailing-list", "forum", "blog", "other")
 
 # Versions older than this are an explicit "old marker" (a family has a known cut): the ring watermark API of DPDK was
 # removed in 17.05 (wave 0 review G7), so every DPDK document below 17.x (api-1.7, 16.04) is stale on its own.
-OLD_BEFORE = {"dpdk": 17}
+# PostgreSQL: the supported majors at 2026-10 are 14-18, documentation below 14 is stale (wave 1 errors of E6 came from old values).
+OLD_BEFORE = {"dpdk": 17, "postgresql": 14}
 
 
 # ---- host helpers ----------------------------------------------------------------------------------------------------
@@ -37,12 +38,12 @@ def host_of(url: str) -> str:
 
 
 def host_matches(host: str, pattern: str) -> bool:
-    """The host equals the pattern or is its subdomain; `name.*` matches `name` before any public suffix."""
+    """The host equals the pattern or is its subdomain; `name.*` matches only `name.<suffix>` (and www.), no subdomains."""
     pattern = pattern.strip().lower()
     if not host or not pattern:
         return False
     if pattern.endswith(".*"):
-        return re.search(r"(?:^|\.)" + re.escape(pattern[:-2]) + r"(?:\.[a-z]{2,3}){1,2}$", host) is not None
+        return re.search(r"^(?:www\.)?" + re.escape(pattern[:-2]) + r"(?:\.[a-z]{2,3}){1,2}$", host) is not None
     return host == pattern or host.endswith("." + pattern)
 
 
@@ -225,6 +226,8 @@ def is_old_marker(url: str, ver: Optional[str]) -> bool:
         return False
     if host_matches(host, "dpdk.org") or "dpdk" in host:
         return key[0] < OLD_BEFORE["dpdk"]
+    if host_matches(host, "postgresql.org"):
+        return key[0] < OLD_BEFORE["postgresql"]
     return False
 
 

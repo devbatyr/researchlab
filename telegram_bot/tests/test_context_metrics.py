@@ -84,7 +84,7 @@ def test_stale_versions_are_relative_to_the_same_document_and_explicit_old_marke
         chunk("https://doc.dpdk.org/api/rte__ring_8h.html", "DPDK: rte_ring.h File Reference"),
         chunk("https://www.postgresql.org/docs/8.1/runtime-config-wal.html", "PostgreSQL: Documentation: 8.1: WAL"),
         chunk("https://www.postgresql.org/docs/current/runtime-config-wal.html", "PostgreSQL: Documentation: 18: WAL"),
-        chunk("https://www.postgresql.org/docs/12/other.html", "PostgreSQL: Documentation: 12: Other"),  # alone: not stale
+        chunk("https://www.postgresql.org/docs/16/other.html", "PostgreSQL: Documentation: 16: Other"),  # alone, supported: not stale
         chunk("http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html", "Ring Library 16.04.0 documentation"),  # alone, old marker
     )
     m = analyze(context)

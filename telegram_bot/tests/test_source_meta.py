@@ -108,7 +108,12 @@ def test_version_order_and_old_marker():
     assert is_old_marker("https://doc.dpdk.org/api-1.7/x.html", "1.7") is True
     assert is_old_marker("http://dpdk.readthedocs.org/en/v16.04/x.html", "16.04") is True
     assert is_old_marker("https://doc.dpdk.org/guides-21.02/x.html", "21.02") is False
-    assert is_old_marker("https://www.postgresql.org/docs/8.1/x.html", "8.1") is False  # old only relative to a newer copy
+    assert is_old_marker("https://www.postgresql.org/docs/8.1/x.html", "8.1") is True  # R-0.3: PostgreSQL below 14
+    assert is_old_marker("https://www.postgresql.org/docs/13/x.html", "13") is True
+    assert is_old_marker("https://www.postgresql.org/docs/14/x.html", "14") is False
+    assert is_old_marker("https://www.postgresql.org/docs/18/x.html", "18") is False
+    assert is_old_marker("https://www.postgresql.org/docs/current/x.html", "current") is False
+    assert is_old_marker("https://example.org/docs/8.1/x.html", "8.1") is False
     assert is_old_marker("https://doc.dpdk.org/api/x.html", None) is False
 
 

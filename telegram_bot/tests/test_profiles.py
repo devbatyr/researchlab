@@ -276,7 +276,12 @@ def test_deny_list_is_shared_and_loaded_from_its_own_file():
     ("foo.readthedocs.io", "readthedocs.io", True),
     ("pinterest.com", "pinterest.*", True),
     ("pinterest.co.uk", "pinterest.*", True),
-    ("de.pinterest.com", "pinterest.*", True),
+    ("de.pinterest.com", "pinterest.*", False),
+    ("www.pinterest.com", "pinterest.*", True),
+    ("amazon.de", "amazon.*", True),
+    ("amazon.co.uk", "amazon.*", True),
+    ("aws.amazon.com", "amazon.*", False),
+    ("docs.aws.amazon.com", "amazon.*", False),
     ("pinterest.example.org.evil", "pinterest.*", False),
     ("mypinterest.com", "pinterest.*", False),
     ("", "kernel.org", False),
@@ -285,3 +290,20 @@ def test_host_matching_covers_subdomains_and_wildcard_suffix(host, pattern, expe
     assert host_matches(host, pattern) is expected
 
 
+
+
+def test_wildcard_deny_hits_the_shop_but_not_subdomain_documentation():
+    from app.domain.source_meta import tier
+
+    for url in ("https://www.amazon.de/dp/B0", "https://amazon.com/x", "https://www.pinterest.co.uk/pin/1"):
+        assert tier(url, SYSTEMS) == "deny"
+    for url in ("https://docs.aws.amazon.com/AmazonS3/latest/userguide/", "https://aws.amazon.com/blogs/x/"):
+        assert tier(url, SYSTEMS) != "deny"
+
+
+def test_only_the_dpdk_netlify_mirror_is_denied():
+    from app.domain.source_meta import tier
+
+    assert tier("https://dreamy-noether-22777e.netlify.app/guides/x.html", SYSTEMS) == "deny"
+    assert tier("https://some-project.netlify.app/docs/", SYSTEMS) != "deny"
+    assert "netlify.app" not in load_deny_domains()
