@@ -168,6 +168,7 @@ class RenderResult:
     report_instructions: str
     planned_subqueries: list[str]
     context_chars_in_prompt: int
+    source_map: dict[int, str] = field(default_factory=dict)  # MP-20: n -> url as the core numbered the sources
 
     @property
     def requested_subqueries(self) -> int | None:
@@ -346,6 +347,10 @@ async def render_combo(
     headers = payload["headers"]
     tone = Tone[combo.tone]
     rec = _Recorder()
+    source_registry: dict[str, int] = {}
+    registry_var = getattr(rg_mod, "_SRC_FALLBACK", None)  # absent in cores before 0.3.13
+    if registry_var is not None:
+        registry_var.set(source_registry)
     patches = [
         mock.patch("gpt_researcher.actions.query_processing.create_chat_completion", rec.create_chat_completion),
         mock.patch("gpt_researcher.actions.report_generation.create_chat_completion", rec.create_chat_completion),
@@ -412,6 +417,7 @@ async def render_combo(
         report_instructions=headers.get("report_instructions", ""),
         planned_subqueries=list(planned),
         context_chars_in_prompt=min(len(context), budget),
+        source_map={n: url for url, n in source_registry.items()},
     )
 
 

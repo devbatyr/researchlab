@@ -311,3 +311,54 @@ def test_subqueries_summary_has_rates_per_variant_and_the_lists():
     assert "### E3 r1 / ph2 / k1" in md and "- leader election timeout raft" in md
     assert "| ph2 | 1 | 2 | 3.5 | 4 | 1 из 2 (50 %) | 0 из 2 (0 %) |" in md
     assert "| ph3 | 1 | 2 | 3.5 | 4 | 0 из 2 (0 %) | 0 из 2 (0 %) |" in md
+
+
+# ---- MP-20 in the replay: core numbering + bot postprocessing --------------------------------------------------------
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("The ring is lock-free (Smith, 2023).", 1),
+    ("As shown by Smith et al. and (Brown and Lee, 2021).", 2),
+    ("See [Smith 2023] and [Jones et al., 2019].", 2 + 1),   # two bracket forms + the 'et al.' inside the second
+    ("Smith, J. (2020). A made up paper. https://x.example", 1),
+    ("Cite as [1] and [2][5]; the year 2023 and Version 4.2 are fine; (see section 2023).", 0),
+    ("", 0),
+])
+def test_count_author_year_finds_author_year_citations_and_apa_lines(text, expected):
+    assert rw.count_author_year(text) == expected
+
+
+REPORT = ("# T\n\nThe ring has 16 slots [1]. Producers use CAS [1][2]. Bad one [9].\n\n## Conclusion\n\nDone [2].\n\n"
+          "## References\n\nDoe, J. (2021). Invented. https://nowhere.example\n")
+MAP = {"1": "https://a.example/x", "2": "https://b.example/y", "3": "https://c.example/z"}
+
+
+def test_postprocess_with_a_map_drops_the_model_list_and_builds_references_from_the_map():
+    post = rw.postprocess(REPORT, "ctx", {"context": ["Source: https://a.example/x\nTitle: t\nContent: 16 slots"]}, MAP)
+    final = post["final"]
+    assert final.count("## References") == 1 and "Doe" not in final and "nowhere.example" not in final
+    assert "- [1] https://a.example/x" in final and "### Other collected sources" in final and "- [3] https://c.example/z" in final
+    assert (post["cited_n"], post["invalid_n"], post["model_refs_removed"], post["model_refs_present"]) == (2, [9], True, True)
+    assert post["has_references"] is True and post["source_map_size"] == 3
+    assert post["author_year_raw"] == 1  # the APA line of the raw text
+    assert post["has_conclusion"] is True
+
+
+def test_postprocess_without_a_map_keeps_the_old_path_and_still_counts_citations():
+    post = rw.postprocess(REPORT, "Source: https://a.example/x\nTitle: t", {"context": ["Source: https://a.example/x\nTitle: t"]}, None)
+    assert "nowhere.example" in post["final"]  # the model's list stays on the old path
+    assert (post["cited_n"], post["invalid_n"], post["model_refs_removed"], post["model_refs_present"]) == (3, [], False, True)
+    assert post["has_references"] is True and post["source_map_size"] == 0
+
+
+def test_summary_has_citation_rows_only_when_the_runs_carry_them():
+    def m(**over):
+        return _meta("ph4", cited_n=5, invalid_n=[], model_refs_present=False, has_references=True, author_year_raw=0, **over)
+
+    md = rw.render_summary("l", [m(), _meta("ph4", cited_n=3, invalid_n=[9], model_refs_present=True, has_references=True,
+                                          author_year_raw=2)])
+    assert "| процитировано разных [n] | 4.0 ± 1.0 (min 3, max 5, n=2) |" in md
+    assert "| несуществующих [n] (сумма) | 1 |" in md
+    assert "| модельный список источников до удаления | 1 из 2 |" in md
+    assert "| ровно один раздел источников в итоге | 2 из 2 |" in md and "| авторы/годы в сыром тексте (сумма) | 2 |" in md
+    assert "процитировано" not in rw.render_summary("l", [_meta("old")])

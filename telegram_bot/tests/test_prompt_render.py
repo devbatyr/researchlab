@@ -149,6 +149,13 @@ def _result(report_chars=100, context="ctx"):
     return pr.RenderResult(calls, "instr" * 3, ["q1", "q2", "q3", "q4"], context_chars_in_prompt=len(context))
 
 
+def test_render_result_carries_the_core_source_map():
+    res = _result()
+    assert res.source_map == {}
+    res.source_map = {1: "https://a", 2: "https://b"}
+    assert res.source_map[2] == "https://b"
+
+
 def test_render_result_properties():
     res = _result()
     assert res.requested_subqueries == 4

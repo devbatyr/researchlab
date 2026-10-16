@@ -227,6 +227,12 @@ def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | Non
         with_conclusion = sum(1 for m in group if m.get("has_conclusion"))
         lines.append(f"| есть `## Conclusion` | {with_conclusion} из {len(group)} |")
         lines.append(f"| вырожденных | {sum(1 for m in group if m.get('degenerate'))} из {len(group)} |")
+        if any("cited_n" in m for m in group):
+            lines.append(f"| процитировано разных [n] | {_mean_sd([m.get('cited_n') for m in group])} |")
+            lines.append(f"| несуществующих [n] (сумма) | {sum(len(m.get('invalid_n') or []) for m in group)} |")
+            lines.append(f"| модельный список источников до удаления | {sum(1 for m in group if m.get('model_refs_present'))} из {len(group)} |")
+            lines.append(f"| ровно один раздел источников в итоге | {sum(1 for m in group if m.get('has_references'))} из {len(group)} |")
+            lines.append(f"| авторы/годы в сыром тексте (сумма) | {sum(m.get('author_year_raw') or 0 for m in group)} |")
         lines.append(f"| повторов | {sum(1 for m in group if m.get('retry'))} из {len(group)} |")
         lines.append(f"| пустых content | {empty} из {len(group)} ({100 * empty / len(group):.1f} %) |")
         lines.append("")
@@ -397,7 +403,8 @@ def render_main_in_image() -> int:
             print(f"{rec['run_id']}: no report call rendered", file=sys.stderr)
             return 2
         out = {"messages": call.messages, "params": call.params, "report_instructions_chars": len(res.report_instructions),
-               "context_chars_in_prompt": res.context_chars_in_prompt}
+               "context_chars_in_prompt": res.context_chars_in_prompt,
+               "source_map": {str(n): url for n, url in res.source_map.items()}}  # MP-20, from the core's own numbering
         sub = res.first("subqueries")
         if sub is not None:  # --kind subqueries replays this call
             out["subqueries"] = {"messages": sub.messages, "params": sub.params}
@@ -552,24 +559,58 @@ def generate_with_guard(base_url: str, body: dict[str, Any], stream: bool, retry
     return out
 
 
-def postprocess(report: str, context: str, record: dict[str, Any]) -> dict[str, Any]:
-    """The bot's own functions, in the order runner.py applies them."""
+AUTHOR_YEAR_RES = (
+    re.compile(r"\((?:[A-Z][A-Za-z'\u2019\-]+)(?: (?:and|&) [A-Z][A-Za-z'\u2019\-]+)?(?: et al\.)?,? (?:19|20)\d{2}[a-z]?\)"),
+    re.compile(r"\bet al\."),
+    re.compile(r"\[(?:[A-Z][A-Za-z'\u2019\-]+)(?: et al\.)?,? (?:19|20)\d{2}[a-z]?\]"),
+    re.compile(r"(?m)^[-*\s]*[A-Z][a-z]+, [A-Z]\.(?: [A-Z]\.)? \((?:19|20)\d{2}"),  # APA reference line
+)
+
+
+def count_author_year(text: str) -> int:
+    """Author/year citations in the style the model must not use: (Smith, 2023), et al., [Smith 2023], APA lines."""
+    return sum(len(rx.findall(text)) for rx in AUTHOR_YEAR_RES)
+
+
+def postprocess(report: str, context: str, record: dict[str, Any], source_map: dict[Any, str] | None = None) -> dict[str, Any]:
+    """The bot's own functions, in the order runner.py applies them (MP-20: with a source map the model's sources
+    section is removed first and `## References` is built from the map at the end)."""
     for p in (ROOT / "telegram_bot",):
         if str(p) not in sys.path:
             sys.path.insert(0, str(p))
-    from app.domain.grounding import annotate_report_with_grounding, ensure_sources_section, verify_grounding
+    from app.domain.grounding import (
+        analyze_citations,
+        annotate_report_with_grounding,
+        append_references,
+        count_sources_sections,
+        ensure_sources_section,
+        extract_citations,
+        remove_sources_sections,
+        verify_grounding,
+    )
     from app.services.quality import check_report_quality, check_report_truncated
 
+    smap = {int(k): v for k, v in (source_map or {}).items()}
     ok, err = check_report_quality(report, min_chars=500)
-    truncated, reasons = check_report_truncated(report)
+    body, removed = (remove_sources_sections(report) if smap else (report, 0))
+    truncated, reasons = check_report_truncated(body)
     chunks = pr.trace_contexts({"content": {"context": record.get("context")}})
-    grounding = verify_grounding(report, chunks)
-    final = report
+    grounding = verify_grounding(body, chunks)
+    final = body
     if grounding.ungrounded_facts or truncated:
-        final = annotate_report_with_grounding(report, grounding.ungrounded_facts, 0, truncated, reasons)
-    final = ensure_sources_section(final, record.get("sources") or source_lines(context))
-    return {"final": final, "has_conclusion": has_conclusion(report), "quality_ok": ok, "quality_error": err, "truncated": truncated, "truncation_reasons": reasons,
-            "grounding_rate": grounding.grounding_rate, "ungrounded": len(grounding.ungrounded_facts)}
+        final = annotate_report_with_grounding(body, grounding.ungrounded_facts, 0, truncated, reasons)
+    if smap:
+        final = append_references(final, smap)
+        cit = analyze_citations(body, smap)
+    else:
+        final = ensure_sources_section(final, record.get("sources") or source_lines(context))
+        cit = {"cited": sorted(set(extract_citations(body))), "invalid": []}
+    return {"final": final, "has_conclusion": has_conclusion(report), "quality_ok": ok, "quality_error": err,
+            "truncated": truncated, "truncation_reasons": reasons, "grounding_rate": grounding.grounding_rate,
+            "ungrounded": len(grounding.ungrounded_facts), "cited_n": len(cit["cited"]), "invalid_n": cit["invalid"],
+            "model_refs_removed": removed > 0, "model_refs_present": count_sources_sections(report) > 0,
+            "has_references": count_sources_sections(final) == 1, "source_map_size": len(smap),
+            "author_year_raw": count_author_year(report)}
 
 
 def score(report_path: Path, topic: str) -> dict[str, Any]:
@@ -688,7 +729,8 @@ def main() -> int:
 
         run_dir = out_root / job.slug
         run_dir.mkdir(exist_ok=True)
-        post = postprocess(parsed["content"], context_text(rec), rec)
+        post = postprocess(parsed["content"], context_text(rec), rec, r.get("source_map"))
+        (run_dir / "report_raw.md").write_text(parsed["content"], encoding="utf-8")  # before the bot's postprocessing
         (run_dir / "report.md").write_text(post["final"], encoding="utf-8")
         sc = score(run_dir / "report.md", rec["topic"])
         meta = {
@@ -698,6 +740,9 @@ def main() -> int:
             "degenerate": parsed["degenerate"], "retry": parsed["retry"], "retry_reason": parsed["retry_reason"],
             "retry_degenerate": parsed["retry_degenerate"], "first_eval_count": parsed["first_eval_count"],
             "degenerate_excerpt": parsed["degenerate_excerpt"],
+            "cited_n": post["cited_n"], "invalid_n": post["invalid_n"], "model_refs_removed": post["model_refs_removed"],
+            "model_refs_present": post["model_refs_present"], "has_references": post["has_references"],
+            "source_map_size": post["source_map_size"], "author_year_raw": post["author_year_raw"],
             "prompt_chars": sum(len(m["content"]) for m in r["messages"]),
             "system_chars": sum(len(m["content"]) for m in r["messages"] if m["role"] == "system"),
             "report_instructions_chars": r["report_instructions_chars"],
