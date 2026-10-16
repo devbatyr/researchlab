@@ -152,7 +152,7 @@
 |---|---|---|
 | 2026-10-15 | мозг проекта | Волна открыта. |
 | 2026-10-16 | ревьюер | Волна 1 закрыта; добавлены поправки по её итогам, база (конец волны 1) и порядок фаз 0–5 (раздел 0.1). Старт — фаза 0 без деплоя. |
-| 2026-10-16 | рабочий агент | **Фаза 0 (PW-0.1–0.5)** прямо в master, без деплоя и живых прогонов: ярусы и стоп-лист в YAML профилей, `source_meta.py`, `scripts/context_metrics.py`, база волны 2 и волны 0 по метрикам, лист для MP-22 (`evals/mp22_label_sheet.md`, 102 чанка). Тесты 773 passed / 4 skipped, ruff и mypy чистые. Подробности — «Фаза 0: результаты». |
+| 2026-10-16 | рабочий агент | **Фаза 0 (PW-0.1–0.5)** прямо в master, без деплоя и живых прогонов: ярусы и стоп-лист в YAML профилей, `source_meta.py`, `scripts/context_metrics.py`, база волны 2 и волны 0 по метрикам, лист для MP-22 (`evals/mp22_label_sheet.md`, 102 чанка). Тесты 774 passed / 4 skipped, ruff и mypy чистые. Подробности — «Фаза 0: результаты». |
 
 ## 4. Фаза 0: результаты
 
@@ -170,7 +170,7 @@
 Функции: `tier(url, profile)`, `source_type(url, title, text="")`, `version(url, title)`, `doc_key(url)`, а также `version_key`, `is_old_marker`, `host_matches`. Без зависимостей от бота. Порядок `tier`: deny → форум (даже на домене вендора: `community.st.com` = `community`) → primary → secondary → community. Порядок типа: mailing-list → forum → source → docs → blog → other.
 
 - **Версия.** Из URL: `api-1.7`, `guides-21.02`, `/en/v16.04/`, `/doc/html/v5.6/`, `/docs/8.1/`, `/v2.4/`, `/2.4/` (но не `0902.0` — папка hypermail), `/latest|stable|current|devel/`; из Title: `RM0090 … Rev 19` → `Rev 19`, `… 21.02.0 documentation`, `Documentation: 18:`, `v2.4`; год в пути `/2020/08/24/`, `/2014-March/`. `doc_key`: хост и путь без сегментов версии (`api-1.7/x.html` = `api/x.html`; `readthedocs.org` = `readthedocs.io`; `www.kernel.org/doc/html/v5.6/` = `docs.kernel.org/`). Явный старый маркер (`OLD_BEFORE`): только DPDK ниже 17 (watermark удалён в 17.05, ревью G7).
-- **Тесты.** `tests/test_source_meta.py` — 41 реальный URL (из трейсов волн 0–1: DPDK `api-1.7`/`api-1.8`/`api`/`guides-21.02`/`guides`/readthedocs `v16.04`, `mails.dpdk.org`, narkive, lkml, lore, LWN, man7, docs.kernel.org, kernel.org `v5.6`, postgresql 8.1/current, interdb, github blob, docs.rs, st.com RM0090, community.st.com, signalintegrityjournal, ti.com video, chelseatroy, dev.to, arxiv, стоп-лист) и правила версии, порядка, `doc_key`; `tests/test_profiles.py` — поля профилей, стоп-лист, матчинг хостов.
+- **Тесты.** `tests/test_source_meta.py` — 40 реальных URL (из трейсов волн 0–1: DPDK `api-1.7`/`api-1.8`/`api`/`guides-21.02`/`guides`/readthedocs `v16.04`, `mails.dpdk.org`, narkive, lkml, lore, LWN, man7, docs.kernel.org, kernel.org `v5.6`, postgresql 8.1/current, interdb, github blob, docs.rs, st.com RM0090, community.st.com, signalintegrityjournal, ti.com video, chelseatroy, dev.to, arxiv, стоп-лист) и правила версии, порядка, `doc_key`; `tests/test_profiles.py` — поля профилей, стоп-лист, матчинг хостов.
 
 Таблица (ярус по профилю темы; `—` = нет):
 
@@ -222,7 +222,7 @@
 
 **Detailed.** `content.context` — список: первый элемент основной контекст, остальные — по одному на подтему, в порядке трейса; имён подтем в трейсе нет, поэтому контексты подтем помечены только порядком. Метрики считаются по каждому контексту отдельно (`contexts[i]`) и сводятся в `summary` (счётчики — суммы по контекстам, доли — с весом в символах; «у бюджета» — `k/n` контекстов). Контексты подтем в базе волны 1 заканчиваются на 33–42 тыс. символов (бюджет к ним не применялся), у основного — ровно 49 152.
 
-Тесты: `tests/test_context_metrics.py` (13): оба формата, слово `Source:` в тексте, источники номера, доли по символам, устаревшие (DPDK `api-1.7`, PostgreSQL 8.1 против `current`, одиночный DPDK 16.04), дубли, максимум на URL, бюджет, пустой контекст, профиль из метаданных, detailed, файл волны 0, пара, таблица.
+Тесты: `tests/test_context_metrics.py` (14): оба формата, слово `Source:` в тексте, источники номера, доли по символам, устаревшие (DPDK `api-1.7`, PostgreSQL 8.1 против `current`, одиночный DPDK 16.04), дубли, максимум на URL, бюджет, пустой контекст, профиль из метаданных, detailed, файл волны 0, пара, таблица, списки проблемных URL.
 
 ### PW-0.4. База волны 2 по метрикам
 

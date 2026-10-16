@@ -182,3 +182,16 @@ def test_table_has_a_row_per_run_and_a_mean_per_topic(tmp_path):
     lines = table.splitlines()
     assert len(lines) == 2 + 2 + 1  # header, separator, two runs, one mean
     assert "| 11111111 |" in lines[2] and "**mean** (2)" in lines[-1]
+
+
+def test_problem_lists_name_mailing_list_forum_and_stale_urls_per_topic(tmp_path):
+    c = ctx(
+        chunk("https://lwn.net/Articles/879724", "Zero-copy", "This is the third RFC posting."),
+        chunk("https://stackoverflow.com/questions/1/x", "q"),
+        chunk("https://doc.dpdk.org/api-1.7/x.html", "DPDK x"),
+        chunk("https://doc.dpdk.org/api/x.html", "DPDK x"),
+    )
+    out = cm.problem_lists([cm.analyze_run(_run_dir(tmp_path, "30_99999999", [c]))])
+    assert "**mailing-list** (1 URL)" in out and "https://lwn.net/Articles/879724" in out
+    assert "**forum** (1 URL)" in out and "stackoverflow.com" in out
+    assert "**stale** (1 URL)" in out and "api-1.7" in out
