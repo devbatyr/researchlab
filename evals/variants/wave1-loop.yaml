@@ -1,0 +1,13 @@
+# R-1.1в: raw frequency of the degenerate loop on E4 (kgftsm7s). Run with --stream --no-retry, K=6.
+# ph1-guard: new prompts, core 0.3.10 (the guard only cuts and flags here, no repeat); nothink-07: old prompts.
+variants:
+  - label: ph1-guard
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.10
+    bot_ref: null        # current checkout (phase-1 profile texts)
+    temperature: null    # recorded value (0.35)
+    think: "false"
+  - label: nothink-07
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.7
+    bot_ref: 4d8a995     # profile texts before phase 1
+    temperature: null
+    think: "false"

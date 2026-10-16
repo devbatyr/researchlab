@@ -1,0 +1,18 @@
+# Wave 1, decision 6: writer temperature A/B. Core 0.3.10 (loop guard), think=false, --stream, retry on (like a live run).
+# K=3 on E1-E4, E6. t035 is re-run here: the phase-1 run used core 0.3.9 without the guard.
+variants:
+  - label: t035
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.10
+    bot_ref: null
+    temperature: 0.35    # explicit, the value of the recorded report call
+    think: "false"
+  - label: t025
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.10
+    bot_ref: null
+    temperature: 0.25
+    think: "false"
+  - label: t015
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.10
+    bot_ref: null
+    temperature: 0.15
+    think: "false"
