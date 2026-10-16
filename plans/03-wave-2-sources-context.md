@@ -529,3 +529,97 @@ E6 y5ki2x73/32uaf3rp: общих 6 из 10, совпадение порядка 
 - **R-1.3** Явный старый маркер (`(old)`: DPDK < 17, PostgreSQL < 14) — чанк **отбрасывается** всегда, а не только при
   наличии новой копии (в `dropped_old_versions` с `kept_url: null`). `doc_key`: алиас `dpdk.readthedocs.*/…` ↔
   `doc.dpdk.org/guides/…`. Тесты.
+| 2026-10-16 | рабочий агент | **Фаза 2 (R-1.1–1.3, MP-12, MP-13), частично**: код, тесты, деплой (ядро `0.3.16`, бот `0.6.14`, revision 38) и смоук E4 выполнены; из 12 живых прогонов чистыми вышли 4 (E1–E4 k1): с 21:50 Tavily отвечает HTTP 432 «exceeds your plan's set usage limit», остальные прогоны шли без источников. Прогоны остановлены, нужен лимит Tavily от владельца — «Фаза 2: результаты». |
+
+## 8. Фаза 2: результаты
+
+### Что сделано
+
+- **R-1.1** (`researchlab_context.build_context`, патч 17b): тип URL решается один раз на прогон; реестр `url → type` живёт на обработчике прогона (`websocket._researchlab_types`, как реестр номеров 15a), первый контекст, где URL встретился, решает по title и тексту всех его чанков в этом контексте, остальные берут из реестра. Тест на два контекста (в обе стороны). **R-1.2:** заголовок `Type: mailing-list (proposal; may differ from the merged API)`. **R-1.3:** чанки с явным старым маркером (DPDK < 17, PostgreSQL < 14) отбрасываются всегда (`dropped_old_versions`, `kept_url: null`, если новой копии нет); `doc_key`: `dpdk.readthedocs.*/en/<v>/<path>` = `doc.dpdk.org/guides/<path>`.
+- **MP-12** (патчи 18a–18d, `scripts/core_ext/researchlab_search.py`): `skills/researcher.py::_search_relevant_source_urls` для запроса из `headers.pinned_subqueries` ∪ `headers.aspect_subqueries` при непустых `source_tiers.primary_domains` и пустых `query_domains` делает два прохода: `include_domains = primary_domains` (Tavily-ретривер передаёт `query_domains` как `include_domains`; проверено в поде: `include=['st.com']` вернул только `www.st.com` / `community.st.com`, без ограничения — другие домены), затем без ограничения; URL объединяются (primary первыми, без дублей), URL из deny (`host_matches`) отбрасываются до `_get_new_urls` и скрапинга. Остальные запросы — один проход. Планирующий поиск `plan_research` (один запрос Tavily на каждый запуск планирования, патч 18c) входит в счёт. `content.search_stats`: `queries` (на запрос — проходы: `name`, `include_domains`, `tavily_requests`, `urls`; `urls_before_deny`, `urls_after_deny`, `denied` — домены) и итоги `tavily_requests`, `urls_before_deny`, `urls_after_deny`, `by_pass`. `quality.context.primary_share` — в YAML отчёта (смоук: `"primary_share": 0.0039`) и в `runs.quality` (тот же словарь).
+- **MP-13** (`app/domain/topic_aspects.py`, `to_gptr_payload`, патч 18e): `headers.aspect_subqueries` — для темы `<компонент>: a, b and c` запросы `<токены компонента> <аспект>`, до 4. Токены компонента — слова части до двоеточия с заглавной буквой, цифрой или `_` (`DPDK rte_ring`, `Linux io_uring`, `Raft`, `STM32 SPI`, `PostgreSQL WAL`), без описательных слов (`ring buffer architecture`), чтобы запрос не превращался в копию темы; `and` делит только последний пункт списка (`submission and completion queue ring buffers` остаётся целым). Без двоеточия аспектов нет. Для hardware вместо двух длинных копий темы — один `headers.pinned_subqueries = ["<токены> reference manual"]` (E4: `STM32 SPI reference manual`, 4 слова). В основном исследовании аспекты вставляются первыми (патч 18e, только если нет `parent_query`, т.е. не в подтемах). `MAX_ITERATIONS` 6 в `values.yaml`.
+- Аспекты по темам: E1 `DPDK rte_ring lock-free single/multi producer-consumer mechanics`, `DPDK rte_ring memory barriers`; E2 `Linux io_uring submission and completion queue ring buffers`, `Linux io_uring zero-copy mechanisms`; E3 `Raft log replication`, `Raft leader election`, `Raft split-brain safety guarantees`; E4 `STM32 SPI CR1/CR2 registers`, `… configuration bits`, `… timing diagrams`; E6 четыре (`PostgreSQL WAL record format`, `… LSN`, `… checkpoints`, `… fsync durability guarantees`).
+
+### Проверка и деплой
+
+Тесты 838 passed / 4 skipped (было 810), ruff и mypy чистые; патчи 18a–18e применяются и идемпотентны (повторный запуск в образе). `helm upgrade --reset-then-reuse-values`, revision **38**, поды Ready, образы `0.3.16` / `0.6.14` (откат на 37 не понадобился). Перед деплоем и перед каждым прогоном `running = 0`.
+
+**Смоук E4** (`43orjke4`, 83 с): `search_stats` — 16 запросов Tavily (plan 1, single 7, primary 4, open 4), URL 71 до deny → 62 после (девять URL `youtube.com` / `scribd.com`); подзапросы: три аспекта + `STM32 SPI reference manual` + шесть запросов модели + запрос-тема; deny в контексте 0; `www.st.com` в контексте нет: проход primary вернул `www.st.com`, три URL (`an5543…pdf`, `an5050…pdf`, `STM32H7-Peripheral-…SPI.pdf`) попали в исследование, но скрапер на всех трёх вернул ошибку (`Error processing …`; из кластера и с хоста запрос к PDF на `www.st.com` — таймаут чтения 60 с, `curl`: `HTTP/2 stream … INTERNAL_ERROR`); в контексте `community.st.com` (16 чанков, форум) и `ti.com/lit/sprugp2` (primary). Контекст до бюджета 92 405 симв. → 48 523, по бюджету срезано 17 чанков (бюджет сработал впервые), по лимиту на URL 21, дубли абзацев 32; один `## References`.
+
+### Живые прогоны и ограничение Tavily
+
+Прогоны запускались строго по одному (21:41–21:54). Чистыми вышли четыре: E1 `hgpwhz36`, E2 `2adlxcxa`, E3 `wsd7smfm`, E4 `zjmo5b73` (k1). С 21:50 Tavily отвечает на каждый запрос `HTTP 432 {"error":"This request exceeds your plan's set usage limit"}` (счётчик ключа в `/usage` показывал 766 из 1000 по плану Researcher — действующий предел, по-видимому, ниже). Затронуты: E5 k1 `qqa3vnfk` (14 из 45 поисков вернули 0 URL; две последние подтемы — «Registered Buffers and Files», «Zero-Copy Network Transmission Architecture» — писались без источников; в таблицы не включён), E6 k1 `evvf3saw` (failed, 384 симв.), E1 k2 `tnpmgxsi` (degraded), E2 k2 `56zy7yld`, E3 k2 `3pty6h2l`, E4 k2 `covdqwnx` (failed по длине < 500), E5 k2 `glm2h2bw` и E6 k2 `rovdyvsw` (отчёты без источников, статус `completed`). Дальше прогоны не запускались, чтобы не тратить запросы впустую; эти 8 записей остались в `runs` как есть.
+
+#### context_metrics: база волны 2 → фаза 1 → фаза 2 (среднее по теме; фаза 2 — один прогон k1)
+
+| тема | набор | sources | chunks | chunk_chars | primary % | secondary % | community % | deny chunks | docs % | source % | mailing-list % | forum % | blog % | stale chunks | dup paragraphs | max chunks/URL | at budget |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | база | 12.5 | 47.0 | 49016.5 | 42.2 | 9.8 | 36.9 | 6.0 | 61.2 | 0.9 | 9.1 | 0.0 | 0.0 | 12.0 | 65.0 | 9.5 | 2/2 |
+| E1 | фаза 1 | 12.5 | 35.5 | 34781.5 | 35.7 | 7.6 | 56.0 | 0.5 | 46.7 | 1.6 | 10.6 | 0.0 | 5.2 | 3.0 | 3.0 | 4.0 | 0/2 |
+| E1 | фаза 2 | 14.0 | 36.0 | 37087.0 | 29.0 | 11.6 | 59.4 | 0.0 | 39.2 | 11.6 | 15.7 | 0.0 | 11.5 | 0.0 | 4.0 | 4.0 | 0/1 |
+| E2 | база | 16.0 | 47.0 | 49017.0 | 22.4 | 15.1 | 60.5 | 1.0 | 52.1 | 0.0 | 7.4 | 0.0 | 14.1 | 0.0 | 13.0 | 6.0 | 2/2 |
+| E2 | фаза 1 | 11.0 | 36.5 | 34980.5 | 9.4 | 42.2 | 48.3 | 0.0 | 28.3 | 12.3 | 9.8 | 0.0 | 23.0 | 0.0 | 5.0 | 4.0 | 0/2 |
+| E2 | фаза 2 | 16.0 | 52.0 | 48912.0 | 57.9 | 16.9 | 25.2 | 0.0 | 74.2 | 0.0 | 8.3 | 0.0 | 6.5 | 0.0 | 3.0 | 4.0 | 0/1 |
+| E3 | база | 16.5 | 47.5 | 49015.0 | 0.0 | 6.4 | 93.6 | 0.0 | 0.0 | 6.4 | 0.0 | 6.8 | 48.3 | 0.0 | 17.0 | 8.0 | 2/2 |
+| E3 | фаза 1 | 16.5 | 44.0 | 46370.0 | 0.0 | 7.1 | 92.9 | 0.0 | 2.4 | 4.8 | 0.0 | 8.8 | 39.4 | 0.0 | 2.0 | 4.0 | 0/2 |
+| E3 | фаза 2 | 19.0 | 48.0 | 48290.0 | 11.7 | 0.0 | 88.3 | 0.0 | 9.0 | 0.0 | 0.0 | 0.0 | 57.9 | 0.0 | 1.0 | 4.0 | 0/1 |
+| E4 | база | 13.0 | 47.5 | 49016.5 | 0.0 | 5.8 | 91.8 | 2.0 | 0.5 | 26.9 | 0.0 | 3.5 | 39.0 | 0.0 | 15.0 | 10.0 | 2/2 |
+| E4 | фаза 1 | 14.5 | 35.0 | 35161.5 | 0.3 | 2.4 | 89.5 | 4.0 | 0.0 | 15.1 | 0.0 | 15.7 | 31.2 | 0.0 | 3.5 | 4.0 | 0/2 |
+| E4 | фаза 2 | 20.0 | 51.0 | 48555.0 | 0.0 | 7.8 | 92.2 | 0.0 | 0.0 | 7.8 | 0.0 | 71.4 | 17.2 | 0.0 | 8.0 | 4.0 | 0/1 |
+
+Первые 10 источников в паре — для фазы 2 пары нет (один чистый прогон на тему); база и фаза 1:
+
+```
+база E1 h7az3u6r/zxnso2zv: общих 6/10, порядок с начала 0
+база E2 2shfts2m/erinejiw: общих 6/10, порядок с начала 0
+база E3 2k6s344w/gvnmiz4a: общих 1/10, порядок с начала 0
+база E4 ezvqh5zl/kalaf62y: общих 5/10, порядок с начала 1
+база E5 jlljm3qk/pkt5h43y: общих 3/10, порядок с начала 0
+база E5 jlljm3qk/76liovmx: общих 1/10, порядок с начала 0
+база E5 pkt5h43y/76liovmx: общих 3/10, порядок с начала 0
+база E6 qmo4m4u7/oggkskwq: общих 9/10, порядок с начала 5
+фаза 1 E1 3rucvqsy/b4sz52qh: общих 6/10, порядок с начала 3
+фаза 1 E2 i7ojirdg/dzbtxzca: общих 3/10, порядок с начала 0
+фаза 1 E3 2i2retod/ky46cxqz: общих 5/10, порядок с начала 0
+фаза 1 E4 3xddngls/rraa5ork: общих 5/10, порядок с начала 0
+фаза 1 E5 soeaeujv/f5psrnvy: общих 3/10, порядок с начала 0
+фаза 1 E6 y5ki2x73/32uaf3rp: общих 6/10, порядок с начала 1
+```
+
+#### Карточка: база → фаза 1 → фаза 2
+
+| тема | набор | duration_s | plan_s | collect_s | write_s | max_prompt_tokens | chars | has_conclusion | sources_sections | truncated | marks | must_mention | nc_patterns | off_topic | cited_n | invalid_n |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | база (2) | 62.5 | 6.9 | 9.2 | 46.6 | 14168 | 8804 | 2/2 | 1 | 0/2 | 1.5 | 91.7 | 0 | 0 | 7.5 | 0 |
+| E1 | фаза 1 (2) | 46.5 | 4.5 | 7.5 | 34.7 | 10902 | 6884 | 2/2 | 1 | 0/2 | 2.5 | 87.5 | 0 | 0 | 9.5 | 0 |
+| E1 | фаза 2 (1) | 58 | 7.8 | 12.3 | 38.5 | 11484 | 7867 | 1/1 | 1 | 0/1 | 3 | 58.3 | 0 | 0 | 10 | 0 |
+| E2 | база (2) | 59.5 | 9.5 | 6.7 | 43.4 | 13741.5 | 8196 | 2/2 | 1 | 0/2 | 1 | 33.3 | 0 | 0 | 14 | 0 |
+| E2 | фаза 1 (2) | 54.5 | 6.8 | 9.0 | 39.2 | 10206 | 7946 | 2/2 | 1 | 0/2 | 2.5 | 40.0 | 0 | 0 | 9 | 0 |
+| E2 | фаза 2 (1) | 78 | 8.8 | 19.9 | 49.9 | 14866 | 9435 | 1/1 | 1 | 0/1 | 1 | 46.7 | 0 | 0 | 12 | 0 |
+| E3 | база (2) | 58.5 | 6.9 | 7.2 | 44.6 | 12133 | 9321 | 2/2 | 1 | 0/2 | 2 | 53.3 | 0 | 0 | 16 | 0 |
+| E3 | фаза 1 (2) | 53.5 | 5.8 | 6.3 | 41.4 | 11916 | 8854.5 | 2/2 | 1 | 0/2 | 3 | 46.6 | 0 | 0 | 13 | 0 |
+| E3 | фаза 2 (1) | 79 | 6.6 | 29.8 | 42.9 | 12601 | 9100 | 1/1 | 1 | 0/1 | 1 | 73.3 | 0 | 0 | 14 | 0 |
+| E4 | база (2) | 67 | 6.7 | 15.8 | 44.7 | 16308 | 7252.5 | 2/2 | 1 | 0/2 | 12.5 | 84.1 | 0 | 0 | 9 | 0 |
+| E4 | фаза 1 (2) | 58.5 | 6.7 | 10.8 | 41.6 | 12519.5 | 7730 | 2/2 | 1 | 0/2 | 11 | 72.7 | 0 | 0 | 10 | 0 |
+| E4 | фаза 2 (1) | 63 | 5.5 | 13.1 | 45.0 | 15959 | 8626 | 1/1 | 1 | 0/1 | 7 | 59.1 | 1 | 0 | 11 | 0 |
+
+#### Поиск по прогонам фазы 2 (чистые прогоны)
+
+`collect_s` — стадия «сбор» по событиям трейса (поиск, скрапинг, сжатие, все подзапросы). Граница по Tavily — 2 × (6 + аспекты + pinned).
+
+| run | E | collect_s | plan_s | tavily запросов | по проходам | URL до/после deny | аспекты в подзапросах | pinned (слов) | граница 2×(6+аспекты+pinned) |
+|---|---|---|---|---|---|---|---|---|---|
+| hgpwhz36 | E1 | 12.3 | 7.8 | 12 | {'plan': 1, 'single': 7, 'primary': 2, 'open': 2} | 55/55 | 2/2 | [] | 16 |
+| 2adlxcxa | E2 | 19.9 | 8.8 | 12 | {'plan': 1, 'single': 7, 'primary': 2, 'open': 2} | 53/50 | 2/2 | [] | 16 |
+| wsd7smfm | E3 | 29.8 | 6.6 | 14 | {'plan': 1, 'single': 7, 'primary': 3, 'open': 3} | 65/64 | 3/3 | [] | 18 |
+| zjmo5b73 | E4 | 13.1 | 5.5 | 14 | {'plan': 1, 'single': 5, 'primary': 4, 'open': 4} | 61/56 | 3/3 | [4] | 20 |
+
+Длительность сбора ≤ 60 с: 12–30 с (E1 12,3; E2 19,9; E3 29,8; E4 13,1). Запросов Tavily 12–14 на `research_report` (в фазе 1 их было около 8), в границе 16–20. Аспекты присутствуют в списке подзапросов всех четырёх прогонов (2/2, 2/2, 3/3, 3/3), pinned E4 — 4 слова.
+
+#### Отдельно
+
+- **E4** `zjmo5b73`: чанков `www.st.com` нет, `primary_share` 0 %; в контексте 16 чанков `community.st.com` (форум, 71,4 % по типу); причина — скрапинг PDF st.com (см. смоук), остаётся для фазы 3.
+- **E2** `2adlxcxa`: LWN 879724 — `Type: mailing-list (proposal; may differ from the merged API)`, цитируется в отчёте; слов `RFC`, `proposal`, «не влит», `may differ` в тексте отчёта нет. **E5** `qqa3vnfk` (частичный): тот же заголовок во всех контекстах прогона (R-1.1), оговорки в тексте нет; LWN 976836 с тем же типом.
+- **E1** `hgpwhz36`: в `dropped_old_versions` шесть записей: `api-1.8/rte__ring_8h`, `api-2.2/structrte__ring`, `api-21.05/structrte__ring`, `api-1.7/structrte__ring` (`kept_url` — `doc.dpdk.org/api/…`), `dpdk.readthedocs.org/en/v16.04/…` и `dpdk.readthedocs.io/en/v1.8.0/…` (`kept_url` — `doc.dpdk.org/guides/prog_guide/ring_lib.html`, алиас R-1.3). Остались: `doc.dpdk.org/guides/prog_guide/ring_lib.html` (`Version: 26.11.0`), `mails.dpdk.org …2014-March…` (mailing-list), `book-of-gehn …/2020/…`.
+- **E6**: чистого прогона нет, `postgresql.org/docs/current` в контексте проверить не на чем.
+
