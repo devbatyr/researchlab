@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "0.3.15"
+    tag: "0.3.16"
   replicaCount: 1
   command:
     - uvicorn
@@ -62,7 +62,7 @@ telegramBot:
   enabled: true
   image:
     repository: "researchlab/telegram-bot"
-    tag: "0.6.13"
+    tag: "0.6.14"
   replicaCount: 1
   resources:
     requests:
