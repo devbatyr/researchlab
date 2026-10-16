@@ -226,6 +226,8 @@ def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | Non
         empty = sum(1 for m in group if m.get("empty_content", m.get("report_chars") == 0))
         with_conclusion = sum(1 for m in group if m.get("has_conclusion"))
         lines.append(f"| есть `## Conclusion` | {with_conclusion} из {len(group)} |")
+        lines.append(f"| вырожденных | {sum(1 for m in group if m.get('degenerate'))} из {len(group)} |")
+        lines.append(f"| повторов | {sum(1 for m in group if m.get('retry'))} из {len(group)} |")
         lines.append(f"| пустых content | {empty} из {len(group)} ({100 * empty / len(group):.1f} %) |")
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
@@ -347,16 +349,101 @@ def call_ollama(base_url: str, body: dict[str, Any], timeout_s: float = 1800) ->
         return json.loads(resp.read().decode("utf-8"))
 
 
-def call_ollama_stream(base_url: str, body: dict[str, Any], timeout_s: float = 1800) -> dict[str, Any]:
+# ---- degenerate-loop guard (R-1.1) ----------------------------------------------------------------------------------
+# The block between the two markers is a verbatim copy of patch 13a of scripts/patch_server_utils.py
+# (test_degenerate.py compares the texts), so the replay cuts and repeats exactly where the core does.
+# --- begin copy of core patch 13a ---
+_DEGEN_HARD_CAP = 60000
+_DEGEN_RE = re.compile(r"(.{1,20}?)\1+", re.S)
+
+
+def degenerate_cut(text, min_span=500, min_span_multiline=2000, hard_cap=_DEGEN_HARD_CAP):
+    """Position where a degenerate tail starts, or None.
+
+    Degenerate: one short unit (1-20 chars) repeated back to back over >= min_span chars (>= min_span_multiline if the
+    unit contains a newline, so repeated code or table rows do not trip it); or an answer longer than hard_cap.
+    """
+    for m in _DEGEN_RE.finditer(text):
+        unit = m.group(1)
+        if not unit.strip():
+            continue
+        need = min_span_multiline if "\n" in unit else min_span
+        if m.end() - m.start() >= need:
+            return m.start()
+    if len(text) > hard_cap:
+        return hard_cap
+    return None
+# --- end copy of core patch 13a ---
+
+DEGEN_CHECK_STEP = 200  # chars of new answer between two checks of the tail (core: stream_response in patch 2b)
+DEGEN_TAIL_WINDOW = 4000
+
+
+def check_stream_tail(response: str, checked: int) -> tuple[int | None, int]:
+    """Core's per-chunk check: (cut position or None, new `checked`). Mirrors stream_response of patch 2b."""
+    if len(response) > _DEGEN_HARD_CAP:
+        return _DEGEN_HARD_CAP, checked
+    if len(response) - checked < DEGEN_CHECK_STEP:
+        return None, checked
+    tail_from = max(0, len(response) - DEGEN_TAIL_WINDOW)
+    cut = degenerate_cut(response[tail_from:])
+    return (None if cut is None else tail_from + cut), len(response)
+
+
+def call_ollama_stream(base_url: str, body: dict[str, Any], timeout_s: float = 1800, detect: bool = False) -> dict[str, Any]:
+    """Streamed /api/chat. With detect=True the stream is dropped as soon as the tail degenerates (like the core)."""
     req = urllib.request.Request(base_url.rstrip("/") + "/api/chat", data=json.dumps(body).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
-    chunks = []
+    chunks: list[dict[str, Any]] = []
+    response, checked, cut = "", 0, None
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:  # noqa: S310 - fixed LAN endpoint from values.yaml
         for line in resp:
             line = line.strip()
-            if line:
-                chunks.append(json.loads(line.decode("utf-8")))
-    return assemble_stream(chunks)
+            if not line:
+                continue
+            chunk = json.loads(line.decode("utf-8"))
+            chunks.append(chunk)
+            if detect:
+                response += (chunk.get("message") or {}).get("content") or ""
+                cut, checked = check_stream_tail(response, checked)
+                if cut is not None:
+                    break  # leaving the with-block closes the connection and stops the generation
+    out = assemble_stream(chunks)
+    out["degenerate_at"] = cut
+    if cut is not None and out["eval_count"] is None:  # aborted: no final chunk, one chunk is about one token
+        out["eval_count"] = sum(1 for c in chunks if (c.get("message") or {}).get("content") or (c.get("message") or {}).get("thinking"))
+    return out
+
+
+def run_attempt(base_url: str, body: dict[str, Any], stream: bool) -> dict[str, Any]:
+    if stream:
+        return call_ollama_stream(base_url, body, detect=True)
+    parsed = parse_ollama_response(call_ollama(base_url, body))
+    parsed["degenerate_at"] = degenerate_cut(parsed["content"])
+    return parsed
+
+
+def generate_with_guard(base_url: str, body: dict[str, Any], stream: bool, retry: bool = True,
+                        attempt=run_attempt) -> dict[str, Any]:
+    """The core's logic of patch 2b: cut a degenerate tail, repeat once with think=false (also for empty content)."""
+    first = attempt(base_url, body, stream)
+    cut = first["degenerate_at"]
+    degenerate = cut is not None
+    content = first["content"][:cut].rstrip() if degenerate else first["content"]
+    reason = "degenerate_loop" if degenerate else ("empty_content" if not content.strip() else None)
+    out = {**first, "content": content, "degenerate": degenerate, "retry": False, "retry_reason": None,
+           "retry_degenerate": False, "first_eval_count": first["eval_count"]}
+    if reason and retry:
+        second = attempt(base_url, {**body, "think": False}, stream)
+        out.update(retry=True, retry_reason=reason, eval_count=(first["eval_count"] or 0) + (second["eval_count"] or 0))
+        cut2 = second["degenerate_at"]
+        if cut2 is None:
+            out["content"] = second["content"]
+        else:
+            cleaned = second["content"][:cut2].rstrip()
+            out["retry_degenerate"] = True
+            out["content"] = cleaned if len(cleaned) >= len(content) else content
+    return out
 
 
 def postprocess(report: str, context: str, record: dict[str, Any]) -> dict[str, Any]:
@@ -408,6 +495,8 @@ def main() -> int:
     ap.add_argument("--skip-run-check", action="store_true")
     ap.add_argument("--context-chars", type=int, metavar="N",
                     help="cut every context to N chars on a document boundary (thin-context check of MP-32)")
+    ap.add_argument("--no-retry", action="store_true",
+                    help="detect a degenerate or empty answer and clean it, but do not repeat the call (raw frequency)")
     ap.add_argument("--stream", action="store_true",
                     help="stream=true like production: answer assembled from chunks, counters from the final chunk")
     args = ap.parse_args()
@@ -455,7 +544,7 @@ def main() -> int:
         if not args.skip_run_check:
             wait_for_idle(args.wait_minutes * 60)  # a live run may have started since the last call
         t0 = time.monotonic()
-        parsed = call_ollama_stream(base_url, body) if args.stream else parse_ollama_response(call_ollama(base_url, body))
+        parsed = generate_with_guard(base_url, body, args.stream, retry=not args.no_retry)
         duration = round(time.monotonic() - t0, 1)
 
         run_dir = out_root / job.slug
@@ -467,6 +556,8 @@ def main() -> int:
             "run_id": job.run_id, "experiment": _exp(rec), "variant": v.label, "repeat": job.repeat, "think": v.think,
             "model": model, "num_ctx": num_ctx, "temperature": temperature, "stream": args.stream,
             "empty_content": not parsed["content"].strip(),
+            "degenerate": parsed["degenerate"], "retry": parsed["retry"], "retry_reason": parsed["retry_reason"],
+            "retry_degenerate": parsed["retry_degenerate"], "first_eval_count": parsed["first_eval_count"],
             "prompt_chars": sum(len(m["content"]) for m in r["messages"]),
             "system_chars": sum(len(m["content"]) for m in r["messages"] if m["role"] == "system"),
             "report_instructions_chars": r["report_instructions_chars"],
