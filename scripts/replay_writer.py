@@ -235,7 +235,7 @@ def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | Non
 
 # ---- sub-queries (--kind subqueries, phase 3) -----------------------------------------------------------------------
 
-OPERATOR_RE = re.compile(r"(?i)\b(?:site|intitle|inurl|filetype|intext):|\b(?:OR|AND)\b|(?:^|\s)-\w|[()\"'\u201c\u201d]")
+OPERATOR_RE = re.compile(r"(?i:\b(?:site|intitle|inurl|filetype|intext):)|\b(?:OR|AND)\b|(?:^|\s)-\w|[()\"'\u201c\u201d]")
 STOP_JACCARD = 0.8
 
 

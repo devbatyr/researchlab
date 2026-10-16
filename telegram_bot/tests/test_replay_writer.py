@@ -297,6 +297,8 @@ def test_query_stats_counts_words_operators_and_near_duplicates():
     assert rw.query_stats([])["words"] == []
     assert rw.query_stats(["a long-term plan - not an operator"])["with_operators"] == 0
     assert rw.query_stats(["read -x flag"])["with_operators"] == 1  # a minus operator before a word
+    assert rw.query_stats(["lock free queue and overhead or latency"])["with_operators"] == 0  # lower-case words are text
+    assert rw.query_stats(["PCI SIG OR PCIe base"])["with_operators"] == 1  # upper-case OR is an operator
 
 
 def test_subqueries_summary_has_rates_per_variant_and_the_lists():
