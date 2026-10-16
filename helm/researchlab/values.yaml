@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "0.3.17"
+    tag: "0.3.18"
   replicaCount: 1
   command:
     - uvicorn
@@ -167,7 +167,7 @@ config:
   maxSearchResultsPerQuery: "5"
   maxChunksPerSource: "4"
   searchCache: "off"  # off | record | replay (development tool, see plans/03 section 11)
-  similarityThreshold: "0.35"
+  similarityThreshold: "0.70"
   curateSources: "false"
   temperature: "0.4"
   # Not read by the core yet (tavily_search.py hardcodes "basic"); becomes live in MP-10.
