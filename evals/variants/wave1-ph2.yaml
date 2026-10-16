@@ -1,0 +1,8 @@
+# Wave 1, phase 2 (PU-2.1...2.5): compressed prompts. Core 0.3.11 (loop guard R-1.2), think=false, --stream, retry on.
+# The control is `t035` of outputs/replay/wave1-temp (core 0.3.10, phase-1 prompts); it is not re-run.
+variants:
+  - label: ph2
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.11
+    bot_ref: null        # current checkout (phase-2 profile texts)
+    temperature: 0.35
+    think: "false"
