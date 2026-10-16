@@ -112,3 +112,10 @@ def test_core_patch_8_boundary_is_one_line_without_example_or_handoff():
 @pytest.mark.parametrize("pid,tone", COMBOS)
 def test_pu33_search_directives_of_a_profile_fit_400_chars(pid, tone):
     assert len(get_profile(pid, tone=tone)["subquery_guidance"]) <= 400
+
+
+@pytest.mark.parametrize("tone", VALID_TONES)
+def test_r21_systems_parameter_table_includes_configuration_defaults(tone):
+    inst = get_profile("systems", tone=tone)["report_instructions"]
+    assert "the configuration parameters and their defaults that the sources state" in inst
+    assert inst.count("defaults") == 1  # one phrase, no new mandatory block
