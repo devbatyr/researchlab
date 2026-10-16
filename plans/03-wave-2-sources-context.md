@@ -152,3 +152,169 @@
 |---|---|---|
 | 2026-10-15 | мозг проекта | Волна открыта. |
 | 2026-10-16 | ревьюер | Волна 1 закрыта; добавлены поправки по её итогам, база (конец волны 1) и порядок фаз 0–5 (раздел 0.1). Старт — фаза 0 без деплоя. |
+| 2026-10-16 | рабочий агент | **Фаза 0 (PW-0.1–0.5)** прямо в master, без деплоя и живых прогонов: ярусы и стоп-лист в YAML профилей, `source_meta.py`, `scripts/context_metrics.py`, база волны 2 и волны 0 по метрикам, лист для MP-22 (`evals/mp22_label_sheet.md`, 102 чанка). Тесты 773 passed / 4 skipped, ruff и mypy чистые. Подробности — «Фаза 0: результаты». |
+
+## 4. Фаза 0: результаты
+
+Ядро, `values.yaml`, `Chart.yaml` и тексты промптов не менялись; деплоя и живых прогонов нет. Сверка Ollama (`/api/embed`) шла при `running = 0` в `runs`.
+
+### PW-0.1. Ярусы и стоп-лист
+
+- **YAML профилей** (только новые поля): `hardware` — primary `st.com, espressif.com, ti.com, nxp.com, infineon.com, microchip.com, nordicsemi.com`, secondary `github.com, readthedocs.io, readthedocs.org`; `systems` — primary `kernel.org, man7.org, doc.dpdk.org, postgresql.org, raft.github.io, docs.rs`, secondary `lwn.net, github.com, readthedocs.io, readthedocs.org`; `local_ai` — primary `arxiv.org, huggingface.co`, secondary `github.com`; `due_diligence` и `general` — пустые списки. MP-12 не делит список `systems` на primary и secondary: `lwn.net` и `github.com` я отнёс к secondary (как `github.com` в hardware), остальное — к primary; `docs.kernel.org` отдельно не вписан, он матчится как поддомен `kernel.org`. `readthedocs.org` добавлен рядом с `readthedocs.io` (старый домен того же сервиса; в трейсах `dpdk.readthedocs.org`).
+- **`profiles/deny_domains.yaml`** (в каталоге `telegram_bot/app/domain/profiles/`; загрузчик профилей его пропускает): магазины и каталоги приложений (`otvertka.kz, chipdip.ru, aliexpress.*, amazon.*, ebay.*, ozon.ru, wildberries.ru, alibaba.com, apps.apple.com, play.google.com`), агрегаторы и авто-пересказы (`emergentmind.com, getmulti.ai, slideshare.net, scribd.com, lobste.rs, news.ycombinator.com`), зеркало (`netlify.app`), видео (`youtube.com, youtu.be, vimeo.com, rutube.ru, tiktok.com`), соцсети (`x.com, twitter.com, facebook.com, instagram.com, linkedin.com, pinterest.*, vk.com, t.me, threads.net`).
+- **Что нашёл в трейсах** (в `outputs/` лежат 32 трейса, 176 доменов; записей про `otvertka.kz` и `chipdip.ru` там нет — они из прежних прогонов, взяты из ТЗ): `youtube.com` (9 прогонов), `x.com` (6), `emergentmind.com` (12), `getmulti.ai` (2), `slideshare.net`, `linkedin.com`, `apps.apple.com`, `dreamy-noether-22777e.netlify.app` (зеркало DPDK). Из них сам выбор «агрегатор / авто-пересказ» для `emergentmind.com`, `getmulti.ai`, `lobste.rs`, `news.ycombinator.com` и «зеркало» для `netlify.app` — моё решение, ревьюер подтверждает или убирает. Не внёс, но встречается часто: `codemia.io`, `dev.to`, `unixism.net`, `kernel-internals.org`, `manpages.debian.org`, `man.archlinux.org` — это ярус `community`/блоги, не мусор по домену.
+- **Загрузка.** `get_profile()` теперь отдаёт `primary_domains`, `secondary_domains`, `deny_domains`; `load_deny_domains()`. Поддомены матчатся (`docs.kernel.org` → `kernel.org`, `foo.readthedocs.io`), `name.*` — любой публичный суффикс (`pinterest.com`, `pinterest.co.uk`). В поиске не используются.
+
+### PW-0.2. Метаданные источника (`telegram_bot/app/domain/source_meta.py`)
+
+Функции: `tier(url, profile)`, `source_type(url, title, text="")`, `version(url, title)`, `doc_key(url)`, а также `version_key`, `is_old_marker`, `host_matches`. Без зависимостей от бота. Порядок `tier`: deny → форум (даже на домене вендора: `community.st.com` = `community`) → primary → secondary → community. Порядок типа: mailing-list → forum → source → docs → blog → other.
+
+- **Версия.** Из URL: `api-1.7`, `guides-21.02`, `/en/v16.04/`, `/doc/html/v5.6/`, `/docs/8.1/`, `/v2.4/`, `/2.4/` (но не `0902.0` — папка hypermail), `/latest|stable|current|devel/`; из Title: `RM0090 … Rev 19` → `Rev 19`, `… 21.02.0 documentation`, `Documentation: 18:`, `v2.4`; год в пути `/2020/08/24/`, `/2014-March/`. `doc_key`: хост и путь без сегментов версии (`api-1.7/x.html` = `api/x.html`; `readthedocs.org` = `readthedocs.io`; `www.kernel.org/doc/html/v5.6/` = `docs.kernel.org/`). Явный старый маркер (`OLD_BEFORE`): только DPDK ниже 17 (watermark удалён в 17.05, ревью G7).
+- **Тесты.** `tests/test_source_meta.py` — 41 реальный URL (из трейсов волн 0–1: DPDK `api-1.7`/`api-1.8`/`api`/`guides-21.02`/`guides`/readthedocs `v16.04`, `mails.dpdk.org`, narkive, lkml, lore, LWN, man7, docs.kernel.org, kernel.org `v5.6`, postgresql 8.1/current, interdb, github blob, docs.rs, st.com RM0090, community.st.com, signalintegrityjournal, ti.com video, chelseatroy, dev.to, arxiv, стоп-лист) и правила версии, порядка, `doc_key`; `tests/test_profiles.py` — поля профилей, стоп-лист, матчинг хостов.
+
+Таблица (ярус по профилю темы; `—` = нет):
+
+| URL | профиль | ярус | тип | версия |
+|---|---|---|---|---|
+| doc.dpdk.org/api-1.7/rte__ring_8h.html | systems | primary | docs | 1.7 (старый маркер) |
+| doc.dpdk.org/api/rte__ring_8h.html | systems | primary | docs | — |
+| doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html | systems | primary | docs | 21.02 |
+| doc.dpdk.org/guides/prog_guide/ring_lib.html | systems | primary | docs | 26.07.0 (из Title) |
+| dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html | systems | secondary | docs | 16.04 (старый маркер) |
+| mails.dpdk.org/archives/dev/2014-March/001741.html | systems | community | mailing-list | 2014 |
+| dev.dpdk.narkive.com/…/dpdk-patch-ring-fix-c11-memory-ordering-issue | systems | community | mailing-list | — |
+| lkml.indiana.edu/hypermail/linux/kernel/0902.0/01759.html | systems | community | mailing-list | — |
+| lore.kernel.org/io-uring/…/T/ (Title «[RFC 0/3] …») | systems | primary | mailing-list | — |
+| lwn.net/Articles/879724 («Zero-copy network transmission with io_uring») | systems | secondary | other; **mailing-list** при `RFC`/`patch set`/`proposal` в тексте | — |
+| lwn.net/Articles/810414 | systems | secondary | other | — |
+| man7.org/linux/man-pages/man2/io_uring_setup.2.html | systems | primary | docs | — |
+| docs.kernel.org/networking/msg_zerocopy.html | systems | primary | docs | — |
+| kernel.org/doc/html/v5.6/core-api/pin_user_pages.html | systems | primary | docs | 5.6 |
+| postgresql.org/docs/8.1/runtime-config-wal.html | systems | primary | docs | 8.1 |
+| postgresql.org/docs/current/wal-internals.html | systems | primary | docs | current |
+| wiki.postgresql.org/wiki/Full_page_writes | systems | primary | other | — |
+| interdb.jp/pg/pgsql09/04.html | systems | community | other | — |
+| github.com/torvalds/linux/blob/master/fs/eventfd.c | systems | secondary | source | — |
+| docs.rs/io-uring/latest/io_uring/struct.Submitter.html | systems | primary | docs | latest |
+| st.com/resource/en/reference_manual/rm0090-….pdf («RM0090 … Rev 19») | hardware | primary | docs | Rev 19 |
+| community.st.com/stm32-mcus-products-25/spi-timing-117617 | hardware | **community** | forum | — |
+| signalintegrityjournal.com/articles/967-introduction-to-spi-interface | hardware | community | blog | — |
+| ti.com/video/6246789954001 | hardware | primary | other | — |
+| github.com/Traumflug/Teacup_Firmware/blob/master/spi-stm32.c | hardware | secondary | source | — |
+| chelseatroy.com/2020/08/24/raft-8-log-replication-part-3 | systems | community | other | 2020 |
+| dev.to/dhanani_ansh/… | systems | community | blog | — |
+| arxiv.org/html/2004.05074v2 | local_ai | primary | other | — |
+| youtube.com/watch…, x.com/…, pinterest.co.uk/…, chipdip.ru/…, otvertka.kz/…, emergentmind.com/… | любой | deny | other | — |
+| dreamy-noether-22777e.netlify.app/guides/… | systems | deny | docs | — |
+| stackoverflow.com/…, reddit.com/…, blog.csdn.net/… | hardware | community | forum | — |
+
+**Спорные случаи** (ревьюеру решить):
+1. **LWN RFC.** По Title статья 879724 «Zero-copy network transmission with io_uring» не содержит RFC/patch/proposal; признак есть только в тексте (в части чанков). Поэтому `source_type(url, title, text)` принимает текст страницы и для lwn.net ищет `RFC`, `patch set`, `[PATCH`, `proposal`; «просто patch» в тексте не считается (слишком много ложных). Следствие для фазы 1: тип нужно решать **по URL**, объединив чанки страницы, а не по одному чанку. Так же помечается LWN 776703 («Ringing in a new asynchronous I/O API», слово «proposal» в тексте) и 726917, 1095713.
+2. **`blog` и `other`.** `blog` — широкое правило: `github.io`, `dev.to`, `medium`, `substack`, `blog.*`, пути `/blog/`, `/posts/`, `/articles/`. Поэтому `signalintegrityjournal.com/articles/…` — `blog`, хотя это журнал; `interdb.jp` (онлайн-книга о внутренностях PostgreSQL), `chelseatroy.com`, `arxiv.org` — `other`.
+3. **Видео на домене вендора.** `ti.com/video/…` — primary по домену, тип `other`.
+4. **`raft.github.io`** — primary/docs, хотя домен `github.io` в типах остальных — блог.
+5. **Старый маркер** только для DPDK (<17); для PostgreSQL 8.1 устаревание считается лишь относительно более новой копии того же документа в том же контексте.
+6. **`github.com/…/discussions/…`** — форум по пути `/discussions/`; **`github.com/…` без `blob/tree/raw`** — `other`.
+
+### PW-0.3. `scripts/context_metrics.py`
+
+Запуск: `scripts/context_metrics.py RUN…` (JSON), `--table [--by-topic]`, `--lists`, `--pair A B`; профиль берётся из `report.md` прогона (или JSON волны 0), `--profile` переопределяет. Разбор чанков — оба формата заголовка (`Source:` и `[n] Source:`; заголовок = строка `Source: …` и сразу за ней `Title:`, поэтому слово «Source:» внутри текста не режет чанк). n — из заголовка, иначе из `content.source_map`, иначе по порядку первого появления URL в прогоне. По чанку: n, URL, домен, ярус, тип, версия, `doc_key`, символы. По контексту и по прогону: `primary_share` и доли по ярусам и типам (по символам), чанки и символы из deny, устаревшие чанки (есть более новая версия того же `doc_key` в том же контексте — «без версии» и `latest` считаются новейшими — или явный старый маркер), дубли абзацев (строка ≥ 40 симв., нормализованный текст — нижний регистр, схлопнутые пробелы — уже встречался в том же контексте), максимум чанков на URL, «контекст на границе бюджета» (длина ≥ 49 152: срез по символам, поэтому последний чанк не целый), число источников, первые 10 источников и их сравнение для пары.
+
+**Detailed.** `content.context` — список: первый элемент основной контекст, остальные — по одному на подтему, в порядке трейса; имён подтем в трейсе нет, поэтому контексты подтем помечены только порядком. Метрики считаются по каждому контексту отдельно (`contexts[i]`) и сводятся в `summary` (счётчики — суммы по контекстам, доли — с весом в символах; «у бюджета» — `k/n` контекстов). Контексты подтем в базе волны 1 заканчиваются на 33–42 тыс. символов (бюджет к ним не применялся), у основного — ровно 49 152.
+
+Тесты: `tests/test_context_metrics.py` (13): оба формата, слово `Source:` в тексте, источники номера, доли по символам, устаревшие (DPDK `api-1.7`, PostgreSQL 8.1 против `current`, одиночный DPDK 16.04), дубли, максимум на URL, бюджет, пустой контекст, профиль из метаданных, detailed, файл волны 0, пара, таблица.
+
+### PW-0.4. База волны 2 по метрикам
+
+Таблица `scripts/context_metrics.py --table --by-topic` по 13 прогонам (фаза 5 волны 1: E1–E4, E6 × 2; E5 из R-5.1 × 3). Доли — по символам чанков, %; `at budget` — контекстов у бюджета; E5 — сумма по шести контекстам (основной + 5 подтем).
+
+| run | topic | sources | chunks | chunk_chars | primary % | secondary % | community % | deny chunks | docs % | source % | mailing-list % | forum % | blog % | stale chunks | dup paragraphs | max chunks/URL | at budget |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| h7az3u6r | E1 | 11 | 44 | 49066 | 52.9 | 11.1 | 26.9 | 5 | 63.9 | 0.0 | 0.0 | 0.0 | 0.0 | 12 | 53 | 9 | 1/1 |
+| zxnso2zv | E1 | 12 | 42 | 49069 | 33.7 | 6.2 | 50.9 | 5 | 60.8 | 1.8 | 20.2 | 0.0 | 0.0 | 10 | 76 | 8 | 1/1 |
+| 2shfts2m | E2 | 15 | 43 | 49068 | 32.1 | 13.7 | 52.0 | 1 | 50.9 | 0.0 | 6.6 | 0.0 | 15.9 | 0 | 13 | 6 | 1/1 |
+| erinejiw | E2 | 15 | 43 | 49068 | 15.1 | 20.2 | 62.5 | 1 | 52.4 | 0.0 | 8.5 | 0.0 | 7.6 | 0 | 12 | 6 | 1/1 |
+| 2k6s344w | E3 | 17 | 43 | 49068 | 0.0 | 0.0 | 100.0 | 0 | 0.0 | 0.0 | 0.0 | 8.4 | 60.3 | 0 | 22 | 5 | 1/1 |
+| gvnmiz4a | E3 | 16 | 44 | 49065 | 0.0 | 12.3 | 87.6 | 0 | 0.0 | 12.3 | 0.0 | 8.8 | 37.4 | 0 | 12 | 9 | 1/1 |
+| ezvqh5zl | E4 | 8 | 43 | 49068 | 0.0 | 4.6 | 94.5 | 1 | 0.0 | 31.2 | 0.0 | 0.0 | 45.1 | 0 | 12 | 10 | 1/1 |
+| kalaf62y | E4 | 13 | 42 | 49070 | 0.0 | 9.9 | 90.1 | 0 | 0.0 | 30.3 | 0.0 | 2.7 | 28.6 | 0 | 15 | 9 | 1/1 |
+| qmo4m4u7 | E6 | 15 | 42 | 49070 | 10.5 | 20.2 | 69.4 | 0 | 12.7 | 20.2 | 0.0 | 0.0 | 53.2 | 0 | 18 | 8 | 1/1 |
+| oggkskwq | E6 | 14 | 40 | 49074 | 6.2 | 4.5 | 75.5 | 5 | 6.2 | 4.5 | 0.0 | 0.0 | 54.1 | 0 | 17 | 8 | 1/1 |
+| jlljm3qk | E5 | 41 | 222 | 247448 | 13.7 | 15.4 | 70.5 | 3 | 50.1 | 5.6 | 1.5 | 0.0 | 21.9 | 0 | 86 | 8 | 1/6 |
+| pkt5h43y | E5 | 40 | 230 | 254596 | 15.2 | 24.3 | 57.9 | 8 | 43.8 | 4.9 | 5.3 | 2.2 | 18.4 | 0 | 83 | 10 | 1/6 |
+| 76liovmx | E5 | 33 | 228 | 254581 | 14.5 | 41.4 | 39.7 | 10 | 30.1 | 10.5 | 10.6 | 0.0 | 10.9 | 0 | 74 | 10 | 1/6 |
+| **mean** (2) | E1 | **11.5** | **43.0** | **49067.5** | **43.3** | **8.7** | **38.9** | **5.0** | **62.3** | **0.9** | **10.1** | **0.0** | **0.0** | **11.0** | **64.5** | **8.5** | **2/2** |
+| **mean** (2) | E2 | **15.0** | **43.0** | **49068.0** | **23.6** | **16.9** | **57.2** | **1.0** | **51.6** | **0.0** | **7.5** | **0.0** | **11.8** | **0.0** | **12.5** | **6.0** | **2/2** |
+| **mean** (2) | E3 | **16.5** | **43.5** | **49066.5** | **0.0** | **6.2** | **93.8** | **0.0** | **0.0** | **6.2** | **0.0** | **8.6** | **48.8** | **0.0** | **17.0** | **7.0** | **2/2** |
+| **mean** (2) | E4 | **10.5** | **42.5** | **49069.0** | **0.0** | **7.2** | **92.3** | **0.5** | **0.0** | **30.8** | **0.0** | **1.4** | **36.9** | **0.0** | **13.5** | **9.5** | **2/2** |
+| **mean** (3) | E5 | **38.0** | **226.7** | **252208.3** | **14.5** | **27.0** | **56.0** | **7.0** | **41.3** | **7.0** | **5.8** | **0.7** | **17.1** | **0.0** | **81.0** | **9.3** | **3/18** |
+| **mean** (2) | E6 | **14.5** | **41.0** | **49072.0** | **8.3** | **12.3** | **72.5** | **2.5** | **9.4** | **12.3** | **0.0** | **0.0** | **53.7** | **0.0** | **17.5** | **8.0** | **2/2** |
+
+Для сравнения — **база волны 0** (`evals/contexts/*.json`, 12 прогонов; ярусы по профилям с PW-0.1, пометка `deny` по новому стоп-листу — в волне 0 стоп-листа не было):
+
+| run | topic | sources | chunks | chunk_chars | primary % | secondary % | community % | deny chunks | docs % | source % | mailing-list % | forum % | blog % | stale chunks | dup paragraphs | max chunks/URL | at budget |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 22zskrif | E3 | 16 | 43 | 49067 | 0.0 | 0.0 | 96.2 | 2 | 0.0 | 0.0 | 0.0 | 0.0 | 65.0 | 0 | 8 | 7 | 1/1 |
+| bnqvuoh4 | E6 | 16 | 42 | 49070 | 0.0 | 0.0 | 86.5 | 6 | 2.3 | 0.0 | 0.0 | 0.0 | 46.8 | 0 | 8 | 8 | 1/1 |
+| fgfloe6b | E1 | 12 | 43 | 49068 | 30.2 | 13.6 | 50.7 | 2 | 36.9 | 7.0 | 0.0 | 0.0 | 44.1 | 7 | 69 | 6 | 1/1 |
+| kgftsm7s | E4 | 12 | 41 | 49072 | 0.0 | 2.3 | 88.4 | 4 | 9.2 | 20.4 | 0.0 | 6.6 | 39.3 | 0 | 14 | 8 | 1/1 |
+| kjfcm2cq | E4 | 15 | 43 | 49068 | 2.2 | 7.0 | 89.8 | 1 | 0.0 | 27.9 | 0.0 | 12.2 | 45.6 | 0 | 9 | 8 | 1/1 |
+| kqyea2v4 | E3 | 11 | 33 | 38791 | 0.0 | 0.0 | 92.5 | 3 | 10.3 | 0.0 | 0.0 | 0.0 | 47.4 | 0 | 8 | 8 | 0/1 |
+| okiaxwca | E1 | 14 | 42 | 49070 | 44.6 | 30.3 | 19.7 | 2 | 65.0 | 9.9 | 5.3 | 0.0 | 7.7 | 9 | 83 | 6 | 1/1 |
+| p7urhfrj | E5 | 43 | 228 | 251444 | 25.9 | 9.0 | 57.6 | 16 | 51.5 | 0.1 | 6.2 | 2.4 | 14.3 | 0 | 95 | 10 | 1/6 |
+| r6cxz6oc | E6 | 16 | 44 | 49066 | 10.0 | 0.0 | 90.0 | 0 | 11.3 | 0.0 | 0.0 | 0.0 | 64.8 | 0 | 9 | 6 | 1/1 |
+| rjedodvf | E2 | 12 | 38 | 41103 | 16.2 | 2.6 | 73.2 | 3 | 44.7 | 0.0 | 2.6 | 0.0 | 20.4 | 0 | 5 | 7 | 0/1 |
+| wdilibov | E3 | 15 | 44 | 49065 | 0.0 | 0.0 | 94.3 | 3 | 8.9 | 0.0 | 0.0 | 0.0 | 63.4 | 0 | 8 | 9 | 1/1 |
+| xyjv5v55 | E2 | 13 | 44 | 49066 | 27.5 | 2.2 | 62.4 | 3 | 53.0 | 0.0 | 2.2 | 0.0 | 9.1 | 0 | 9 | 7 | 1/1 |
+| **mean** (2) | E1 | **13.0** | **42.5** | **49069.0** | **37.4** | **21.9** | **35.2** | **2.0** | **51.0** | **8.4** | **2.6** | **0.0** | **25.9** | **8.0** | **76.0** | **6.0** | **2/2** |
+| **mean** (2) | E2 | **12.5** | **41.0** | **45084.5** | **21.9** | **2.4** | **67.8** | **3.0** | **48.9** | **0.0** | **2.4** | **0.0** | **14.8** | **0.0** | **7.0** | **7.0** | **1/2** |
+| **mean** (3) | E3 | **14.0** | **40.0** | **45641.0** | **0.0** | **0.0** | **94.3** | **2.7** | **6.4** | **0.0** | **0.0** | **0.0** | **58.6** | **0.0** | **8.0** | **8.0** | **2/3** |
+| **mean** (2) | E4 | **13.5** | **42.0** | **49070.0** | **1.1** | **4.7** | **89.1** | **2.5** | **4.6** | **24.1** | **0.0** | **9.4** | **42.5** | **0.0** | **11.5** | **8.0** | **2/2** |
+| **mean** (1) | E5 | **43.0** | **228.0** | **251444.0** | **25.9** | **9.0** | **57.6** | **16.0** | **51.5** | **0.1** | **6.2** | **2.4** | **14.3** | **0.0** | **95.0** | **10.0** | **1/6** |
+| **mean** (2) | E6 | **16.0** | **43.0** | **49068.0** | **5.0** | **0.0** | **88.2** | **3.0** | **6.8** | **0.0** | **0.0** | **0.0** | **55.8** | **0.0** | **8.5** | **7.0** | **2/2** |
+
+Первые 10 источников в паре прогонов одной темы (множество / совпадение с начала): E1 6/0, E2 6/0, E3 1/0, E4 5/1, E6 8/4; E5 (три прогона) 3/0, 1/0, 3/0. Из стоп-листа в контекстах базы волны 2: `emergentmind.com` 16 чанков, `youtube.com` 9, `getmulti.ai` 8, `x.com` 5, `apps.apple.com` 1; в базе волны 0: `emergentmind.com` 24, `x.com` 11, `linkedin.com` 4, `slideshare.net` 4, `youtube.com` 2.
+
+**mailing-list / RFC, forum и устаревшие версии по темам** (база волны 2, `--lists`; чанков = символы чанков URL во всех прогонах темы):
+
+#### E1
+- **mailing-list** (1 URL): 
+  - https://dev.dpdk.narkive.com/iPnSGo2f/dpdk-patch-ring-fix-c11-memory-ordering-issue — community, version None, в 1 прогонах, 9893 симв.
+- **forum** (0 URL): нет
+- **stale** (3 URL): 
+  - https://doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html — primary, version 21.02, в 1 прогонах, 10574 симв.
+  - https://doc.dpdk.org/guides-25.11/prog_guide/ring_lib.html — primary, version 25.11, в 1 прогонах, 10019 симв.
+  - http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html — secondary, version 16.04, в 2 прогонах, 5505 симв.
+#### E2
+- **mailing-list** (1 URL): 
+  - https://lwn.net/Articles/879724 — secondary, version None, в 2 прогонах, 7435 симв.
+- **forum** (0 URL): нет
+- **stale** (0 URL): нет
+#### E3
+- **mailing-list** (0 URL): нет
+- **forum** (1 URL): 
+  - https://github.com/etcd-io/etcd/discussions/19559 — community, version None, в 2 прогонах, 8427 симв.
+- **stale** (0 URL): нет
+#### E4
+- **mailing-list** (0 URL): нет
+- **forum** (1 URL): 
+  - https://community.st.com/stm32-mcus-60/how-is-my-spi-s-baudrate-calculated-using-stm32cubemx-120743 — community, version None, в 1 прогонах, 1328 симв.
+- **stale** (0 URL): нет
+#### E5
+- **mailing-list** (4 URL): 
+  - https://lwn.net/Articles/879724 — secondary, version None, в 3 прогонах, 32081 симв.
+  - https://lwn.net/Articles/1095713 — secondary, version None, в 1 прогонах, 4902 симв.
+  - https://lwn.net/Articles/726917 — secondary, version None, в 1 прогонах, 4045 симв.
+  - https://lwn.net/Articles/776703 — secondary, version None, в 1 прогонах, 3072 симв.
+- **forum** (1 URL): 
+  - https://github.com/axboe/liburing/discussions/1149 — community, version None, в 1 прогонах, 5715 симв.
+- **stale** (0 URL): нет
+
+Отдельно по заданным пунктам:
+- **LWN RFC по io_uring** (`lwn.net/Articles/879724`, «Zero-copy network transmission with io_uring», 2021): E2 — в обоих прогонах (3 чанка, 3255 и 4180 симв.); E5 — во всех трёх (7 чанков 7778 симв.; 14 чанков 16 219 симв.; 25 чанков 28 580 симв.); в базе волны 0 — в `p7urhfrj` (10 чанков), `rjedodvf`, `xyjv5v55`. Тип `mailing-list` ставится по тексту (см. спорный случай 1).
+- **doc.dpdk.org / DPDK старых версий** (E1): в `h7az3u6r` — `guides-21.02` (9 чанков, 10 574 симв.) и `dpdk.readthedocs.org/en/v16.04` (3 чанка, 3323 симв.); в `zxnso2zv` — `v16.04` (2 чанка, 2182 симв.); `guides-25.11` (старше `guides/` 26.07.0) — в одном прогоне. В базе волны 0: `doc.dpdk.org/api-1.7/rte__ring_8h.html` (4 чанка, 4389 симв.) и `v16.04` (5 чанков) в `okiaxwca`; `guides-21.02` (6 чанков) в `fgfloe6b`. `api-1.7` в базе волны 2 нет.
+- **Статьи SPI с режимами** (E4): `signalintegrityjournal.com/articles/967-introduction-to-spi-interface` — статья с перепутанными Mode 2/3 — в `ezvqh5zl` (8 чанков, 8401 симв.); `controllerstech.com/how-to-use-spi-with-stm32` в том же прогоне; в `kalaf62y` — `totalphase.com/blog/2024/07/understanding-spi-clock-signals-…` (1 чанк); в базе волны 0 — `blog.embeddedexpert.io?p=2207` (`kgftsm7s`). Форум: `community.st.com/…baudrate-calculated…` (1328 симв., 1 прогон).
+
+### PW-0.5. Лист для MP-22
+
+`evals/mp22_label_sheet.md`, генератор — `scripts/mp22_label_sheet.py` (Ollama `192.168.1.20:11434`, `nomic-embed-text`, без префиксов, как в ядре; проверка `running = 0` — перед обращением). 102 чанка из 1106 чанков контекстов базы волны 2, по 17 на тему (E1–E6), дубли текста исключены, не более 3 чанков на URL, выбор равномерный по сходству с темой от самых близких до самых далёких. Колонки: id, тема, run_id, n, URL, ярус, сходство с темой, максимум по подзапросам прогона, первые ~400 символов, пустая «метка». В заголовке листа — темы и подзапросы каждого прогона. Сходство с темой: минимум 0,524, квартили 0,707 / 0,750 / 0,800, максимум 0,896; максимум по подзапросам: 0,534 / 0,731 / 0,764 / 0,807 / 0,896. Ярусы выбранных: community 75, primary 13, secondary 9, deny 5. Примечание: в каждом прогоне полная тема входит в подзапросы (pinned), поэтому у части чанков «максимум по подзапросам» равен сходству с темой.

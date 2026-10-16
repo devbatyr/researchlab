@@ -8,6 +8,7 @@ or --profile. Offline, no network: the search is live, so composition can only b
   scripts/context_metrics.py outputs/2026-10-16/15-52_..._h7az3u6r            # JSON
   scripts/context_metrics.py --table RUN1 RUN2 ...                             # markdown table, one row per run
   scripts/context_metrics.py --table --by-topic RUN1 RUN2 ...                  # + mean per topic (E1..E6)
+  scripts/context_metrics.py --lists RUN1 RUN2 ...                             # mailing-list / forum / stale URLs per topic
   scripts/context_metrics.py --pair RUN_A RUN_B                                # first 10 sources of two runs
 
 What is a chunk: `content.context` holds the text the writer gets, as a list; each element is one LLM call context (research
@@ -296,6 +297,29 @@ def markdown_table(runs: list[dict[str, Any]], by_topic: bool = False) -> str:
     return "\n".join(lines)
 
 
+def problem_lists(runs: list[dict[str, Any]]) -> str:
+    """Per topic: URLs of type mailing-list / forum and stale versions that reached the context (input of MP-11, MP-12)."""
+    topics: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
+    for r in runs:
+        label = topic_label(r["meta"])
+        for c in (x for ctx_ in r["contexts"] for x in ctx_["chunk_list"]):
+            for cat, hit in (("mailing-list", c["type"] == "mailing-list"), ("forum", c["type"] == "forum"), ("stale", c["stale"])):
+                if hit:
+                    e = topics.setdefault(label, {}).setdefault(cat, {}).setdefault(
+                        c["url"], {"tier": c["tier"], "version": c["version"], "runs": set(), "chars": 0})
+                    e["runs"].add(r["meta"].get("run_id"))
+                    e["chars"] += c["chars"]
+    out = []
+    for label in sorted(topics):
+        out.append(f"#### {label}")
+        for cat in ("mailing-list", "forum", "stale"):
+            items = topics[label].get(cat, {})
+            out.append(f"- **{cat}** ({len(items)} URL): " + ("нет" if not items else ""))
+            for url, e in sorted(items.items(), key=lambda kv: -kv[1]["chars"]):
+                out.append(f"  - {url} — {e['tier']}, version {e['version']}, в {len(e['runs'])} прогонах, {e['chars']} симв.")
+    return "\n".join(out)
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("runs", nargs="+", help="run folder, trace.json or evals/contexts/<run_id>.json")
@@ -303,6 +327,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--budget", type=int, default=DEFAULT_BUDGET, help="context budget in characters (default 49152)")
     ap.add_argument("--table", action="store_true", help="markdown table, one row per run")
     ap.add_argument("--by-topic", action="store_true", help="with --table: add the mean per topic")
+    ap.add_argument("--lists", action="store_true", help="per topic: mailing-list, forum and stale URLs in the contexts")
     ap.add_argument("--pair", action="store_true", help="compare the first 10 sources of exactly two runs")
     args = ap.parse_args(argv)
     runs = [analyze_run(Path(p), args.profile, args.budget) for p in args.runs]
@@ -310,6 +335,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         if len(runs) != 2:
             ap.error("--pair needs exactly two runs")
         print(json.dumps(compare_pair(runs[0], runs[1]), indent=2))
+    elif args.lists:
+        print(problem_lists(runs))
     elif args.table:
         print(markdown_table(runs, args.by_topic))
     else:
