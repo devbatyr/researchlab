@@ -1,0 +1,8 @@
+# Wave 1, phase 1 (PU-1.1...1.5, MP-32): the new prompts. Run with --stream, K=3 on E1-E4, E6.
+# The control is `nothink` of outputs/replay/wave1-ph0-think (same mode as prod 0.3.8: think=false); it is not re-run.
+variants:
+  - label: ph1
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.9
+    bot_ref: null        # current checkout (new profile texts)
+    temperature: null    # as in prod: taken from the recorded report call (0.35)
+    think: "false"
