@@ -1,10 +1,11 @@
 import base64
 import os
-import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, IntEnum
 from typing import Any, Dict, List, Optional, Tuple
+
+from .topic_aspects import hardware_pinned, parse_aspects
 
 
 def generate_run_id() -> str:
@@ -91,18 +92,15 @@ class ResearchRequest:
                 "deny_domains": list(profile.get("deny_domains") or []),
             },
         }
-        # Rule C6: Deterministic reference manual subqueries for Hardware profile
+        # MP-13: aspects of a `<component>: a, b and c` topic go first as queries of their own (all profiles);
+        # Rule C6: the hardware profile adds one short pinned query: the component tokens and `reference manual`
+        aspects = parse_aspects(self.query)
+        if aspects:
+            headers["aspect_subqueries"] = aspects
         if profile.get("id", self.profile_id) == "hardware":
-            latin_tokens = [
-                tok for tok in re.findall(r"\b[A-Za-z0-9_]+\b", self.query)
-                if not tok.isdigit() and len(tok) >= 2
-            ]
-            if latin_tokens:
-                tokens_str = " ".join(latin_tokens)
-                headers["pinned_subqueries"] = [
-                    f"{tokens_str} reference manual registers",
-                    f"{tokens_str} technical reference manual",
-                ]
+            pinned = hardware_pinned(self.query)
+            if pinned:
+                headers["pinned_subqueries"] = pinned
 
         gptr_source = "local" if self.report_source == "my_docs" else self.report_source
         return {

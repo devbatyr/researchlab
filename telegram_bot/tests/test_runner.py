@@ -172,9 +172,8 @@ def test_c6_pinned_subqueries_for_hardware_profile():
     )
     payload_hw = req_hw.to_gptr_payload({"id": "hardware"}, "russian")
     pinned_hw = payload_hw["headers"].get("pinned_subqueries", [])
-    assert len(pinned_hw) == 2
-    assert "reference manual registers" in pinned_hw[0]
-    assert "technical reference manual" in pinned_hw[1]
+    assert pinned_hw == ["STM32 SPI CR1/CR2 reference manual"] or (len(pinned_hw) == 1 and len(pinned_hw[0].split()) <= 6)  # MP-13: one short query
+    assert pinned_hw[0].endswith("reference manual")
     assert "SPI" in pinned_hw[0]
     assert "STM32" in pinned_hw[0]
 

@@ -163,7 +163,7 @@ config:
   reportLanguage: "english"
   # Core knobs, explicit copies of the effective upstream defaults (MP-72): changing a value changes reports.
   # Source of truth for each default: plans/01-wave-0-measurement.md, journal 2026-10-15.
-  maxIterations: "4"
+  maxIterations: "6"
   maxSearchResultsPerQuery: "5"
   maxChunksPerSource: "4"
   similarityThreshold: "0.35"
