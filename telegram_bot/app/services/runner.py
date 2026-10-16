@@ -27,6 +27,10 @@ from .quality import add_prompt_truncation_banner, check_report_quality, check_r
 
 logger = logging.getLogger("researchlab-runner")
 
+# R-5.1: the core stops a detailed run with this code when the model returns no subtopics
+NO_SUBTOPICS_CODE = "no_subtopics"
+NO_SUBTOPICS_MESSAGE = "Не удалось разбить тему на подтемы. Попробуйте research_report или повторите запрос."
+
 
 def format_yaml_metadata(
     query: str,
@@ -369,7 +373,17 @@ class ResearchRunner:
                 error_message="Исследование было остановлено пользователем или системой",
                 duration_s=time.time() - start_time
             )
-        except (BackendError, BackendDisconnected, BackendStalled, asyncio.TimeoutError) as e:
+        except BackendError as e:
+            logger.error(f"Backend error for user {user_id}: {type(e).__name__}: {e}")
+            no_subtopics = str(e).startswith(NO_SUBTOPICS_CODE)
+            return RunResult(
+                success=False,
+                status=RunStatus.FAILED,
+                error_type="Нет подтем" if no_subtopics else type(e).__name__,
+                error_message=NO_SUBTOPICS_MESSAGE if no_subtopics else str(e),
+                duration_s=time.time() - start_time
+            )
+        except (BackendDisconnected, BackendStalled, asyncio.TimeoutError) as e:
             logger.error(f"Backend error for user {user_id}: {type(e).__name__}: {e}")
             return RunResult(
                 success=False,

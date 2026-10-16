@@ -450,3 +450,44 @@ async def test_p31_runner_extracts_local_sources_from_trace_context(tmp_path):
 
 
 
+
+
+async def test_r51_no_subtopics_error_fails_the_run_with_a_short_user_message(tmp_path):
+    """R-5.1: the core's `no_subtopics` error ends the run as failed with a short text, no degraded report."""
+    from app.domain.models import ResearchRequest, RunStatus
+    from app.services.gptr_client import BackendError
+
+    class MockGPTRClient:
+        async def run(self, payload, on_event):
+            raise BackendError("no_subtopics: the model returned no subtopics for the detailed report")
+
+    runner = ResearchRunner(settings=Settings(telegram_bot_token="test", outputs_dir=str(tmp_path)), gptr_client=MockGPTRClient())
+    req = ResearchRequest(user_id=11, chat_id=11, status_msg_id=11, query="io_uring", run_id="run_nosub", profile_id="systems")
+
+    async def _noop(x):
+        pass
+
+    res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
+    assert res.success is False
+    assert res.status == RunStatus.FAILED
+    assert "подтем" in res.error_message and "research_report" in res.error_message
+    assert "no_subtopics" not in res.error_message
+    assert res.report_content in (None, "")
+
+
+async def test_r51_other_backend_errors_keep_their_text(tmp_path):
+    from app.domain.models import ResearchRequest, RunStatus
+    from app.services.gptr_client import BackendError
+
+    class MockGPTRClient:
+        async def run(self, payload, on_event):
+            raise BackendError("Model context exceeded")
+
+    runner = ResearchRunner(settings=Settings(telegram_bot_token="test", outputs_dir=str(tmp_path)), gptr_client=MockGPTRClient())
+    req = ResearchRequest(user_id=12, chat_id=12, status_msg_id=12, query="q", run_id="run_err", profile_id="systems")
+
+    async def _noop(x):
+        pass
+
+    res = await runner.run_task(req=req, on_progress=_noop, on_queue_update=_noop)
+    assert (res.status, res.error_type, res.error_message) == (RunStatus.FAILED, "BackendError", "Model context exceeded")

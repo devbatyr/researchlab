@@ -1452,5 +1452,70 @@ apply(prompts_path, "patch_15j_outline_sources_block",
       "f'<sources>\\n{context}\\n</sources> Using the sources above, generate an outline for a research report in Markdown syntax'",
       add_marker=False)
 
+# 16. R-5.1: detailed subtopics. construct_subtopics runs a LangChain chain directly (not get_chat_response), so patch 2b does not
+#     reach it: pass `think` (OLLAMA_THINK) the same way, repeat once with think=False when the answer is empty or does not parse
+#     into Subtopics (retry_reason="empty_subtopics"), and fail the detailed run with an explicit error when there are none.
+apply(llm_path, "patch_16a_subtopics_think_retry",
+      """        chain = prompt | model | parser
+
+        output = chain.invoke({
+            "task": task,
+            "data": data,
+            "subtopics": subtopics,
+            "max_subtopics": config.max_subtopics
+        })
+
+        return output
+""",
+      """        import os as _os
+        _is_ollama = False
+        try:
+            from langchain_ollama import ChatOllama as _ChatOllama
+            _is_ollama = isinstance(provider.llm, _ChatOllama)
+        except Exception:
+            pass
+        if _is_ollama:
+            _think = _os.environ.get("OLLAMA_THINK", "false").strip().lower() in ("true", "1", "yes")
+            model = model.bind(think=_think)
+        _payload = {
+            "task": task,
+            "data": data,
+            "subtopics": subtopics,
+            "max_subtopics": config.max_subtopics
+        }
+        output = None
+        try:
+            output = (prompt | model | parser).invoke(_payload)
+        except Exception as _e1:
+            print("Exception in parsing subtopics : ", _e1)
+        if _is_ollama and not (output is not None and getattr(output, "subtopics", None)):
+            from ..llm_provider.generic.base import _RETRY_REASON
+            print("Empty subtopics. Retrying once with think=False...")
+            _token = _RETRY_REASON.set("empty_subtopics")
+            try:
+                output = (prompt | model.bind(think=False) | parser).invoke(_payload)
+            except Exception as _e2:
+                print("Exception in parsing subtopics (retry) : ", _e2)
+            finally:
+                _RETRY_REASON.reset(_token)
+
+        return output if output is not None else subtopics
+""")
+dr_path = "/usr/src/app/backend/report_type/detailed_report/detailed_report.py"
+apply(dr_path, "patch_16b_no_subtopics_error",
+      "        return all_subtopics\n",
+      """        if not all_subtopics:
+            # no body to write the sections and the conclusion from: stop the run with an explicit reason; the bot reads
+            # type == "error" (the server's own handler sends type "logs", which the bot does not treat as a failure)
+            msg = "no_subtopics: the model returned no subtopics for the detailed report"
+            if self.websocket:
+                try:
+                    await self.websocket.send_json({"type": "error", "output": msg})
+                except Exception:
+                    pass
+            raise RuntimeError(msg)
+        return all_subtopics
+""")
+
 print("All patches successfully processed.")
 

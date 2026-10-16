@@ -449,3 +449,241 @@ def test_2b_degenerate_retry_trace_record_has_its_reason(core):
         core._RETRY_REASON.reset(token)
     h.on_llm_end(_llm_end("ok", {"eval_count": 9}))
     assert h.records[0]["retry_reason"] == "degenerate_loop" and h.records[0]["think"] is False
+
+
+# ---- core: patch 16 (R-5.1, detailed subtopics) -----------------------------------------------------------------------
+
+_ORIGINAL_SUBTOPICS = '''async def construct_subtopics(task, data, config, subtopics=[]):
+    try:
+        parser = PydanticOutputParser(pydantic_object=Subtopics)
+        prompt = PromptTemplate(template="t", input_variables=[], partial_variables={})
+        provider = get_llm()
+
+        # researchlab-patch:patch_11k_subtopics_model
+        model = _trace_model(provider.llm)
+
+        chain = prompt | model | parser
+
+        output = chain.invoke({
+            "task": task,
+            "data": data,
+            "subtopics": subtopics,
+            "max_subtopics": config.max_subtopics
+        })
+
+        return output
+
+    except Exception as e:
+        print("Exception in parsing subtopics : ", e)
+        return subtopics
+'''
+
+_ORIGINAL_DETAILED = '''class D:
+    def __init__(self, researcher, websocket):
+        self.gpt_researcher = researcher
+        self.websocket = websocket
+
+    async def _get_all_subtopics(self):
+        subtopics_data = await self.gpt_researcher.get_subtopics()
+
+        all_subtopics = []
+        if subtopics_data and subtopics_data.subtopics:
+            for subtopic in subtopics_data.subtopics:
+                all_subtopics.append({"task": subtopic.task})
+        else:
+            print(f"Unexpected subtopics data format: {subtopics_data}")
+
+        return all_subtopics
+'''
+
+
+def _script_apply():
+    tree = ast.parse((ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "apply")
+    ns: dict = {"os": __import__("os"), "sys": sys, "MARKER_PREFIX": "# researchlab-patch:"}
+    exec(compile(ast.Module([fn], []), "apply", "exec"), ns)
+    return ns["apply"]
+
+
+def _patch_args(patch_id):
+    tree = ast.parse((ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "apply" and len(node.args) >= 4:
+            if ast.literal_eval(node.args[1]) == patch_id:
+                return ast.literal_eval(node.args[2]), ast.literal_eval(node.args[3])
+    raise AssertionError(patch_id)
+
+
+def _apply_twice(tmp_path, patch_id, original):
+    f = tmp_path / "target.py"
+    f.write_text(original, encoding="utf-8")
+    old, new = _patch_args(patch_id)
+    apply = _script_apply()
+    apply(str(f), patch_id, old, new)
+    once = f.read_text(encoding="utf-8")
+    apply(str(f), patch_id, old, new)
+    assert f.read_text(encoding="utf-8") == once  # idempotent
+    assert f"# researchlab-patch:{patch_id}" in once and once != original
+    return once
+
+
+class _Subtopics:
+    def __init__(self, items):
+        self.subtopics = [SimpleNamespace(task=t) for t in items]
+
+
+class _Model:
+    """Fake bound ChatOllama: `outputs` are consumed one per invoke; records the bound `think` and retry reason."""
+
+    def __init__(self, outputs, log, core, bound=None):
+        self.outputs, self.log, self.core, self.bound = outputs, log, core, bound or {}
+
+    def bind(self, **kw):
+        return _Model(self.outputs, self.log, self.core, {**self.bound, **kw})
+
+    def run(self, payload):
+        self.log.append({**self.bound, "retry": self.core._RETRY_REASON.get()})
+        out = self.outputs.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+
+class _Chain:
+    def __init__(self, model):
+        self.model = model
+
+    def invoke(self, payload):
+        return self.model.run(payload)
+
+
+class _Piece:
+    def __or__(self, other):
+        return _Piece2(other)
+
+
+class _Piece2:
+    def __init__(self, model):
+        self.model = model
+
+    def __or__(self, parser):
+        return _Chain(self.model)
+
+
+def _subtopics_fn(tmp_path, core, outputs, ollama=True, monkeypatch=None):
+    patched = _apply_twice(tmp_path, "patch_16a_subtopics_think_retry", _ORIGINAL_SUBTOPICS)
+    patched = patched.replace("from ..llm_provider.generic.base import _RETRY_REASON", "from fake_base import _RETRY_REASON")
+    log: list = []
+    stub_ollama = types.ModuleType("langchain_ollama")
+    stub_ollama.ChatOllama = _FakeChatOllama  # type: ignore[attr-defined]
+    fake_base = types.ModuleType("fake_base")
+    fake_base._RETRY_REASON = core._RETRY_REASON  # type: ignore[attr-defined]
+    llm = _FakeChatOllama([], core) if ollama else object()
+    model = _Model(outputs, log, core)
+    ns = {
+        "PydanticOutputParser": lambda **kw: object(),
+        "Subtopics": object,
+        "PromptTemplate": lambda **kw: _Piece(),
+        "get_llm": lambda: SimpleNamespace(llm=llm),
+        "_trace_model": lambda _l: model,
+    }
+    monkeypatch.setitem(sys.modules, "langchain_ollama", stub_ollama)
+    monkeypatch.setitem(sys.modules, "fake_base", fake_base)
+    exec(compile(patched, "patch_16a", "exec"), ns)
+    return ns["construct_subtopics"], log
+
+
+def _cfg():
+    return SimpleNamespace(max_subtopics=3)
+
+
+def test_16a_passes_think_from_env_and_does_not_repeat_a_good_answer(tmp_path, core, monkeypatch):
+    import asyncio
+
+    monkeypatch.delenv("OLLAMA_THINK", raising=False)
+    fn, log = _subtopics_fn(tmp_path, core, [_Subtopics(["a", "b"])], monkeypatch=monkeypatch)
+    out = asyncio.run(fn("t", "d", _cfg()))
+    assert [s.task for s in out.subtopics] == ["a", "b"]
+    assert log == [{"think": False, "retry": None}]
+
+    monkeypatch.setenv("OLLAMA_THINK", "true")
+    fn, log = _subtopics_fn(tmp_path, core, [_Subtopics(["a"])], monkeypatch=monkeypatch)
+    asyncio.run(fn("t", "d", _cfg()))
+    assert log == [{"think": True, "retry": None}]
+
+
+@pytest.mark.parametrize("first", [Exception("Invalid json output: "), _Subtopics([])])
+def test_16a_repeats_once_with_think_false_when_empty_or_unparseable(tmp_path, core, monkeypatch, first):
+    import asyncio
+
+    monkeypatch.setenv("OLLAMA_THINK", "true")
+    fn, log = _subtopics_fn(tmp_path, core, [first, _Subtopics(["x"])], monkeypatch=monkeypatch)
+    out = asyncio.run(fn("t", "d", _cfg()))
+    assert [s.task for s in out.subtopics] == ["x"]
+    assert log == [{"think": True, "retry": None}, {"think": False, "retry": "empty_subtopics"}]
+    assert core._RETRY_REASON.get() is None  # reset after the repeat
+
+
+def test_16a_repeats_only_once_and_falls_back_to_the_old_return(tmp_path, core, monkeypatch):
+    import asyncio
+
+    fn, log = _subtopics_fn(tmp_path, core, [Exception("bad"), Exception("worse")], monkeypatch=monkeypatch)
+    out = asyncio.run(fn("t", "d", _cfg(), subtopics=[]))
+    assert out == []  # the caller's `subtopics` argument, as before the patch
+    assert len(log) == 2
+
+    fn, log = _subtopics_fn(tmp_path, core, [_Subtopics([]), Exception("bad")], monkeypatch=monkeypatch)
+    assert asyncio.run(fn("t", "d", _cfg())).subtopics == [] and len(log) == 2
+
+    fn, log = _subtopics_fn(tmp_path, core, [_Subtopics([]), _Subtopics([])], monkeypatch=monkeypatch)
+    out = asyncio.run(fn("t", "d", _cfg()))
+    assert out.subtopics == [] and len(log) == 2
+
+
+def test_16a_other_providers_are_untouched(tmp_path, core, monkeypatch):
+    import asyncio
+
+    fn, log = _subtopics_fn(tmp_path, core, [_Subtopics([])], ollama=False, monkeypatch=monkeypatch)
+    out = asyncio.run(fn("t", "d", _cfg()))
+    assert out.subtopics == [] and log == [{"retry": None}]  # no think binding, no repeat
+
+
+class _WS:
+    def __init__(self):
+        self.sent = []
+
+    async def send_json(self, data):
+        self.sent.append(data)
+
+
+def _detailed(tmp_path, subtopics_data, websocket):
+    import asyncio
+
+    patched = _apply_twice(tmp_path, "patch_16b_no_subtopics_error", _ORIGINAL_DETAILED)
+    ns: dict = {}
+    exec(compile(patched, "patch_16b", "exec"), ns)
+
+    async def get_subtopics():
+        return subtopics_data
+
+    d = ns["D"](SimpleNamespace(get_subtopics=get_subtopics), websocket)
+    return asyncio.run(d._get_all_subtopics())
+
+
+def test_16b_returns_the_subtopics_when_there_are_some(tmp_path):
+    ws = _WS()
+    assert _detailed(tmp_path, _Subtopics(["a", "b"]), ws) == [{"task": "a"}, {"task": "b"}]
+    assert ws.sent == []
+
+
+@pytest.mark.parametrize("data", [_Subtopics([]), None, []])
+def test_16b_no_subtopics_sends_an_error_and_raises_instead_of_a_degraded_report(tmp_path, data):
+    ws = _WS()
+    with pytest.raises(RuntimeError, match="^no_subtopics"):
+        _detailed(tmp_path, data, ws)
+    assert len(ws.sent) == 1 and ws.sent[0]["type"] == "error" and ws.sent[0]["output"].startswith("no_subtopics")
+
+
+def test_16b_works_without_a_websocket(tmp_path):
+    with pytest.raises(RuntimeError, match="^no_subtopics"):
+        _detailed(tmp_path, _Subtopics([]), None)
