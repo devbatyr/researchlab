@@ -226,6 +226,147 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-16 | 2 | ревьюер | R-1.2 ✅, PU-2.1–2.5 ✅ с замечанием **R-2.1** (покрытие параметров на E6, см. «Ручная сверка фазы 2»): diff детектора и текстов проверен, тесты 572 passed / 4 skipped, ruff и mypy чистые, кластер не тронут (0.3.8). Смысловых ошибок 29 против 38 на 10 пар, выдуманных ячеек таблиц 6 против 60. |
 | 2026-10-16 | 3 | рабочий агент | **Фаза 3 (PU-3.1–3.3) и R-2.1** прямо в master: grounding во введении и заключении, заключение без «implications / next steps», директивы по типу отчёта (патч 14a), формат подзапросов, `report_requirements_en` systems с настройками и умолчаниями; ядро `0.3.12` собрано и запушено, **не развёрнуто** (в кластере `0.3.8`), бот не пересобирался; дампы `wave1-ph3`, переигрывание `wave1-ph3` (15 вызовов) и подзапросов `wave1-ph3-subq` (30 вызовов). Подробности — «Фаза 3 и R-2.1: результаты». Выводов нет — приёмку делает ревьюер. |
 | 2026-10-16 | 3 | ревьюер | PU-3.1–3.3 ✅, R-2.1 ✅ (см. «Ручная сверка фазы 3»): diff патчей 14a–14g, R-2.1 и `--kind subqueries` проверен, тесты 610 passed / 4 skipped, ruff и mypy чистые, кластер не тронут (0.3.8). Ошибок 38(8) против 38(9) на 10 пар — писатель `research_report` не изменился, как и ожидалось; `must_mention` E6 38,9 → 52,8 %. |
+| 2026-10-16 | 4 | рабочий агент | **Фаза 4 (MP-20, PU-4.1–4.4)** прямо в master: нумерация источников в ядре (патчи 7a/7b, 15a–15c), `content.source_map` в `trace.json`, `## References` из карты в боте, `<sources>`, скелет, чек-лист и пример (патчи 12a, 15d–15j); ядро `0.3.13` и бот `0.6.11` собраны и запушены, **не развёрнуты** (в кластере `0.3.8` / `0.6.10`); дампы `wave1-ph4`, переигрывание `wave1-ph4` (15 вызовов). Подробности — «Фаза 4 и MP-20: результаты». Выводов нет — приёмку делает ревьюер. |
+
+### Фаза 4 и MP-20: результаты
+
+#### MP-20: как устроена карта
+
+- **Ядро → трейс.** Патч 15a добавляет в `report_generation.py` чистые функции: `_researchlab_registry(websocket)` (словарь `url → n` на весь прогон: живёт атрибутом на `CustomLogsHandler` прогона — это `websocket`, который получают и основной исследователь, и подтемы, — а без обработчика, как в `prompt_render`, в контекстной переменной), `_researchlab_number_sources(context, registry)`, `_researchlab_source_map(registry)`, `_researchlab_checklist(report_type)`. Патч 7a после обрезки контекста бюджетом (бюджет не менялся) группирует чанки по URL (чанк — `Source: <url>` + `Title:`/`Content:`/`Section:`), присваивает номера `[1..n]` по первому появлению **в прогоне** и переписывает заголовок в `[n] Source: <url>`; чанки одного URL сливаются под одним заголовком. Контекст без таких заголовков не меняется. Список вместо строки склеивается (раньше в промпт попадал `repr` списка). Патч 7b делает то же для введения; патч 15b подставляет пронумерованный контекст в `generate_report_introduction`. После каждого вызова ядро шлёт `websocket.send_json({"source_map": {"1": url, …}})` с **накопленной** картой; патч 15c (ветка в `CustomLogsHandler.send_json`, по образцу 11m) кладёт её в `trace.json` → `content.source_map` и не пересылает клиенту. В `content.context` по-прежнему уходит контекст **без** нумерации (валидатор и `export_context` видят прежний формат; `replay` на старых контекстах не ломается).
+- **Сквозная нумерация в detailed.** Введение, подотчёты и заключение используют один реестр на прогон: `DetailedReport` создаёт подисследователей с тем же `websocket`, а заключение получает текст отчёта (номера в нём уже стоят). Ядро собирает контекст подтем раздельно (`subtopic_assistant.context = list(set(global_context))` + свои источники), поэтому номера не пересчитываются на подтему: один URL → один номер во всём отчёте. Проверено тестом `test_mp20_same_url_gets_one_number_across_calls_of_a_run_detailed_flow` (введение → подотчёт 1 со списочным контекстом → подотчёт 2: `a`=1, `b`=2, `c`=3, `d`=4 везде) и дампом detailed (`wave1-ph4`): `[1] Source: https://example.org/stub` стоит и во введении, и в подотчёте.
+- **Проверка в образе `0.3.13`:** `CustomLogsHandler` (патч 15c) принимает `{"source_map": …}` и записывает в `content.source_map` последнюю, накопленную карту (3 записи → 3 строки), клиенту через websocket ничего не пересылается; реестр на обработчике один и тот же при повторных обращениях.
+- **Бот** (`grounding.py`, `runner.py`): `remove_sources_sections` удаляет **любой** раздел источников (References, Sources, Sources (collected automatically), Bibliography, Reference List, Source Documents, Источники, Ссылки, Список литературы…; заголовок любого уровня или жирная строка; до конца документа или до следующего заголовка того же или более высокого уровня; ограждения ``` не затрагиваются; `---` перед разделом уходит вместе с ним); `extract_citations` распознаёт `[n]`, `[2][5]`, `[2, 5]` (но не `a[1]`, `[1](url)`, код); `analyze_citations`; `build_references` / `append_references` — `## References` из процитированных `[n]` по номерам, затем `### Other collected sources`; `ensure_sources_section(report, sources, source_map=None)` — с картой строит `References`, без неё — старое поведение. В `runner.py`: карта читается из `trace.json`; модельный раздел источников удаляется **до** проверки обрыва и валидатора (URL в нём больше не проверяются как факты), `References` добавляются последними; `quality.citations = {cited, invalid, model_refs_removed}`; `sources_count` в frontmatter = размер карты. Инвариант «ровно один раздел источников» проверяется тестами.
+- **Старые трейсы** (без `source_map`): `runner.py` идёт прежним путём (`ensure_sources_section` без карты), `quality.citations` не пишется — тест `test_runner_without_a_map_keeps_the_old_sources_behavior`.
+- **Тесты:** `test_mp20.py` (распознавание, удаление для всех заголовков/уровней, границы раздела, ограждения, `References`, идемпотентность, запасной путь, `parse_source_map`, три сценария `runner`: модельный список → карта, невалидные номера, нет карты), `test_prompt_texts.py` (нумерация: порядок, слияние чанков, списки, локальные документы, сквозной реестр, реестр на обработчике; проводка в 7a/7b/15a–15c; тексты 12a и 15d–15j), `test_replay_writer.py`, `test_prompt_render.py`. Валидатор факты с `[n]` и без находит одинаково (тест).
+
+#### PU-4.1…PU-4.4: тексты (`research_report`; применимое к остальным — ниже)
+
+- **PU-4.1.** `Information: "{context}" ---` → `<sources>\n{context}\n</sources>`, инструкции вне блока; «Using the above information» → «Using only the sources above». То же для подотчёта (`Context: "{context}"` → `<sources>`), введения и плана (`"""{context}"""` → `<sources>`). Чанки с заголовками `[n] Source:`.
+- **PU-4.2 (скелет, дословно):** `Suggested structure (the headings are a default; adapt them to the topic): "## Summary" with the key findings; sections by topic; a parameter table where the sources give values; "## Gaps in the sources" for what they do not state; "## Conclusion".` Раздел `## References` модель не пишет: «Do not write a reference list or a "References" section; it is generated automatically.»
+- **Цитирование (дословно):** `Cite as [n] right after the fact, where n is the number in the source header; for several sources write [2][5]. Do not write a reference list or a "References" section; it is generated automatically. Do NOT invent authors, publication dates, years, titles or URLs.`
+- **PU-4.3 + PU-4.4 (хвост user-сообщения, дословно; добавляется последним, после директив профиля, только для `research_report`):**
+```
+Before you finish, check:
+1. Every number and identifier carries a [n] reference or "Not stated in the collected sources".
+2. There is no section about integrating components or designing a system.
+3. The text is in English and ends with "## Conclusion"; there is no reference list.
+Example of the table format (illustration only):
+| Parameter | Value |
+|---|---|
+| Heat exchanger area | 12 m² [3] |
+| Maximum flow rate | Not stated in the collected sources |
+```
+Три пункта (≤ 6); пример нейтральный (не из тем профилей). **Длина нового хвоста — 459 символов** (чек-лист + пример); `user` research-вызова в целом +517 символов (скелет, `<sources>`, хвост).
+- **Для остальных типов (PU-3.2):** `subtopic_report` — `<sources>`, «Cite sources as [n] right after the fact … This is a sample text. [3]», «Cite as [n] …; Do not write a reference list; it is generated automatically», без скелета, чек-листа и примера; `outline_report` — `<sources>`, «End the outline with a "## Conclusion" section. Where useful, cite sources as [n]; do not write a reference list»; введение — «Use only facts from the sources above and add no new numbers», «Cite as [n] right after the fact … Do not write a reference list», удалена строка про гиперссылки; заключение — «Keep the [n] references of the report; do not write a reference list», пункт 3 — «keep its [n] references».
+- **Правило 4 общих правил** (бот): «…must come from the sources **with a [n] reference**» (было «with a link»).
+- **Бюджеты.** `report_instructions` ≤ 2500 — максимум 2092 (тест `test_prompt_budgets.py`, 20 сочетаний), прирост +9 символов от правила 4; универсальные правила по-прежнему ≤ 1200.
+
+#### Дампы `wave1-ph4` (`--baseline`, дата 2026-10-15, ядро 0.3.13): где что стоит
+
+Вызовы одного detailed-дампа (`systems / Analytical`), `report` и `outline` — из соответствующих типов:
+
+| блок | subqueries | report | outline | subtopic_report | introduction | conclusion |
+|---|---|---|---|---|---|---|
+| `<sources>…</sources>` вокруг контекста | - | да | да | да | да | - |
+| заголовок чанка `[n] Source:` | - | да | да | да | да | - |
+| правило цитирования «Cite as [n]» / «Cite sources as [n]» | - | да | да | да | да | да |
+| запрет списка литературы | - | да | да | да | да | да |
+| скелет «Suggested structure» | - | да | - | - | - | - |
+| финальный чек-лист «Before you finish» | - | да | - | - | - | - |
+| пример таблицы (2 строки) | - | да | - | - | - | - |
+| `## Conclusion` в задании | - | да | да | - | - | да |
+
+Размеры (фаза 3 → фаза 4, символы; контекст-заглушка):
+
+| вызов (systems / Analytical) | system | user |
+|---|---|---|
+| subqueries | 719 → 719 | 1554 → 1554 (+0) |
+| report | 310 → 310 | 4250 → 4767 (+517) |
+| outline | 310 → 310 | 1214 → 1303 (+89) |
+| subtopic_report | 310 → 310 | 4421 → 4431 (+10) |
+| introduction | 310 → 310 | 968 → 934 (-34) |
+| conclusion | 310 → 310 | 980 → 933 (-47) |
+
+По комбинациям (`report_instructions`; `user` вызова `report`/`subtopic_report` с заглушкой):
+
+| комбинация | report_instructions | report user (заглушка) |
+|---|---|---|
+| systems / analytical / research_report | 2072 → 2081 | 4250 → 4767 (+517) |
+| systems / analytical / detailed_report | 2072 → 2081 | 4421 → 4431 (+10) |
+| systems / analytical / outline_report | 2072 → 2081 | 1214 → 1303 (+89) |
+| hardware / objective / research_report | 1675 → 1684 | 3788 → 4305 (+517) |
+| hardware / objective / detailed_report | 1675 → 1684 | 4433 → 4443 (+10) |
+| hardware / objective / outline_report | 1675 → 1684 | 1214 → 1303 (+89) |
+| local_ai / explanatory / research_report | 1445 → 1454 | 3572 → 4089 (+517) |
+| local_ai / explanatory / detailed_report | 1445 → 1454 | 4384 → 4394 (+10) |
+| local_ai / explanatory / outline_report | 1445 → 1454 | 1186 → 1275 (+89) |
+| due_diligence / critical / research_report | 1421 → 1430 | 3590 → 4107 (+517) |
+| due_diligence / critical / detailed_report | 1421 → 1430 | 4412 → 4422 (+10) |
+| due_diligence / critical / outline_report | 1421 → 1430 | 1202 → 1291 (+89) |
+| general / analytical / research_report | 1251 → 1260 | 3418 → 3935 (+517) |
+| general / analytical / detailed_report | 1251 → 1260 | 4410 → 4420 (+10) |
+| general / analytical / outline_report | 1251 → 1260 | 1203 → 1292 (+89) |
+| systems / objective / research_report | 2024 → 2033 | 4137 → 4654 (+517) |
+| systems / critical / research_report | 2052 → 2061 | 4233 → 4750 (+517) |
+| systems / explanatory / research_report | 2083 → 2092 | 4238 → 4755 (+517) |
+
+В 18 дампах нет ни «Information:», ни «hyperlink», ни «next steps / implications / objective opinion».
+
+#### Переигрывание `ph4` против `ph3`
+
+Контроль не перегонялся: `ph3` из `outputs/replay/wave1-ph3` (ядро 0.3.12). `ph4` — ядро `0.3.13`, постобработка — код бота из текущего checkout (в том числе `remove_sources_sections` / `append_references`), `think=false`, T=0,35, `--stream`, повтор включён, K=3, метка `wave1-ph4`, **9,1 мин**, ожиданий свободного GPU не было. Контекст модели рендерит ядро (нумерация, `<sources>`), копия логики в `replay_writer` не используется. Рядом с `report.md` лежит `report_raw.md` (до постобработки). Среднее ± разброс по 15 вызовам:
+
+| метрика | ph3 | ph4 |
+|---|---|---|
+| prompt, симв. | 53472.8 ± 216.5 | 51936.0 ± 431.7 |
+| prompt_eval_count | 14521.0 ± 1706.6 (n=14) | 13998.0 ± 1660.1 |
+| eval_count | 3027.4 ± 837.0 | 1821.0 ± 206.2 |
+| время вызова, с | 52.4 ± 13.6 | 35.9 ± 7.0 |
+| длина ответа модели, симв. (ph3 с её списком источников) | 10563.9 ± 1713.4 | 6988.1 ± 866.5 |
+| слов (итоговый отчёт) | 1555.3 ± 203.0 | 1244.9 ± 100.3 |
+| пометки валидатора | 4.3 ± 5.2 | 3.9 ± 4.3 |
+| must_mention, % | 52.7 ± 24.4 | 51.8 ± 23.5 |
+| must_not_claim, шаблонов | 0.2 ± 0.4 | 0.1 ± 0.3 |
+| off_topic | 0.3 ± 0.6 | 0.0 ± 0.0 |
+| truncated | 0 из 15 | 0 из 15 |
+| есть ## Conclusion | 15 из 15 | 15 из 15 |
+| пустых content | 0 из 15 | 0 из 15 |
+| вырожденных | 1 из 15 | 0 из 15 |
+| повторов | 1 из 15 | 0 из 15 |
+| разных [n] в тексте (среднее) | 0.0 ± 0.0 | 12.3 ± 2.0 |
+| всего ссылок [n] в тексте (среднее) | 0.0 ± 0.0 | 90.5 ± 19.5 |
+| несуществующих [n] (сумма) | n/a | 0 |
+| модельный список источников до удаления | 15 из 15 | 0 из 15 |
+| ровно один раздел источников в итоге | 15 из 15 | 15 из 15 |
+| авторы/годы/APA в сыром тексте (сумма; отчётов с ≥1) | 0; 0 | 0; 0 |
+| размер карты источников (среднее) | n/a | 14.2 ± 1.6 |
+| циклов повторяющихся строк в списке источников | см. ниже | 0 вырожд.; max повторов строки 1 |
+
+В `ph3` у модели не было `[n]`; раздел источников в итоговых отчётах — модельный или добавленный ботом (разделить по сохранённым `report.md` нельзя). Длина отчёта без раздела источников (бот-функция `remove_sources_sections` на итоговых `report.md`): `ph3` 9888 ± 1448 символов (1423 ± 186 слов), `ph4` 7206 ± 765 (1084 ± 103); раздел источников — 908 и 1077 символов. По контекстам длина без источников (`ph3` → `ph4`): E1 9667 → 7512, E2 9533 → 8010, E3 11878 → 6637, E4 7895 → 6339, E6 10470 → 7532.
+
+По контекстам (`ph3` → `ph4`, среднее по K=3; сумма шаблонов `must_not_claim` по трём вызовам):
+
+| E# | must_mention % | must_not_claim (сумма) | пометки (ср.) | длина | время | разных [n] (ph4) |
+|---|---|---|---|---|---|---|
+| E1 | 83.3 → 83.3 | 0.0 → 0.0 | 3.0 → 2.3 | 10310.3 → 7352.0 | 66.0 → 38.0 | 12.0 из 14 |
+| E2 | 28.9 → 33.3 | 1.0 → 0.0 | 1.0 → 1.3 | 10151.0 → 7875.7 | 47.3 → 39.4 | 10.3 из 13 |
+| E3 | 24.4 → 20.0 | 0.0 → 0.0 | 1.3 → 2.3 | 12722.0 → 6471.7 | 51.7 → 29.7 | 14.7 из 16 |
+| E4 | 74.2 → 66.7 | 1.0 → 2.0 | 14.3 → 12.0 | 8116.0 → 5824.7 | 43.3 → 34.3 | 10.3 из 12 |
+| E6 | 52.8 → 55.6 | 1.0 → 0.0 | 2.0 → 1.3 | 11520.0 → 7416.7 | 53.8 → 37.9 | 14.0 из 16 |
+
+Шаблоны `must_not_claim`: у `ph4` — FRXTH не в RM0090 (E4); у `ph3` — ещё `open_datasync` (E6) и SEND_ZC (E2). Циклов повторяющихся ссылок в списке источников нет (максимум повторов одной строки в `report_raw.md` — 1; вырожденных и повторов 0 из 15; в `ph3` 1 из 15). Невалидных `[n]` нет; все 15 отчётов получили ровно один `## References` из карты.
+
+**Отчёты `ph4` для ручной сверки (k1 и k2, 10 файлов; рядом `report_raw.md`):** `outputs/replay/wave1-ph4/<run_id>__ph4__k<1|2>/report.md` и `…/report_raw.md`, `<run_id>`: E1 `okiaxwca`, E2 `xyjv5v55`, E3 `22zskrif`, E4 `kgftsm7s`, E6 `r6cxz6oc`. Парные `ph3`: `outputs/replay/wave1-ph3/<run_id>__ph3__k<1|2>/report.md`.
+
+#### Отступления и замечания
+
+- Коммиты: нумерация в ядре и тексты структуры сообщения живут в одном файле `patch_server_utils.py` и разделены только частично — `feat(mp-20): numbered sources…` включает патчи 12a, 15d–15j (PU-4.1–4.4), а отдельный `feat(wave-1): phase 4 report message structure` содержит исправление якоря 15a и правило 4 профилей.
+- Нумерация идёт **после** обрезки контекста бюджетом (бюджет не менялся); заголовки `[n] ` и слияние чанков меняют длину контекста на единицы процентов. Контекст-список по-прежнему не обрезается бюджетом (как раньше), только склеивается.
+- В `trace.json` `content.context` остаётся без нумерации; карта — отдельным ключом.
+- Рендер `prompt_render` оценивает `context_chars_in_prompt` по ненумерованному контексту (поле используется только в дампах как оценка).
+- Метрика «авторы/годы» ловит оформление `(Author, 2023)`, `et al.`, `[Author 2023]` и строки APA, но не отличает выдуманные от настоящих; в `ph3` и `ph4` она равна 0.
+
+Воспроизведение: `scripts/dump_prompts.py --label wave1-ph4 --baseline --date 2026-10-15 --image localhost:5000/researchlab/gpt-researcher:0.3.13`; `scripts/replay_writer.py --variants evals/variants/wave1-ph4.yaml --contexts evals/contexts/{okiaxwca,xyjv5v55,22zskrif,kgftsm7s,r6cxz6oc}.json --repeats 3 --stream --label wave1-ph4`.
 
 ### Фаза 3 и R-2.1: результаты
 

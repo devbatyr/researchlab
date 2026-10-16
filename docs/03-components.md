@@ -114,6 +114,7 @@ flowchart TB
 | 7a–c | `actions/report_generation.py` | Директивы профиля в конец промпта (не режутся); бюджет контекста `num_ctx × 0.5 × 3.0` символов; язык; целевая длина `total_words = clamp(символов контекста / 15, 700, 2500)` (12e, MP-32) |
 | 8 | `prompts.py` | Запрет подтем про топологию и интеграцию в detailed-режиме |
 | 12a–d | `prompts.py` | Промпты отчёта, подотчёта и плана: без APA, автора/даты и «own opinion» (Objective — только факты источников), «Target ≈ N words, never pad» вместо «at least N words», отчёт кончается `## Conclusion`, затем `## References` (с ядра 0.3.9) |
+| 15a–j | `report_generation.py`, `server_utils.py`, `prompts.py` | Нумерованные источники: чанки контекста группируются по URL, номера `[1..n]` на весь прогон, заголовок `[n] Source: <url>`; карта в `trace.json` → `content.source_map`; контекст в `<sources>`, цитирование `[n]`, скелет и чек-лист в сообщении отчёта; список источников модель не пишет, `## References` строит бот (с ядра 0.3.13, бот 0.6.11) |
 | 9 | `backend/server/server_utils.py` | Генерация только Markdown (`.md`): убраны `write_md_to_pdf` и `write_md_to_word`, возвращает `{"md": ...}` |
 | 10 | `backend/server/server_utils.py` | `CustomLogsHandler` копит контекст, который получил писатель, в `trace.json` → `content.context` (для проверки фактов) |
 
