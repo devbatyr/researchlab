@@ -228,6 +228,204 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-16 | 3 | ревьюер | PU-3.1–3.3 ✅, R-2.1 ✅ (см. «Ручная сверка фазы 3»): diff патчей 14a–14g, R-2.1 и `--kind subqueries` проверен, тесты 610 passed / 4 skipped, ruff и mypy чистые, кластер не тронут (0.3.8). Ошибок 38(8) против 38(9) на 10 пар — писатель `research_report` не изменился, как и ожидалось; `must_mention` E6 38,9 → 52,8 %. |
 | 2026-10-16 | 4 | рабочий агент | **Фаза 4 (MP-20, PU-4.1–4.4)** прямо в master: нумерация источников в ядре (патчи 7a/7b, 15a–15c), `content.source_map` в `trace.json`, `## References` из карты в боте, `<sources>`, скелет, чек-лист и пример (патчи 12a, 15d–15j); ядро `0.3.13` и бот `0.6.11` собраны и запушены, **не развёрнуты** (в кластере `0.3.8` / `0.6.10`); дампы `wave1-ph4`, переигрывание `wave1-ph4` (15 вызовов). Подробности — «Фаза 4 и MP-20: результаты». Выводов нет — приёмку делает ревьюер. |
 | 2026-10-16 | 4 | ревьюер | MP-20 ✅, PU-4.1–4.4 ✅ (см. «Ручная сверка фазы 4»): diff ядра (15a–15j, 7a/7b), бота (`grounding.py`, `runner.py`) и `replay_writer` проверен; тесты 688 passed / 4 skipped, ruff и mypy чистые; кластер не тронут (0.3.8 / 0.6.10). Ошибок 36(7) против 37(11) при отчёте на 27 % короче; ссылки `[n]` подтверждаются источником в 75 из 100 проверенных, не подтверждаются в 7. Фазы 0–4 закрыты; следующая — фаза 5 (деплой по решению владельца). |
+| 2026-10-16 | 5 | рабочий агент | **Фаза 5 (PU-5.1, PU-5.2)** прямо в master: деплой ядра `0.3.13` и бота `0.6.11` (chart `0.6.11`, helm revision 34, поды Ready), смоук research и detailed пройден, 12 живых прогонов E1–E6 × 2 через `scripts/run_in_bot_pod.sh`, таблица «база → после». Один сбой: E5 k2 (`aywmjci3`) — вызов подтем с рассуждением ушёл в 18 420 токенов без результата (известный backlog), отчёт оборван. Подробности — «Фаза 5: живые прогоны и сравнение с базой». Выводов нет — приёмку делает ревьюер. |
+
+### Фаза 5: живые прогоны и сравнение с базой
+
+#### Деплой и смоук
+
+- `values.yaml`: ядро `0.3.13`, бот `0.6.11`; `Chart.yaml` `0.6.11`; больше в `values.yaml` ничего не менялось (в поде ядра `TEMPERATURE=0.4` для подтем, `OLLAMA_THINK=false`, `OLLAMA_NUM_CTX=32768`). Теги в `docs/02-containers.md` и `docs/05-deployment.md` обновлены вместе с чартом. Перед деплоем в `runs` не было running. `helm upgrade`: **revision 34** (предыдущая 33, откат не понадобился), поды ядра и бота `1/1 Running`, образы `gpt-researcher:0.3.13` и `telegram-bot:0.6.11`.
+- **Смоук** (тема «Linux eventfd: counter and semaphore modes», systems / Analytical; два прогона подряд):
+  - `research_report` `i6657bbj`: 7122 символа, 6 источников; `trace.json` → `content.source_map` есть (6 записей); ровно один `## References` (из карты); `think=false` у обоих вызовов (подзапросы, отчёт); `retry_reason` пусто; максимум промпта 6992 токена.
+  - `detailed_report` `55k6k7gh`: 379,8 с, 30 204 символа; `content.source_map` — 28 записей, все URL разные; номера цитат 1…28 без пропусков и без несуществующих; ровно один `## References` (модельный/ядерный список удалён ботом: `model_refs_removed: true`, 11 процитированных + 17 прочих); один URL — один номер: введение цитирует 11 номеров, подотчёты 10, заключение 6, пересечения введение ∩ подотчёты = 10 номеров (напр. `[7]` = `github.com/torvalds/linux/blob/master/fs/eventfd.c`, `[11]` = `man7.org/.../eventfd.2.html`) — один и тот же URL под одним номером в разных частях; `think=false` у всех вызовов, кроме подтем (`think=None`, известный backlog); максимум промпта **15 961** токен < `num_ctx` 32 768 (`prompt_truncation_risk: false`); повторов нет.
+  - Смоук пройден, откат не потребовался.
+
+#### PU-5.1: 12 живых прогонов
+
+Строго последовательно, по одному, перед каждым проверка «в `runs` нет running»; запуск `scripts/run_in_bot_pod.sh` (как в базе волны 0), профиль/тон/тип как в базе: E1–E4, E6 — `research_report` (E4 — hardware / Objective, остальные systems / Analytical), E5 — `detailed_report` на теме E2. Время всех 12 прогонов (стена): **23 мин** (15:51–16:15), без ожиданий.
+
+| E# | k1 | k2 |
+|---|---|---|
+| E1 | `h7az3u6r` | `zxnso2zv` |
+| E2 | `2shfts2m` | `erinejiw` |
+| E3 | `2k6s344w` | `gvnmiz4a` |
+| E4 | `ezvqh5zl` | `kalaf62y` |
+| E5 | `vr2ohnob` | `aywmjci3` ⚠ |
+| E6 | `qmo4m4u7` | `oggkskwq` |
+
+Статусы в `runs`: 11 `completed`, **1 `degraded`**: E5 k2 `aywmjci3` (`truncated`, «Missing Conclusion/Summary section»). Причина по `trace.json`: вызов `subtopics` (патчи 11i–11k; `think` в него не передаётся — backlog от фазы 0b) ушёл в рассуждение: 18 420 токенов, 262 с, **пустой ответ** (`response_chars` 0) → подтем нет → подотчётов нет; заключение получило почти пустое тело и написало «Once you provide the report, I will generate the conclusion…». Введение (2786 символов) и заголовки есть, `## References` построен ботом. Не чинил (рамки фазы), запись в backlog. Остальные 11 прогонов без обрывов, без повторов (`llm_retries` 0), без вырожденных; у всех вызовов gemma4 `think=false`, кроме подтем.
+
+#### PU-5.2: карточка прогона, база → после
+
+База — отчёты волны 0 (`evals/contexts/INDEX.md`; по темам 2/2/3/2/1/2 прогона), одни и те же инструменты для базы и после (`extract_metrics.py`, `score_report.py`, `grounding.py`): время по стадиям — по событиям `trace.json` (план = до события `subqueries`, сбор = до первого `writing_*`, запись = остальное; у detailed «сбор» включает исследование подтем), числа/hex без `[n]` — по предложениям с числом+единицей или hex ≥ 3 цифр, длина — символы отчёта без frontmatter.
+
+По прогонам:
+
+| E# | прогон | run_id | время, с (план / сбор / запись) | max prompt_eval | подзапросов | ASCII | слов в запросе (ср./макс) | источников в контексте / карта | доменов | длина, симв. | Conclusion | разделов источников | truncated | пометки валидатора | must_mention % | must_not_claim | off_topic | cited_n / invalid_n | числа без [n] / с [n] | retries |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | база | okiaxwca | 153 (39 / 8 / 106) | 16048 | 5 | 100 % | 12 / 13 | 14 / - | 11 | 14329 | да | 1 | False | 4 | 83.3 | 0 | 0 | - | 1 / 0 | 0 |
+| E1 | база | fgfloe6b | 145 (24 / 6 / 115) | 14509 | 5 | 100 % | 11.4 / 13 | 12 / - | 11 | 17083 | да | 1 | False | 5 | 83.3 | 1 | 1 | - | 5 / 0 | 0 |
+| E1 | после | h7az3u6r | 65 (8 / 8 / 49) | 13600 | 5 | 100 % | 7 / 12 | 11 / 11 | 9 | 9397 | да | 1 | False | 1 | 91.7 | 0 | 0 | 8 / 0 | 0 / 0 | 0 |
+| E1 | после | zxnso2zv | 60 (6 / 10 / 44) | 14736 | 5 | 100 % | 6.6 / 12 | 12 / 12 | 11 | 8211 | да | 1 | False | 2 | 91.7 | 0 | 0 | 7 / 0 | 1 / 4 | 0 |
+| E2 | база | rjedodvf | 147 (26 / 8 / 112) | 12270 | 5 | 100 % | 11.4 / 12 | 12 / - | 10 | 13892 | да | 1 | False | 7 | 46.7 | 1 | 0 | - | 10 / 0 | 0 |
+| E2 | база | xyjv5v55 | 133 (20 / 5 / 107) | 15385 | 5 | 100 % | 10 / 12 | 13 / - | 11 | 14374 | да | 1 | False | 5 | 40.0 | 2 | 0 | - | 6 / 0 | 0 |
+| E2 | после | 2shfts2m | 63 (12 / 7 / 44) | 13472 | 5 | 100 % | 7.4 / 12 | 15 / 15 | 14 | 8295 | да | 1 | False | 1 | 33.3 | 0 | 0 | 14 / 0 | 0 / 3 | 0 |
+| E2 | после | erinejiw | 56 (8 / 6 / 43) | 14011 | 5 | 100 % | 7.2 / 12 | 15 / 15 | 12 | 8097 | да | 1 | False | 1 | 33.3 | 0 | 0 | 14 / 0 | 1 / 5 | 0 |
+| E3 | база | wdilibov | 137 (21 / 11 / 106) | 13019 | 5 | 100 % | 10.4 / 11 | 15 / - | 14 | 14189 | нет | 1 | True | 6 | 73.3 | 0 | 0 | - | 0 / 0 | 0 |
+| E3 | база | 22zskrif | 163 (36 / 11 / 116) | 12626 | 5 | 100 % | 9.4 / 11 | 16 / - | 15 | 17454 | да | 1 | False | 2 | 33.3 | 2 | 2 | - | 0 / 0 | 0 |
+| E3 | база | kqyea2v4 | 143 (19 / 8 / 117) | 10371 | 5 | 100 % | 13.8 / 16 | 11 / - | 10 | 18578 | да | 1 | False | 6 | 66.7 | 1 | 0 | - | 21 / 0 | 0 |
+| E3 | после | 2k6s344w | 62 (7 / 9 / 46) | 12648 | 5 | 100 % | 6.6 / 11 | 17 / 17 | 17 | 9516 | да | 1 | False | 1 | 53.3 | 0 | 0 | 17 / 0 | 0 / 4 | 0 |
+| E3 | после | gvnmiz4a | 55 (7 / 6 / 43) | 11618 | 5 | 100 % | 6 / 11 | 16 / 16 | 14 | 9126 | да | 1 | False | 3 | 53.3 | 0 | 0 | 15 / 0 | 0 / 4 | 0 |
+| E4 | база | kjfcm2cq | 162 (25 / 11 / 127) | 17892 | 7 | 100 % | 11.4 / 16 | 16 / - | 12 | 13292 | да | 1 | False | 10 | 59.1 | 1 | 0 | - | 5 / 0 | 0 |
+| E4 | база | kgftsm7s | 199 (14 / 23 / 162) | 17511 | 7 | 100 % | 11.7 / 16 | 13 / - | 10 | 14306 | нет | 1 | False | 14 | 72.7 | 4 | 0 | - | 5 / 0 | 0 |
+| E4 | после | ezvqh5zl | 71 (8 / 17 / 46) | 16666 | 7 | 100 % | 9.6 / 16 | 8 / 8 | 10 | 7076 | да | 1 | False | 13 | 86.4 | 0 | 0 | 7 / 0 | 0 / 1 | 0 |
+| E4 | после | kalaf62y | 63 (5 / 15 / 43) | 15950 | 7 | 100 % | 9.7 / 16 | 13 / 13 | 13 | 7429 | да | 1 | False | 12 | 81.8 | 0 | 0 | 11 / 0 | 2 / 3 | 0 |
+| E5 | база | p7urhfrj | 1057 (25 / 36 / 994) | 15693 | 4 | 100 % | 10.8 / 11 | 44 / - | 30 | 75683 | да | 1 | False | 15 | 40.0 | 3 | 1 | - | 21 / 0 | 0 |
+| E5 | после | vr2ohnob | 457 (3 / 66 / 388) | 14709 | 4 | 100 % | 4.2 / 5 | 40 / 40 | 23 | 36037 | да | 1 | False | 1 | 53.3 | 2 | 0 | 32 / 0 | 1 / 5 | 0 |
+| E5 | после | aywmjci3 | 296 (3 / 268 / 25) | 14345 | 5 | 100 % | 6.8 / 12 | 16 / 16 | 14 | 4438 | нет | 1 | True | 0 | 20.0 | 0 | 0 | 14 / 0 | 0 / 1 | 0 |
+| E6 | база | r6cxz6oc | 161 (21 / 6 / 133) | 14789 | 5 | 100 % | 11.2 / 14 | 16 / - | 14 | 17365 | да | 1 | False | 6 | 50.0 | 2 | 2 | - | 10 / 0 | 0 |
+| E6 | база | bnqvuoh4 | 156 (22 / 6 / 128) | 15032 | 5 | 100 % | 9.8 / 11 | 17 / - | 15 | 17452 | да | 1 | False | 3 | 50.0 | 2 | 0 | - | 6 / 0 | 0 |
+| E6 | после | qmo4m4u7 | 64 (7 / 5 / 51) | 14086 | 5 | 100 % | 6.2 / 11 | 15 / 15 | 13 | 10012 | да | 1 | False | 2 | 58.3 | 0 | 0 | 12 / 0 | 0 / 11 | 0 |
+| E6 | после | oggkskwq | 60 (6 / 6 / 47) | 14096 | 5 | 100 % | 6.2 / 11 | 15 / 14 | 15 | 9105 | да | 1 | False | 2 | 33.3 | 0 | 0 | 13 / 0 | 0 / 9 | 0 |
+
+Среднее по теме (база → после; ± — разброс, при двух значениях половина размаха; E5: база 1 прогон, после 2 — один из них с оборванным отчётом):
+
+| метрика | E1 база → после | E2 база → после | E3 база → после | E4 база → после | E5 база → после | E6 база → после |
+|---|---|---|---|---|---|---|
+| время, с | 149.0 ± 4.0 → 62.5 ± 2.5 | 140.0 ± 7.0 → 59.5 ± 3.5 | 147.7 ± 11.1 → 58.5 ± 3.5 | 180.5 ± 18.5 → 67.0 ± 4.0 | 1057.0 → 376.5 ± 80.5 | 158.5 ± 2.5 → 62.0 ± 2.0 |
+| план, с | 31.2 ± 7.5 → 6.9 ± 1.3 | 23.4 ± 3.0 → 9.5 ± 2.0 | 25.4 ± 7.7 → 6.9 ± 0.3 | 19.4 ± 5.5 → 6.7 ± 1.4 | 25.3 → 2.9 ± 0.1 | 21.5 ± 0.4 → 6.9 ± 0.5 |
+| сбор, с | 6.8 ± 0.9 → 9.2 ± 1.1 | 6.9 ± 1.4 → 6.7 ± 0.5 | 10.1 ± 1.5 → 7.2 ± 1.5 | 16.8 ± 5.9 → 15.8 ± 1.0 | 36.3 → 167.1 ± 100.7 | 6.2 ± 0.1 → 5.9 ± 0.4 |
+| запись, с | 110.8 ± 4.5 → 46.6 ± 2.4 | 109.7 ± 2.7 → 43.4 ± 0.6 | 112.7 ± 5.1 → 44.6 ± 1.6 | 144.6 ± 17.9 → 44.7 ± 1.4 | 994.0 → 206.6 ± 181.5 | 130.7 ± 2.8 → 49.3 ± 1.8 |
+| max prompt_eval | 15278.5 ± 769.5 → 14168.0 ± 568.0 | 13827.5 ± 1557.5 → 13741.5 ± 269.5 | 12005.3 ± 1166.7 → 12133.0 ± 515.0 | 17701.5 ± 190.5 → 16308.0 ± 358.0 | 15693.0 → 14527.0 ± 182.0 | 14910.5 ± 121.5 → 14091.0 ± 5.0 |
+| подзапросов | 5.0 ± 0.0 → 5.0 ± 0.0 | 5.0 ± 0.0 → 5.0 ± 0.0 | 5.0 ± 0.0 → 5.0 ± 0.0 | 7.0 ± 0.0 → 7.0 ± 0.0 | 4.0 → 4.5 ± 0.5 | 5.0 ± 0.0 → 5.0 ± 0.0 |
+| слов в запросе (ср.) | 11.7 ± 0.3 → 6.8 ± 0.2 | 10.7 ± 0.7 → 7.3 ± 0.1 | 11.2 ± 1.9 → 6.3 ± 0.3 | 11.6 ± 0.1 → 9.6 ± 0.0 | 10.8 → 5.5 ± 1.3 | 10.5 ± 0.7 → 6.2 ± 0.0 |
+| источников в контексте | 13.0 ± 1.0 → 11.5 ± 0.5 | 12.5 ± 0.5 → 15.0 ± 0.0 | 14.0 ± 2.2 → 16.5 ± 0.5 | 14.5 ± 1.5 → 10.5 ± 2.5 | 44.0 → 28.0 ± 12.0 | 16.5 ± 0.5 → 15.0 ± 0.0 |
+| размер карты | - → 11.5 ± 0.5 | - → 15.0 ± 0.0 | - → 16.5 ± 0.5 | - → 10.5 ± 2.5 | - → 28.0 ± 12.0 | - → 14.5 ± 0.5 |
+| доменов | 11.0 ± 0.0 → 10.0 ± 1.0 | 10.5 ± 0.5 → 13.0 ± 1.0 | 13.0 ± 2.2 → 15.5 ± 1.5 | 11.0 ± 1.0 → 11.5 ± 1.5 | 30.0 → 18.5 ± 4.5 | 14.5 ± 0.5 → 14.0 ± 1.0 |
+| длина, симв. | 15706.0 ± 1377.0 → 8804.0 ± 593.0 | 14133.0 ± 241.0 → 8196.0 ± 99.0 | 16740.3 ± 1861.5 → 9321.0 ± 195.0 | 13799.0 ± 507.0 → 7252.5 ± 176.5 | 75683.0 → 20237.5 ± 15799.5 | 17408.5 ± 43.5 → 9558.5 ± 453.5 |
+| пометок валидатора | 4.5 ± 0.5 → 1.5 ± 0.5 | 6.0 ± 1.0 → 1.0 ± 0.0 | 4.7 ± 1.9 → 2.0 ± 1.0 | 12.0 ± 2.0 → 12.5 ± 0.5 | 15.0 → 0.5 ± 0.5 | 4.5 ± 1.5 → 2.0 ± 0.0 |
+| must_mention, % | 83.3 ± 0.0 → 91.7 ± 0.0 | 43.4 ± 3.4 → 33.3 ± 0.0 | 57.8 ± 17.5 → 53.3 ± 0.0 | 65.9 ± 6.8 → 84.1 ± 2.3 | 40.0 → 36.6 ± 16.6 | 50.0 ± 0.0 → 45.8 ± 12.5 |
+| must_not_claim, шаблонов | 0.5 ± 0.5 → 0.0 ± 0.0 | 1.5 ± 0.5 → 0.0 ± 0.0 | 1.0 ± 0.8 → 0.0 ± 0.0 | 2.5 ± 1.5 → 0.0 ± 0.0 | 3.0 → 1.0 ± 1.0 | 2.0 ± 0.0 → 0.0 ± 0.0 |
+| off_topic | 0.5 ± 0.5 → 0.0 ± 0.0 | 0.0 ± 0.0 → 0.0 ± 0.0 | 0.7 ± 0.9 → 0.0 ± 0.0 | 0.0 ± 0.0 → 0.0 ± 0.0 | 1.0 → 0.0 ± 0.0 | 1.0 ± 1.0 → 0.0 ± 0.0 |
+| cited_n | - → 7.5 ± 0.5 | - → 14.0 ± 0.0 | - → 16.0 ± 1.0 | - → 9.0 ± 2.0 | - → 23.0 ± 9.0 | - → 12.5 ± 0.5 |
+| числа без [n] | 3.0 ± 2.0 → 0.5 ± 0.5 | 8.0 ± 2.0 → 0.5 ± 0.5 | 7.0 ± 9.9 → 0.0 ± 0.0 | 5.0 ± 0.0 → 1.0 ± 1.0 | 21.0 → 0.5 ± 0.5 | 8.0 ± 2.0 → 0.0 ± 0.0 |
+| числа с [n] | 0.0 ± 0.0 → 2.0 ± 2.0 | 0.0 ± 0.0 → 4.0 ± 1.0 | 0.0 ± 0.0 → 4.0 ± 0.0 | 0.0 ± 0.0 → 2.0 ± 1.0 | 0.0 → 3.0 ± 2.0 | 0.0 ± 0.0 → 10.0 ± 1.0 |
+| упоминаний Kafka/Disruptor/SPDK/jemalloc/Tokio | 1.0 ± 1.0 → 0.0 ± 0.0 | 0.0 ± 0.0 → 0.0 ± 0.0 | 1.7 ± 2.4 → 0.0 ± 0.0 | 0.0 ± 0.0 → 0.0 ± 0.0 | 6.0 → 0.0 ± 0.0 | 0.0 ± 0.0 → 0.0 ± 0.0 |
+| `## Conclusion` есть | 2 из 2 → 2 из 2 | 2 из 2 → 2 из 2 | 2 из 3 → 2 из 2 | 1 из 2 → 2 из 2 | 1 из 1 → 1 из 2 | 2 из 2 → 2 из 2 |
+| один раздел источников | 2 из 2 → 2 из 2 | 2 из 2 → 2 из 2 | 3 из 3 → 2 из 2 | 2 из 2 → 2 из 2 | 1 из 1 → 2 из 2 | 2 из 2 → 2 из 2 |
+| truncated | 0 из 2 → 0 из 2 | 0 из 2 → 0 из 2 | 1 из 3 → 0 из 2 | 0 из 2 → 0 из 2 | 0 из 1 → 1 из 2 | 0 из 2 → 0 из 2 |
+| подзапросы 100 % ASCII | 2 из 2 → 2 из 2 | 2 из 2 → 2 из 2 | 3 из 3 → 2 из 2 | 2 из 2 → 2 из 2 | 1 из 1 → 2 из 2 | 2 из 2 → 2 из 2 |
+
+#### Критерии приёмки волны (автоматическая часть)
+
+| № | критерий | база | после |
+|---|---|---|---|
+| 1 | смысловые ошибки на отчёт | ручная сверка ревьюера | — |
+| 2 | непомеченные выдуманные идентификаторы — ручная; помеченные валидатором (сумма по 12 / среднее на отчёт) | 83 / 6,9 | 39 / 3,3 (E4: 12,0 → 12,5 — известные ложные пометки макросов) |
+| 3 | числа и лимиты (число+единица, hex) в предложениях без `[n]`: сумма / на отчёт | 90 / 7,5 | 5 / 0,4 (без E5: 69 → 4); всего таких чисел 90 → 55, из них с `[n]` 91 % |
+| 4 | разделы не по теме (`off_topic` золотого набора, сумма); упоминания Kafka/Disruptor/SPDK/jemalloc/Tokio | 6; 13 (E5 база 6, E3 `22zskrif` 5 Kafka) | 0; 0 (в E3 «ISR»/Kafka 0) |
+| 5 | авторы/годы в `References` / в тексте; список = карта | 9 / 0; карты нет | 0 / 0; совпадает с картой в 12 из 12; несуществующих `[n]` 0; в среднем 99 ссылок `[n]` на отчёт |
+| 6 | подзапросы 100 % ASCII; один раздел источников; `## Conclusion`; обрывы; длина ≥ 500 | 12 из 12; 12 из 12; 10 из 12; 1 обрыв (E3 `wdilibov`); все | 12 из 12; 12 из 12; **11 из 12** (нет в E5 k2); **1 обрыв** (E5 k2 `aywmjci3`); все (минимум 4438 у обрыва) |
+| 6 | длительность ≤ 1,2× базы (после / база по теме) | — | E1 0,42; E2 0,42; E3 0,40; E4 0,37; E5 0,36; E6 0,39 |
+
+Дополнительно: `must_mention` среднее по 12 прогонам 58,2 % → 57,5 %; `must_not_claim` (шаблонов) 1,6 → 0,2 на отчёт; пометки валидатора 6,9 → 3,3; max `prompt_eval_count` 17 892 → 16 666 (всегда < 32 768); подзапросов (число) без изменений (5, E4 — 7, E5 — 4–5). Детальные цифры по прогонам — в таблице выше.
+
+#### Подзапросы: короткие формулировки фазы 3 против базы
+
+Число уникальных доменов источников и `must_mention` по темам (база → после; среднее по прогонам темы): E1 доменов 11,0 → 10,0, `must_mention` 83,3 → 91,7; E2 10,5 → 13,0, 43,4 → 33,3; E3 13,0 → 15,5, 57,8 → 53,3; E4 11,0 → 11,5, 65,9 → 84,1; E6 14,5 → 14,0, 50,0 → 45,8; E5 (после — среднее с оборванным прогоном) 30 → 18,5, 40,0 → 36,6. Объединение доменов по прогонам темы (база / после / общих): E1 15/13/4, E2 16/15/8, E3 26/25/9, E4 15/16/11, E6 23/18/11. Средняя длина запроса в словах 10–12 → 6–7 (E4: 9,6), ASCII 100 % везде. Набор запросов, как и ожидалось в ручной сверке фазы 3, стал общим: ушли аспекты «benchmarks», «p99», «failure modes», «vs Paxos», «synchronous_commit», «wal_sync_method». На E2 и E6 `must_mention` снизился на 8–10 п.п. (E2: не находятся `IORING_OP_SEND_ZC`, `IORING_CQE_F_NOTIF` — аспект zero-copy в запросах «registered buffers» вместо «SENDZC»; E6: в одном из прогонов `wal_sync_method`/`fdatasync`/`checkpoint_completion_target`); на E4 и E1 вырос. Запросы и непокрытые пункты по прогонам:
+
+### E1
+- база `okiaxwca`: must_mention 83.3 %; доменов 11; не найдено: RING_F_EXACT_SZ, HTS
+  - запросы: DPDK rte_ring memory barrier semantics and atomic instruction overhead for multi-producer multi-consumer · rte_ring cache line alignment and false sharing mitigation in lock-free ring buffers · DPDK rte_ring single-producer vs multi-producer enqueue logic and atomic fetch-and-add performance · DPDK rte_ring head and tail pointer synchronization and memory visibility across CPU cores · DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
+- база `fgfloe6b`: must_mention 83.3 %; доменов 11; не найдено: RING_F_EXACT_SZ, RTE_USE_C11_MEM_MODEL/CONFIG_RTE_USE_C11_MEM_MODEL/rte_smp_rmb/rte_smp_wmb
+  - запросы: DPDK rte_ring atomic head/tail update mechanics memory barrier types acquire_release vs mfence · rte_ring multi-producer multi-consumer vs single-producer single-consumer throughput scalability limits · DPDK rte_ring cache line alignment false sharing analysis high-concurrency ring buffer · rte_ring vs LMAX Disruptor ring buffer architecture comparison memory barriers and sequence numbers · DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
+- после `h7az3u6r`: must_mention 91.7 %; доменов 9; не найдено: RTE_USE_C11_MEM_MODEL/CONFIG_RTE_USE_C11_MEM_MODEL/rte_smp_rmb/rte_smp_wmb
+  - запросы: dpdk rte_ring head tail atomic updates · rte_ring multi-producer multi-consumer lock-free logic · rte_ring memory barriers load store ordering · dpdk ring buffer enqueue dequeue implementation · DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
+- после `zxnso2zv`: must_mention 91.7 %; доменов 11; не найдено: RTE_USE_C11_MEM_MODEL/CONFIG_RTE_USE_C11_MEM_MODEL/rte_smp_rmb/rte_smp_wmb
+  - запросы: dpdk rte_ring head tail atomic operations · rte_ring multi-producer multi-consumer lock-free logic · dpdk ring memory barriers sfencelf · rte_ring enqueue dequeue implementation details · DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
+
+### E2
+- база `rjedodvf`: must_mention 46.7 %; доменов 10; не найдено: IORING_SETUP_SQPOLL, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_CQE_F_NOTIF
+  - запросы: io_uring SPSC ring buffer memory layout and memory barrier overhead analysis · linux io_uring IORING_OP_SENDZC memory pinning and zero-copy hardware interaction analysis · io_uring p99 latency benchmarks batch sizing and SQPOLL vs io_uring_enter syscall overhead · io_uring kernel crash bugs memory allocation profile and ring buffer backpressure mechanics · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
+- база `xyjv5v55`: must_mention 40.0 %; доменов 11; не найдено: io_uring_setup, io_uring_register, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_REGISTER_FILES/fixed files/registered files
+  - запросы: io_uring ring buffer SPSC lock-less memory barriers cache line alignment · linux io_uring IORING_OP_SENDZC zero-copy memory pinning kernel architecture · io_uring SQPOLL mode kernel thread polling syscall overhead p99 latency · io_uring submission queue backpressure mechanics and memory layout SQE CQE · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
+- после `2shfts2m`: must_mention 33.3 %; доменов 14; не найдено: io_uring_setup, io_uring_register, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
+  - запросы: io_uring submission queue completion queue architecture · io_uring sqe cqe ring buffer memory layout · linux io_uring zero-copy registered buffers mechanism · io_uring sqpoll kernel thread performance overhead · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
+- после `erinejiw`: must_mention 33.3 %; доменов 12; не найдено: io_uring_register, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_REGISTER_FILES/fixed files/registered files, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
+  - запросы: io_uring submission queue completion queue ring buffer architecture · io_uring SQE CQE memory layout · io_uring zero-copy registered buffers mechanism · io_uring sqpoll kernel thread overhead analysis · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
+
+### E3
+- база `wdilibov`: must_mention 73.3 %; доменов 14; не найдено: RequestVote/request_vote, lastApplied/last_applied, Leader Append-Only, State Machine Safety
+  - запросы: Raft leader election quorum overlap proof and term-based safety invariants · Raft AppendEntries RPC batch sizing impact on p99 latency and throughput · Raft split-brain behavior during asymmetric network partitions and partial connectivity · Raft vs Ark consensus protocol trade-offs in asynchronous pull-based replication · Raft consensus protocol: log replication, leader election and split-brain safety guarantees
+- база `22zskrif`: must_mention 33.3 %; доменов 15; не найдено: currentTerm/current_term, votedFor/voted_for, commitIndex/commit_index, lastApplied/last_applied, nextIndex/next_index, matchIndex/match_index, Leader Append-Only, Log Matching, Leader Completeness, State Machine Safety
+  - запросы: Raft consensus protocol split-brain safety proof majority quorum overlap · Raft log replication AppendEntries RPC p99 latency batching · Raft leader election up-to-date log restriction vs Paxos complexity · Raft cluster membership change joint consensus safety analysis failure modes · Raft consensus protocol: log replication, leader election and split-brain safety guarantees
+- база `kqyea2v4`: must_mention 66.7 %; доменов 10; не найдено: lastApplied/last_applied, Election Safety, Leader Append-Only, Leader Completeness, State Machine Safety
+  - запросы: Raft log replication throughput ceilings and p99 latency benchmarks for varying batch sizes and network RTT · Raft leader election timeout sensitivity analysis and split-brain failure modes in high-jitter network environments · Raft log compaction memory overhead and disk I/O profile for high-frequency log replication · Comparative analysis of Raft vs Ark pull-based replication: throughput, split-brain risk, and write concern trade-offs · Raft consensus protocol: log replication, leader election and split-brain safety guarantees
+- после `2k6s344w`: must_mention 53.3 %; доменов 17; не найдено: currentTerm/current_term, votedFor/voted_for, commitIndex/commit_index, lastApplied/last_applied, nextIndex/next_index, matchIndex/match_index, State Machine Safety
+  - запросы: raft log replication consistency check · raft leader election requestVote mechanism · raft split-brain prevention quorum requirements · raft safety properties election safety log matching · Raft consensus protocol: log replication, leader election and split-brain safety guarantees
+- после `gvnmiz4a`: must_mention 53.3 %; доменов 14; не найдено: currentTerm/current_term, votedFor/voted_for, commitIndex/commit_index, lastApplied/last_applied, nextIndex/next_index, matchIndex/match_index, Leader Append-Only
+  - запросы: raft leader election term voting · raft log replication appendentries rpc · raft split-brain quorum safety · raft log matching property invariants · Raft consensus protocol: log replication, leader election and split-brain safety guarantees
+
+### E4
+- база `kjfcm2cq`: must_mention 59.1 %; доменов 12; не найдено: SPE, RXONLY, CRCNEXT, CRCEN, BIDIOE, SSOE, ERRIE, RXNEIE, TXEIE
+  - запросы: STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams technical reference manual · STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams reference manual registers · STM32 SPI CR1 CR2 register bit definitions Reference Manual · STM32 SPI timing diagrams CPOL CPHA setup and hold times · STM32 SPI baud rate calculation formula BR[2:0] fPCLK · STM32 SPI peripheral register map DFF SSM SSi RXONLY · STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams
+- база `kgftsm7s`: must_mention 72.7 %; доменов 10; не найдено: LSBFIRST, SSOE, FRF, ERRIE, RXNEIE, TXEIE
+  - запросы: STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams technical reference manual · STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams reference manual registers · STM32 SPI CR1 CR2 register bit definitions and descriptions · STM32 SPI peripheral timing diagrams CPOL CPHA and clock polarity · STM32 Reference Manual SPI controller register map and timing diagrams · STM32 SPI hardware controller DMA and CRC configuration bits · STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams
+- после `ezvqh5zl`: must_mention 86.4 %; доменов 10; не найдено: ERRIE, RXNEIE, TXEIE
+  - запросы: STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams technical reference manual · STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams reference manual registers · STM32 SPI CR1 register bit definitions · STM32 SPI CR2 register configuration bits · STM32 SPI timing diagrams master mode · STM32 SPI peripheral reference manual · STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams
+- после `kalaf62y`: must_mention 81.8 %; доменов 13; не найдено: SSOE, ERRIE, RXNEIE, TXEIE
+  - запросы: STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams technical reference manual · STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams reference manual registers · STM32 SPI CR1 register bit definitions · STM32 SPI CR2 register configuration · STM32 SPI timing diagrams CPOL CPHA · STM32 SPI baud rate calculation BR bits · STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams
+
+### E5
+- база `p7urhfrj`: must_mention 40.0 %; доменов 30; не найдено: io_uring_register, IORING_SETUP_SQPOLL, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
+  - запросы: io_uring SQPOLL kernel thread scheduling vs io_uring_enter syscall overhead p99 latency · io_uring ring buffer zero-copy page pinning memory layout and throughput ceilings · io_uring SQPOLL throughput vs p99 latency benchmarks high-IOPS storage engines · io_uring SQPOLL CPU affinity cache contention and kernel thread resource profile
+- после `vr2ohnob`: must_mention 53.3 %; доменов 23; не найдено: io_uring_register, IORING_SQ_NEED_WAKEUP, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
+  - запросы: io_uring submission completion ring_buffers · io_uring zero-copy memory mapping · io_uring atomic synchronization mechanisms · io_uring ring buffer memory layout
+- после `aywmjci3`: must_mention 20.0 %; доменов 14; не найдено: io_uring_setup, io_uring_register, IORING_SETUP_SQPOLL, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_REGISTER_FILES/fixed files/registered files, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
+  - запросы: io_uring submission queue completion queue architecture · io_uring sqe cqe structure memory layout · linux io_uring zero-copy registered buffers · io_uring sqpoll kernel thread mechanism · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
+
+### E6
+- база `r6cxz6oc`: must_mention 50.0 %; доменов 14; не найдено: XLogRecord, xl_prev, --wal-segsize, checkpoint_timeout, synchronous_commit, data_sync_retry
+  - запросы: PostgreSQL WAL record internal structure xl_heap_ header XLogRecPtr LSN bit layout · PostgreSQL checkpointing dirty page flushing algorithm buffer pool pd_lsn comparison · PostgreSQL wal_sync_method fdatasync vs open_datasync latency and fsync durability guarantees · PostgreSQL torn page recovery mechanism WAL full page write 8KB vs 4KB filesystem blocks · PostgreSQL WAL internals: record format, LSN, checkpoints and fsync durability guarantees
+- база `bnqvuoh4`: must_mention 50.0 %; доменов 15; не найдено: xl_prev, pg_lsn, --wal-segsize, full_page_writes, synchronous_commit, data_sync_retry
+  - запросы: PostgreSQL WAL XLogRec internal record format xl_heap_ header binary layout · PostgreSQL LSN 64-bit integer buffer manager pd_lsn comparison mechanics · PostgreSQL checkpointing algorithm dirty page flushing pd_lsn update mechanics · PostgreSQL wal_sync_method fsync vs fdatasync vs open_datasync syscall overhead benchmarks · PostgreSQL WAL internals: record format, LSN, checkpoints and fsync durability guarantees
+- после `qmo4m4u7`: must_mention 58.3 %; доменов 13; не найдено: XLogRecord, xl_prev, --wal-segsize, full_page_writes, data_sync_retry
+  - запросы: postgresql wal record format structure · postgresql lsn byte offset internals · postgresql checkpoint redo lsn mechanism · postgresql fsync wal_sync_method durability guarantees · PostgreSQL WAL internals: record format, LSN, checkpoints and fsync durability guarantees
+- после `oggkskwq`: must_mention 33.3 %; доменов 15; не найдено: XLogRecord, xl_prev, --wal-segsize, full_page_writes, checkpoint_completion_target, wal_sync_method, fdatasync, data_sync_retry
+  - запросы: postgresql wal record structure format · postgresql lsn 64-bit integer internals · postgresql checkpoint redo lsn mechanism · postgresql wal fsync durability guarantees · PostgreSQL WAL internals: record format, LSN, checkpoints and fsync durability guarantees
+
+#### Пути для ручной сверки
+
+После (`report.md` и рядом `trace.json`; префикс `outputs/2026-10-16/`):
+
+| E# | k1 | k2 |
+|---|---|---|
+| E1 | `15-52_DPDK_rte_ring_ring_buffer_architecture_lock-free_h7az3u6r/` | `16-05_DPDK_rte_ring_ring_buffer_architecture_lock-free_zxnso2zv/` |
+| E2 | `15-53_Linux_io_uring_kernel_architecture_submission_and_2shfts2m/` | `16-06_Linux_io_uring_kernel_architecture_submission_and_erinejiw/` |
+| E3 | `15-54_Raft_consensus_protocol_log_replication_leader_2k6s344w/` | `16-07_Raft_consensus_protocol_log_replication_leader_gvnmiz4a/` |
+| E4 | `15-55_STM32_hardware_SPI_controller_specification_CR1CR2_ezvqh5zl/` | `16-08_STM32_hardware_SPI_controller_specification_CR1CR2_kalaf62y/` |
+| E5 | `16-03_Linux_io_uring_kernel_architecture_submission_and_vr2ohnob/` | `16-13_Linux_io_uring_kernel_architecture_submission_and_aywmjci3/` (оборван) |
+| E6 | `16-04_PostgreSQL_WAL_internals_record_format_LSN_qmo4m4u7/` | `16-14_PostgreSQL_WAL_internals_record_format_LSN_oggkskwq/` |
+
+Смоук (вне сравнения): `15-44_Linux_eventfd_counter_and_semaphore_modes_i6657bbj/`, `15-50_Linux_eventfd_counter_and_semaphore_modes_55k6k7gh/`.
+
+База (по 2 на тему; префикс `outputs/2026-10-15/`; у E3 есть и третий — `11-20_…_kqyea2v4/`; у E5 в базе один прогон):
+
+| E# | база 1 | база 2 |
+|---|---|---|
+| E1 | `11-07_DPDK_rte_ring_ring_buffer_architecture_lock-free_okiaxwca/` | `11-09_DPDK_rte_ring_ring_buffer_architecture_lock-free_fgfloe6b/` |
+| E2 | `11-04_Linux_io_uring_kernel_architecture_submission_and_rjedodvf/` | `11-12_Linux_io_uring_kernel_architecture_submission_and_xyjv5v55/` |
+| E3 | `11-14_Raft_consensus_protocol_log_replication_leader_wdilibov/` | `11-17_Raft_consensus_protocol_log_replication_leader_22zskrif/` |
+| E4 | `11-22_STM32_hardware_SPI_controller_specification_CR1CR2_kjfcm2cq/` | `11-26_STM32_hardware_SPI_controller_specification_CR1CR2_kgftsm7s/` |
+| E5 | `11-49_Linux_io_uring_kernel_architecture_submission_and_p7urhfrj/` | — |
+| E6 | `11-28_PostgreSQL_WAL_internals_record_format_LSN_r6cxz6oc/` | `11-31_PostgreSQL_WAL_internals_record_format_LSN_bnqvuoh4/` |
+
+#### Замечания и отступления
+
+- Код и промпты не менялись. Теги в `docs/02-containers.md` и `docs/05-deployment.md` обновлены вместе с чартом (коммит `chore(helm)`).
+- Итоговая сводка CLI-скрипта (`cli_research.py`) в логах показывает «Подзапросы (0)», «Домены источников (0)», «ссылок: Нет» — это разбор самого скрипта (не бота): он не видит событие подзапросов и ищет разметку `](http`, а `References` теперь в виде `- [n] url`. Метрики в таблицах — из `trace.json` и отчёта; запись в backlog.
+- «Числа без `[n]`» — оценка по регулярке (число+единица, hex ≥ 3 цифр); числа без единиц и слова не учитываются. «Авторы/годы» — регулярка по `(Author, 2023)`, `et al.`, строкам APA.
+- Метрики «база» посчитаны теми же функциями по сохранённым отчётам и трейсам волны 0; для E3 три прогона базы, для E5 один.
 
 ### Фаза 4 и MP-20: результаты
 
