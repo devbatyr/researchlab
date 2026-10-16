@@ -353,41 +353,83 @@ def call_ollama(base_url: str, body: dict[str, Any], timeout_s: float = 1800) ->
 # The block between the two markers is a verbatim copy of patch 13a of scripts/patch_server_utils.py
 # (test_degenerate.py compares the texts), so the replay cuts and repeats exactly where the core does.
 # --- begin copy of core patch 13a ---
-_DEGEN_HARD_CAP = 60000
+_DEGEN_HARD_CAP = 35000
 _DEGEN_RE = re.compile(r"(.{1,20}?)\1+", re.S)
+_DEGEN_BLOCK_MAX_LINES = 4
+_DEGEN_BLOCK_REPEATS = 6
+_DEGEN_BLOCK_MIN_CHARS = 20
+
+
+def _repeated_lines_cut(text):
+    """Start of the second copy of a block of 1-4 lines repeated back to back >= 6 times, or None.
+
+    A block counts only with >= 20 chars other than whitespace and |:-= in its distinct lines (table rules, empty
+    cells and a short line repeated many times do not).
+    Lines inside ``` fences are not compared.
+    """
+    lines, starts, pos, fenced = [], [], 0, False
+    for line in text.split("\n"):
+        starts.append(pos)
+        pos += len(line) + 1
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            lines.append(None)
+        else:
+            lines.append(None if fenced else line.rstrip())
+    n = len(lines)
+    for i in range(n):
+        if lines[i] is None:
+            continue
+        for k in range(1, _DEGEN_BLOCK_MAX_LINES + 1):
+            block = lines[i:i + k]
+            if len(block) < k or None in block or i + k * _DEGEN_BLOCK_REPEATS > n:
+                break
+            solid = [c for c in "".join(dict.fromkeys(block)) if not c.isspace() and c not in "|:-="]
+            if len(solid) < _DEGEN_BLOCK_MIN_CHARS:
+                continue
+            if all(lines[i + j * k:i + (j + 1) * k] == block for j in range(1, _DEGEN_BLOCK_REPEATS)):
+                return starts[i + k]
+    return None
 
 
 def degenerate_cut(text, min_span=500, min_span_multiline=2000, hard_cap=_DEGEN_HARD_CAP):
     """Position where a degenerate tail starts, or None.
 
-    Degenerate: one short unit (1-20 chars) repeated back to back over >= min_span chars (>= min_span_multiline if the
-    unit contains a newline, so repeated code or table rows do not trip it); or an answer longer than hard_cap.
+    Rule 1: one short unit (1-20 chars) repeated back to back over >= min_span chars (>= min_span_multiline if the
+    unit contains a newline, so repeated code or table rows do not trip it).
+    Rule 2: a block of 1-4 lines repeated back to back >= 6 times (see _repeated_lines_cut).
+    Rule 3: an answer longer than hard_cap.
     """
+    found = []
     for m in _DEGEN_RE.finditer(text):
         unit = m.group(1)
         if not unit.strip():
             continue
         need = min_span_multiline if "\n" in unit else min_span
         if m.end() - m.start() >= need:
-            return m.start()
+            found.append(m.start())
+            break
+    block = _repeated_lines_cut(text)
+    if block is not None:
+        found.append(block)
+    if found:
+        return min(found)
     if len(text) > hard_cap:
         return hard_cap
     return None
 # --- end copy of core patch 13a ---
 
-DEGEN_CHECK_STEP = 200  # chars of new answer between two checks of the tail (core: stream_response in patch 2b)
-DEGEN_TAIL_WINDOW = 4000
+DEGEN_CHECK_STEP = 200  # chars of new answer between two checks (core: stream_response in patch 2b)
 
 
 def check_stream_tail(response: str, checked: int) -> tuple[int | None, int]:
-    """Core's per-chunk check: (cut position or None, new `checked`). Mirrors stream_response of patch 2b."""
+    """Core's per-chunk check: (cut position or None, new `checked`). The whole answer is checked, not a tail window:
+    a block of 4 long lines repeated 6 times does not fit into 4000 chars. Mirrors stream_response of patch 2b."""
     if len(response) > _DEGEN_HARD_CAP:
         return _DEGEN_HARD_CAP, checked
     if len(response) - checked < DEGEN_CHECK_STEP:
         return None, checked
-    tail_from = max(0, len(response) - DEGEN_TAIL_WINDOW)
-    cut = degenerate_cut(response[tail_from:])
-    return (None if cut is None else tail_from + cut), len(response)
+    return degenerate_cut(response), len(response)
 
 
 def call_ollama_stream(base_url: str, body: dict[str, Any], timeout_s: float = 1800, detect: bool = False) -> dict[str, Any]:

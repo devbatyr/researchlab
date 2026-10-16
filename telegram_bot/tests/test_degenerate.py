@@ -34,11 +34,17 @@ _core_ns: dict = {}
 exec(compile(_core_snippet(), "patch_13a", "exec"), _core_ns)
 
 IMPLEMENTATIONS = {"core": _core_ns["degenerate_cut"], "replay": rw.degenerate_cut}
+RULE2 = {"core": _core_ns["_repeated_lines_cut"], "replay": rw._repeated_lines_cut}
 
 
 @pytest.fixture(params=sorted(IMPLEMENTATIONS))
 def cut(request):
     return IMPLEMENTATIONS[request.param]
+
+
+@pytest.fixture(params=sorted(RULE2))
+def block_cut(request):
+    return RULE2[request.param]
 
 
 PROSE = "The ring keeps a head and a tail index; producers advance prod.head with a CAS loop. " * 30
@@ -90,15 +96,15 @@ def test_unit_longer_than_20_chars_is_not_a_loop(cut):
     assert cut(("a" * 20 + "b") * 100) is None
 
 
-def test_hard_cap_for_any_text_over_60000_chars(cut):
-    text = " ".join(f"w{i}" for i in range(20000))
-    assert len(text) > 60000 and cut(text) == 60000
-    assert cut(text[:60000]) is None
+def test_hard_cap_for_any_text_over_35000_chars(cut):
+    text = " ".join(f"w{i}" for i in range(10000))
+    assert len(text) > 35000 and cut(text) == 35000
+    assert cut(text[:35000]) is None
 
 
 def test_core_and_replay_copies_are_identical_text_and_behave_the_same():
     core = _core_snippet()
-    core_part = core[core.index("_DEGEN_HARD_CAP = 60000"):].rstrip()
+    core_part = core[core.index("_DEGEN_HARD_CAP = 35000"):].rstrip()
     src = REPLAY.read_text(encoding="utf-8")
     begin = src.index("# --- begin copy of core patch 13a ---\n") + len("# --- begin copy of core patch 13a ---\n")
     copy_part = src[begin:src.index("# --- end copy of core patch 13a ---")].rstrip()
@@ -143,7 +149,7 @@ def _attempts(*results):
     return attempt, seen
 
 
-GOOD = "# Report\n\nBody text. " * 20
+GOOD = "# Report\n\n" + "\n".join(f"Paragraph {i} explains one more detail of the ring." for i in range(20))
 
 
 def test_guard_clean_answer_is_one_call_no_retry():
@@ -193,13 +199,89 @@ def test_summary_counts_degenerate_and_retries():
 # ---- reports of the earlier phases (local files, not in git) ------------------------------------------------------
 
 
-@pytest.mark.skipif(not (ROOT / "outputs" / "replay" / "wave1-ph1").is_dir(), reason="outputs/replay is not mounted")
-def test_only_the_known_looping_report_trips_the_detector_on_phase_0_and_1_reports():
-    fired, total = [], 0
-    for folder in ("wave1-ph0-think", "wave1-ph1"):
-        for report in sorted((ROOT / "outputs" / "replay" / folder).glob("*/report.md")):
-            total += 1
-            if rw.degenerate_cut(report.read_text(encoding="utf-8")) is not None:
-                fired.append(report.parent.name)
-    assert total >= 45
-    assert fired == ["kgftsm7s__ph1__k2"]
+LOOP_REPORTS = ["kgftsm7s__t025__k2", "okiaxwca__t025__k1", "okiaxwca__t025__k2"]
+
+
+@pytest.mark.skipif(not (ROOT / "outputs" / "replay" / "wave1-temp").is_dir(), reason="outputs/replay is not mounted")
+def test_repeated_lines_rule_fires_only_on_the_three_t025_loops_among_all_replay_reports():
+    reports = sorted((ROOT / "outputs" / "replay").glob("*/*/report.md"))
+    assert len(reports) >= 114
+    by_rule2, by_any = [], []
+    for report in reports:
+        text = report.read_text(encoding="utf-8")
+        if rw._repeated_lines_cut(text) is not None:
+            by_rule2.append(report.parent.name)
+        if rw.degenerate_cut(text) is not None:
+            by_any.append(report.parent.name)
+        assert (_core_ns["_repeated_lines_cut"](text) is None) == (rw._repeated_lines_cut(text) is None)
+    assert sorted(by_rule2) == LOOP_REPORTS
+    assert sorted(by_any) == sorted([*LOOP_REPORTS, "kgftsm7s__ph1__k2"])  # the short-unit loop of phase 1 stays caught
+
+
+@pytest.mark.skipif(not (ROOT / "outputs" / "replay" / "wave1-temp").is_dir(), reason="outputs/replay is not mounted")
+def test_t025_loops_are_cut_right_after_the_first_copy_of_the_block():
+    for name in LOOP_REPORTS:
+        text = (ROOT / "outputs" / "replay" / "wave1-temp" / name / "report.md").read_text(encoding="utf-8")
+        pos = rw.degenerate_cut(text)
+        assert pos is not None and pos < 20000
+        kept = text[:pos].rstrip()
+        assert rw.degenerate_cut(kept) is None
+        assert kept.count("rte_ring_rts.h File Reference") + kept.count("File Reference") <= 40
+
+
+# ---- R-1.2: repeated line blocks -------------------------------------------------------------------------------------
+
+LINK_A = "*   DPDK: lib/ring/rte_ring_rts.h File Reference (https://doc.dpdk.org/api/rte__ring__rts_8h.html)"
+LINK_B = "*   DPDK: lib/ring/rte_ring_rts.h File Reference (http://dpdk.readthedocs.org/en/v16.04/prog_guide/ring_lib.html)"
+
+
+def _block_text(block, times, head="# Report\n\nIntro paragraph.\n\n"):
+    return head + "\n".join(block * times) + "\n"
+
+
+@pytest.mark.parametrize("block", [
+    [LINK_A],
+    [LINK_A, LINK_B],
+    [LINK_A, LINK_B, "line three of a block that repeats", "line four of the same repeating block"],
+    ["x" * 400, "y" * 400, "z" * 400, "w" * 400],  # 6 copies = 9600 chars: more than a 4000-char tail window
+], ids=["1_line", "2_lines", "4_lines", "4_long_lines"])
+def test_block_of_up_to_four_lines_repeated_six_times_is_cut_after_the_first_copy(cut, block_cut, block):
+    head = "# Report\n\nIntro paragraph.\n\n"
+    text = _block_text(block, 6, head)
+    expected = len(head) + len("\n".join(block)) + 1  # start of the second copy; one copy stays
+    assert block_cut(text) == expected
+    assert cut(text) == expected
+    assert cut(_block_text(block, 5, head)) is None  # five copies are still fine
+
+
+def test_streamed_long_block_is_found_with_the_whole_answer_check():
+    block = ["x" * 400, "y" * 400, "z" * 400, "w" * 400]
+    text = _block_text(block, 8)
+    response, checked, found = "", 0, None
+    for i in range(0, len(text), 50):
+        response += text[i:i + 50]
+        found, checked = rw.check_stream_tail(response, checked)
+        if found is not None:
+            break
+    assert found is not None and found < 4200
+    assert len(response) < found + 6 * 1604 + rw.DEGEN_CHECK_STEP + 50  # stopped soon after the sixth copy
+
+
+@pytest.mark.parametrize("name,text", [
+    ("six_identical_na_rows", "| Parameter | A | B | C |\n|---|---|---|---|\n" + "| N/A | N/A | N/A |\n" * 6),
+    ("ten_identical_lines_in_code", "Text.\n```c\n" + "    ring->prod.head = new_value_for_head;\n" * 10 + "```\n"),
+    ("five_identical_link_lines", _block_text([LINK_A], 5)),
+    ("five_copies_of_a_pair", _block_text([LINK_A, LINK_B], 5)),
+    ("six_rules", "-----------------------------\n" * 6),
+    ("six_short_lines", "ok\nok\nok\nok\nok\nok\nok\n"),
+    ("alternating_different_lines", "\n".join(f"{LINK_A} {i}" for i in range(30))),
+    ("unclosed_fence_with_repeats", "```text\n" + (LINK_A + "\n") * 9),
+])
+def test_repeated_lines_rule_ignores_legitimate_repeats(cut, block_cut, name, text):
+    assert block_cut(text) is None, name
+    assert cut(text) is None, name
+
+
+def test_repeats_after_a_closed_code_block_are_still_found(block_cut):
+    text = "```c\nint x;\n```\n" + (LINK_A + "\n") * 6
+    assert block_cut(text) == text.index(LINK_A) + len(LINK_A) + 1

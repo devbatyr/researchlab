@@ -392,7 +392,7 @@ def test_2b_retries_only_once_and_not_on_normal_content(provider, core, stream):
 # ---- core: patch 2b degenerate-loop guard (R-1.1) -----------------------------------------------------------------
 
 LOOP = "gfd" * 400  # 1200 chars of one repeated unit
-GOOD = "## Heading\n\nA normal paragraph about the ring buffer. " * 8
+GOOD = "## Heading\n\n" + "\n".join(f"A normal paragraph number {i} about the ring buffer." for i in range(8)) + "\n"
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -406,7 +406,7 @@ def test_2b_degenerate_answer_is_cut_and_repeated_once_with_think_false(provider
     assert core._RETRY_REASON.get() is None
     if stream:
         assert p.llm.stream_completed == [False]  # the loop was dropped mid-stream, the generation is stopped
-        assert p.sent[-1] == "clean answer" and not any("gfd" * 20 in x for x in p.sent)
+        assert p.sent[-1] == "clean answer" and not any("gfd" * 50 in x for x in p.sent)  # at most a chunk of the loop leaks to the UI
 
 
 @pytest.mark.parametrize("stream", [False, True])

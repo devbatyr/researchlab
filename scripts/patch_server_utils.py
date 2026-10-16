@@ -177,10 +177,9 @@ base_new_2b = """    def _is_ollama(self):
                             break
                         if len(response) - checked >= 200:
                             checked = len(response)
-                            tail_from = max(0, len(response) - 4000)
-                            cut = degenerate_cut(response[tail_from:])
+                            cut = degenerate_cut(response)  # whole answer: a block of 4 long lines needs > 4000 chars
                             if cut is not None:
-                                degenerate_at = tail_from + cut
+                                degenerate_at = cut
                                 break
                     if "\\n" in paragraph:
                         await self._send_output(paragraph, websocket)
@@ -1190,23 +1189,67 @@ apply(rg_path, "patch_12e_total_words_helper", rg_old_12e, rg_new_12e)
 base_old_13a = "def _check_pkg(pkg: str) -> None:"
 base_new_13a = r'''import re
 
-_DEGEN_HARD_CAP = 60000
+_DEGEN_HARD_CAP = 35000
 _DEGEN_RE = re.compile(r"(.{1,20}?)\1+", re.S)
+_DEGEN_BLOCK_MAX_LINES = 4
+_DEGEN_BLOCK_REPEATS = 6
+_DEGEN_BLOCK_MIN_CHARS = 20
+
+
+def _repeated_lines_cut(text):
+    """Start of the second copy of a block of 1-4 lines repeated back to back >= 6 times, or None.
+
+    A block counts only with >= 20 chars other than whitespace and |:-= in its distinct lines (table rules, empty
+    cells and a short line repeated many times do not).
+    Lines inside ``` fences are not compared.
+    """
+    lines, starts, pos, fenced = [], [], 0, False
+    for line in text.split("\n"):
+        starts.append(pos)
+        pos += len(line) + 1
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            lines.append(None)
+        else:
+            lines.append(None if fenced else line.rstrip())
+    n = len(lines)
+    for i in range(n):
+        if lines[i] is None:
+            continue
+        for k in range(1, _DEGEN_BLOCK_MAX_LINES + 1):
+            block = lines[i:i + k]
+            if len(block) < k or None in block or i + k * _DEGEN_BLOCK_REPEATS > n:
+                break
+            solid = [c for c in "".join(dict.fromkeys(block)) if not c.isspace() and c not in "|:-="]
+            if len(solid) < _DEGEN_BLOCK_MIN_CHARS:
+                continue
+            if all(lines[i + j * k:i + (j + 1) * k] == block for j in range(1, _DEGEN_BLOCK_REPEATS)):
+                return starts[i + k]
+    return None
 
 
 def degenerate_cut(text, min_span=500, min_span_multiline=2000, hard_cap=_DEGEN_HARD_CAP):
     """Position where a degenerate tail starts, or None.
 
-    Degenerate: one short unit (1-20 chars) repeated back to back over >= min_span chars (>= min_span_multiline if the
-    unit contains a newline, so repeated code or table rows do not trip it); or an answer longer than hard_cap.
+    Rule 1: one short unit (1-20 chars) repeated back to back over >= min_span chars (>= min_span_multiline if the
+    unit contains a newline, so repeated code or table rows do not trip it).
+    Rule 2: a block of 1-4 lines repeated back to back >= 6 times (see _repeated_lines_cut).
+    Rule 3: an answer longer than hard_cap.
     """
+    found = []
     for m in _DEGEN_RE.finditer(text):
         unit = m.group(1)
         if not unit.strip():
             continue
         need = min_span_multiline if "\n" in unit else min_span
         if m.end() - m.start() >= need:
-            return m.start()
+            found.append(m.start())
+            break
+    block = _repeated_lines_cut(text)
+    if block is not None:
+        found.append(block)
+    if found:
+        return min(found)
     if len(text) > hard_cap:
         return hard_cap
     return None
