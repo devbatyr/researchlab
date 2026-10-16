@@ -677,10 +677,14 @@ rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3
     _ctx_chars = len(context) if isinstance(context, str) else sum(len(str(c)) for c in (context or []))
     _total_words = _researchlab_total_words(_ctx_chars)
 
+    # MP-20: sources get run-wide numbers [1..n] (first appearance); the model sees `[n] Source: <url>` headers
+    _src_registry = _researchlab_registry(websocket)
+    _numbered_ctx = _researchlab_number_sources(context, _src_registry)
+
     if report_type == "subtopic_report":
-        content = f"{generate_prompt(query, existing_headers, relevant_written_contents, main_topic, context, report_format=cfg.report_format, tone=tone, total_words=_total_words, language=cfg.language)}"
+        content = f"{generate_prompt(query, existing_headers, relevant_written_contents, main_topic, _numbered_ctx, report_format=cfg.report_format, tone=tone, total_words=_total_words, language=cfg.language)}"
     else:
-        content = f"{generate_prompt(query, context, report_source, report_format=cfg.report_format, tone=tone, total_words=_total_words, language=cfg.language)}"
+        content = f"{generate_prompt(query, _numbered_ctx, report_source, report_format=cfg.report_format, tone=tone, total_words=_total_words, language=cfg.language)}"
 
     instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
     instructions, _grounding_block = _researchlab_directives(instructions, report_type)
@@ -697,11 +701,16 @@ rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3
         content = f"{content}\\n\\nReporting directives:\\n{instructions}\\n{_closed_domain}"
     else:
         content = f"{content}\\n{_closed_domain}"
+    _checklist = _researchlab_checklist(report_type)
+    if _checklist:
+        content = f"{content}\\n\\n{_checklist}"
     if not agent_role_prompt and isinstance(headers, dict):
         agent_role_prompt = headers.get("agent_role_prompt", "")
     if websocket and hasattr(websocket, "send_json"):
         try:
             await websocket.send_json({"context": context})
+            if _src_registry:
+                await websocket.send_json({"source_map": _researchlab_source_map(_src_registry)})
         except Exception:
             pass
     try:"""
@@ -730,9 +739,13 @@ rg_new_7b = """async def write_report_introduction(
     _max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
     if isinstance(context, str) and len(context) > _max_ctx_chars:
         context = context[:_max_ctx_chars]
+    _src_registry = _researchlab_registry(websocket)
+    _numbered_ctx = _researchlab_number_sources(context, _src_registry)
     if websocket and hasattr(websocket, "send_json"):
         try:
             await websocket.send_json({"context": context})
+            if _src_registry:
+                await websocket.send_json({"source_map": _researchlab_source_map(_src_registry)})
         except Exception:
             pass"""
 apply(rg_path, "patch_7b_intro_context_budget", rg_old_7b, rg_new_7b)
@@ -1120,36 +1133,34 @@ Please do your best, this is very important to my career.
 Assume that the current date is {date.today()}.
 """
 '''
-prompts_new_12a = r'''    if report_source == ReportSource.Web.value:
-        reference_prompt = f"""
-Cite sources in the text with markdown hyperlinks placed at the end of the sentence or paragraph that uses them: ([source title](url)). Use only URLs that appear in the information above.
-The "## References" section lists every used source URL once, as a plain full URL, without duplicates.
-Do NOT invent authors, publication dates, years, titles or URLs. If the information does not give an author or a date, leave it out.
-"""
-    else:
-        reference_prompt = f"""
-Name the source documents you used in the "## References" section, once per document. Do NOT invent authors, dates or titles.
+prompts_new_12a = r'''    reference_prompt = f"""
+Cite as [n] right after the fact, where n is the number in the source header; for several sources write [2][5]. Do not write a reference list or a "References" section; it is generated automatically.
+Do NOT invent authors, publication dates, years, titles or URLs.
 """
 
     tone_prompt = f"Write the report in a {tone.value} tone." if tone else ""
     if tone is not None and getattr(tone, "name", "") == "Objective":
-        stance_prompt = "State only what the information says. Do NOT add your own evaluations, rankings or recommendations."
+        stance_prompt = "State only what the sources say. Do NOT add your own evaluations, rankings or recommendations."
     else:
-        stance_prompt = "Draw a concrete conclusion when the information supports it, and say what is unknown when it does not. Do NOT defer to general and meaningless conclusions."
+        stance_prompt = "Draw a concrete conclusion when the sources support it, and say what is unknown when they do not. Do NOT defer to general and meaningless conclusions."
 
     return f"""
-Information: "{context}"
----
-Using the above information, answer the following query or task: "{question}" in a detailed report --
-The report should focus on the answer to the query, should be well structured, informative and in-depth, with facts and numbers where the information provides them.
+<sources>
+{context}
+</sources>
+
+Using only the sources above, answer the following query or task: "{question}" in a detailed report --
+The report should focus on the answer to the query, should be well structured, informative and in-depth, with facts and numbers where the sources provide them.
 Target ≈ {total_words} words. Stop when the sources are exhausted; never pad the report to reach the target.
+
+Suggested structure (the headings are a default; adapt them to the topic): "## Summary" with the key findings; sections by topic; a parameter table where the sources give values; "## Gaps in the sources" for what they do not state; "## Conclusion".
 
 Please follow all of the following guidelines in your report:
 - {stance_prompt}
 - You MUST write the report with markdown syntax.
 - You MUST prioritize the relevance, reliability, and significance of the sources you use. Choose trusted sources over less reliable ones.
 - You must also prioritize new articles over older articles if the source can be trusted.
-- The report MUST end with a "## Conclusion" section, followed by the "## References" section.
+- The report MUST end with a "## Conclusion" section.
 - {reference_prompt}
 - {tone_prompt}
 
@@ -1283,7 +1294,7 @@ apply(rg_path, "patch_14a_directives_by_report_type", rg_old_14a, rg_new_14a, ad
 apply(prompts_path, "patch_14b_intro_grounding",
       "- The introduction should be preceded by an H1 heading with a suitable topic for the entire report.\n",
       "- The introduction should be preceded by an H1 heading with a suitable topic for the entire report.\n"
-      "- Use only facts from the information above; keep the links to its sources and add no new numbers.\n",
+      "- Use only facts from the sources above and add no new numbers.\n",
       add_marker=False)
 
 # 14c. PU-3.1: conclusion - grounding, limitations and open questions instead of implications / next steps, heading
@@ -1297,7 +1308,7 @@ apply(prompts_path, "patch_14d_conclusion_points",
       "    4. Be approximately 2-3 paragraphs long\n",
       "    1. Recap the main findings of the research\n"
       "    2. State the limitations and open questions: what the sources do not answer\n"
-      "    3. Use only facts from the report above; keep its links to sources and add no new numbers\n"
+      "    3. Use only facts from the report above; keep its [n] references and add no new numbers\n"
       "    4. Be approximately 2-3 paragraphs long\n", add_marker=False)
 apply(prompts_path, "patch_14e_conclusion_heading",
       'If there is no "## Conclusion" section title written at the end of the report, please add it to the top of your conclusion.',
@@ -1307,7 +1318,8 @@ apply(prompts_path, "patch_14e_conclusion_heading",
 apply(prompts_path, "patch_14f_outline_conclusion",
       '        " Use appropriate Markdown syntax to format the outline and ensure readability."\n',
       '        " Use appropriate Markdown syntax to format the outline and ensure readability."\n'
-      '        \' End the outline with a "## Conclusion" section.\'\n', add_marker=False)
+      '        \' End the outline with a "## Conclusion" section. Where useful, cite sources as [n]; do not write a reference list.\'\n',
+      add_marker=False)
 
 # 14e. PU-3.3: sub-query prompt - format instead of "form an objective opinion"
 apply(prompts_path, "patch_14g_subquery_format",
@@ -1315,6 +1327,127 @@ apply(prompts_path, "patch_14g_subquery_format",
       'return f"""Write {max_iterations} search queries to find information on the following task: "{task}"\n\n'
       'Query format: 3-8 words of plain keywords, no quotes or operators, one aspect per query. '
       'Example for the task "how a heat pump works": ["heat pump refrigerant cycle", "heat pump coefficient of performance"].',
+      add_marker=False)
+
+# 15. Phase 4 (MP-20, PU-4.1 ... PU-4.4): numbered sources, source_map in trace.json, message structure.
+# 15a. helpers in actions/report_generation.py (used by 7a and 7b); add_marker=False: the anchor is inside a function
+rg_old_15a = "    return instructions, True"
+rg_new_15a = r'''    return instructions, True
+
+import contextvars as _src_cv
+import re as _src_re
+
+_SRC_FALLBACK = _src_cv.ContextVar("researchlab_source_registry", default=None)
+_SRC_HEADER_RE = _src_re.compile(r"(?m)^Source: (.+?)[ \t]*\n(?=(?:Title|Content|Section):)")
+
+_RESEARCHLAB_CHECKLIST = (
+    "Before you finish, check:\n"
+    "1. Every number and identifier carries a [n] reference or \"Not stated in the collected sources\".\n"
+    "2. There is no section about integrating components or designing a system.\n"
+    "3. The text is in English and ends with \"## Conclusion\"; there is no reference list.\n"
+    "Example of the table format (illustration only):\n"
+    "| Parameter | Value |\n"
+    "|---|---|\n"
+    "| Heat exchanger area | 12 m² [3] |\n"
+    "| Maximum flow rate | Not stated in the collected sources |"
+)
+
+
+def _researchlab_registry(websocket):
+    """url -> n for the whole run: lives on the run's log handler (websocket), else in a context variable."""
+    reg = getattr(websocket, "_researchlab_sources", None) if websocket is not None else None
+    if reg is not None:
+        return reg
+    reg = {}
+    if websocket is not None:
+        try:
+            websocket._researchlab_sources = reg
+            return reg
+        except Exception:
+            reg = {}
+    cur = _SRC_FALLBACK.get()
+    if cur is None:
+        cur = {}
+        _SRC_FALLBACK.set(cur)
+    return cur
+
+
+def _researchlab_number_sources(context, registry):
+    """MP-20: group the chunks of a context by URL and give every URL its run-wide number.
+
+    A chunk starts with `Source: <url>` followed by Title:/Content:/Section:. The chunks of one URL are merged
+    under one header `[n] Source: <url>`; n is assigned at the first appearance in the run (registry is updated).
+    A context without such headers is returned unchanged.
+    """
+    if isinstance(context, (list, tuple)):
+        context = "\n\n".join(str(c) for c in context if c)
+    if not isinstance(context, str):
+        return context
+    matches = list(_SRC_HEADER_RE.finditer(context))
+    if not matches:
+        return context
+    head = context[:matches[0].start()].strip()
+    groups = {}
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(context)
+        groups.setdefault(m.group(1), []).append(context[m.end():end].strip("\n"))
+    parts = [head] if head else []
+    for url, bodies in groups.items():
+        n = registry.setdefault(url, len(registry) + 1)
+        parts.append("[" + str(n) + "] Source: " + url + "\n" + "\n".join(bodies))
+    return "\n\n".join(parts)
+
+
+def _researchlab_source_map(registry):
+    return {str(n): url for url, n in sorted(registry.items(), key=lambda kv: kv[1])}
+
+
+def _researchlab_checklist(report_type):
+    """PU-4.3 / PU-4.4: closing checklist and one table example, for the full research report only."""
+    return _RESEARCHLAB_CHECKLIST if report_type == "research_report" else ""'''
+apply(rg_path, "patch_15a_numbered_sources_helpers", rg_old_15a, rg_new_15a, add_marker=False)
+
+# 15b. the intro prompt gets the numbered context
+apply(rg_path, "patch_15b_intro_numbered_context",
+      "                    research_summary=context,\n", "                    research_summary=_numbered_ctx,\n", add_marker=False)
+
+# 15c. CustomLogsHandler: content.source_map (stored like llm_calls, not forwarded to the websocket client)
+apply(su_path, "patch_15c_source_map_branch", "        elif 'llm_calls' in data:\n",
+      "        elif 'source_map' in data:\n"
+      "            log_data['content']['source_map'] = data['source_map']\n"
+      "        elif 'llm_calls' in data:\n", add_marker=False)
+
+# 15d. PU-4.1 / MP-20: context in <sources>, [n] citations, no reference list in the sub-report, intro, conclusion, outline
+apply(prompts_path, "patch_15d_subtopic_sources_block",
+      'return f"""\nContext:\n"{context}"\n\nMain Topic and Subtopic:',
+      'return f"""\n<sources>\n{context}\n</sources>\n\nMain Topic and Subtopic:', add_marker=False)
+apply(prompts_path, "patch_15e_subtopic_citation_example",
+      "- You MUST include markdown hyperlinks to relevant source URLs wherever referenced in the report, for example:\n\n"
+      "    ### Section Header\n    \n    This is a sample text. ([url website](url))\n",
+      "- Cite sources as [n] right after the fact, where n is the number in the source header, for example:\n\n"
+      "    ### Section Header\n    \n    This is a sample text. [3]\n", add_marker=False)
+apply(prompts_path, "patch_15f_subtopic_citation_rule",
+      "- You MUST include hyperlinks with markdown syntax ([url website](url)) related to the sentences wherever necessary.\n"
+      "- You MUST mention the difference",
+      "- Cite as [n] right after the fact; for several sources write [2][5]. Do not write a reference list; it is generated automatically.\n"
+      "- You MUST mention the difference", add_marker=False)
+apply(prompts_path, "patch_15g_intro_sources_block",
+      'return f"""{research_summary}\\n \nUsing the above latest information, Prepare a detailed report introduction on the topic -- {question}.',
+      'return f"""<sources>\n{research_summary}\n</sources>\n\nUsing only the sources above, prepare a detailed report introduction on the topic -- {question}.',
+      add_marker=False)
+apply(prompts_path, "patch_15h_intro_drop_hyperlinks",
+      "- You must include hyperlinks with markdown syntax ([url website](url)) related to the sentences wherever necessary.\n"
+      "Assume that the current date is {datetime",
+      "- Cite as [n] right after the fact; for several sources write [2][5]. Do not write a reference list.\n"
+      "Assume that the current date is {datetime", add_marker=False)
+apply(prompts_path, "patch_15i_conclusion_citations",
+      "    You must include hyperlinks with markdown syntax ([url website](url)) related to the sentences wherever necessary.\n\n"
+      "    IMPORTANT: The entire conclusion",
+      "    Keep the [n] references of the report; do not write a reference list.\n\n"
+      "    IMPORTANT: The entire conclusion", add_marker=False)
+apply(prompts_path, "patch_15j_outline_sources_block",
+      "f'\"\"\"{context}\"\"\" Using the above information, generate an outline for a research report in Markdown syntax'",
+      "f'<sources>\\n{context}\\n</sources> Using the sources above, generate an outline for a research report in Markdown syntax'",
       add_marker=False)
 
 print("All patches successfully processed.")

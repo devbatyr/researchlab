@@ -67,13 +67,13 @@ def test_report_prompt_has_no_removed_phrases(report_prompt, source, tone):
     text = report_prompt("Q", "CTX", source, total_words=1200, tone=_tone(tone) if tone else None)
     for pat in FORBIDDEN:
         assert not re.search(pat, text), pat
-    assert "Information: \"CTX\"" in text
+    assert "<sources>\nCTX\n</sources>" in text and "Information:" not in text  # PU-4.1
 
 
 @pytest.mark.parametrize("source", ["web", "local"])
 def test_report_prompt_requires_conclusion_then_references_and_forbids_invented_authors(report_prompt, source):
     text = report_prompt("Q", "CTX", source, tone=_tone("Analytical"))
-    assert 'The report MUST end with a "## Conclusion" section, followed by the "## References" section.' in text
+    assert 'The report MUST end with a "## Conclusion" section.' in text
     assert "Do NOT invent authors" in text
     assert "You MUST write the report in the following language: english." in text
 
@@ -85,19 +85,19 @@ def test_report_prompt_target_length_is_a_target_not_a_minimum(report_prompt):
 
 def test_report_prompt_objective_gets_no_opinion_demand_others_get_a_supported_conclusion(report_prompt):
     objective = report_prompt("Q", "CTX", "web", tone=_tone("Objective"))
-    assert "State only what the information says" in objective
+    assert "State only what the sources say" in objective
     assert "concrete conclusion" not in objective
     for tone in ("Critical", "Explanatory", "Analytical"):
         other = report_prompt("Q", "CTX", "web", tone=_tone(tone))
-        assert "Draw a concrete conclusion when the information supports it" in other
-        assert "State only what the information says" not in other
+        assert "Draw a concrete conclusion when the sources support it" in other
+        assert "State only what the sources say" not in other
 
 
-def test_report_prompt_uses_one_citation_scheme_with_plain_url_references(report_prompt):
+def test_report_prompt_uses_one_citation_scheme_n_and_no_reference_list(report_prompt):
     text = report_prompt("Q", "CTX", "web", tone=_tone("Analytical"))
-    assert text.count("markdown hyperlinks") == 1
-    assert "as a plain full URL" in text
-    assert "hyperlinked" not in text
+    assert "Cite as [n] right after the fact, where n is the number in the source header; for several sources write [2][5]." in text
+    assert 'Do not write a reference list or a "References" section; it is generated automatically.' in text
+    assert "hyperlink" not in text and "plain full URL" not in text
 
 
 @pytest.mark.parametrize("patch_id,must_go,must_stay", [
@@ -203,7 +203,7 @@ def test_pu32_patch_7a_uses_the_helper_and_skips_the_grounding_block_when_told()
 def test_pu31_introduction_gets_a_grounding_line():
     old, new = _apply_args("patch_14b_intro_grounding")
     assert new.startswith(old)
-    assert "Use only facts from the information above; keep the links to its sources and add no new numbers." in new
+    assert "Use only facts from the sources above and add no new numbers." in new
 
 
 def test_pu31_conclusion_prompt_has_limitations_and_open_questions_instead_of_next_steps():
@@ -213,7 +213,7 @@ def test_pu31_conclusion_prompt_has_limitations_and_open_questions_instead_of_ne
     for gone in ("next steps", "implications", "Discuss any"):
         assert gone not in new
     assert "State the limitations and open questions: what the sources do not answer" in new
-    assert "Use only facts from the report above; keep its links to sources and add no new numbers" in new
+    assert "Use only facts from the report above; keep its [n] references and add no new numbers" in new
     assert 'Start the conclusion with the heading "## Conclusion".' in new
 
 
@@ -229,3 +229,120 @@ def test_pu33_subquery_prompt_has_format_example_and_no_objective_opinion():
     assert "3-8 words of plain keywords, no quotes or operators, one aspect per query" in new
     assert new.count("Example for the task") == 1
     assert not re.search(r"(?i)io_uring|epoll|raft|postgres|dpdk|stm32", new)  # the example is neutral
+
+
+# ---- phase 4: numbered sources (MP-20) and message structure (PU-4.1 ... PU-4.4) ------------------------------------
+
+@pytest.fixture(scope="module")
+def numbering():
+    ns: dict = {}
+    helpers = _apply_args("patch_15a_numbered_sources_helpers")[1].split("    return instructions, True", 1)[1]
+    exec(helpers, ns)
+    return SimpleNamespace(**ns)
+
+
+def _chunk(url, text="body"):
+    return f"Source: {url}\nTitle: t {url}\nContent: {text}\n"
+
+
+def test_mp20_sources_are_numbered_in_order_of_first_appearance_and_chunks_of_one_url_are_grouped(numbering):
+    reg: dict = {}
+    ctx = "\n\n".join([_chunk("http://a", "a1"), _chunk("http://b", "b1"), _chunk("http://a", "a2")])
+    out = numbering._researchlab_number_sources(ctx, reg)
+    assert reg == {"http://a": 1, "http://b": 2}
+    assert out.count("[1] Source: http://a") == 1 and out.count("Source: http://a") == 1  # merged under one header
+    assert out.index("[1] Source: http://a") < out.index("[2] Source: http://b")
+    assert "a1" in out and "a2" in out and out.index("a2") < out.index("[2] Source")  # a2 moved next to a1
+
+
+def test_mp20_same_url_gets_one_number_across_calls_of_a_run_detailed_flow(numbering):
+    """intro, sub-report 1, sub-report 2, conclusion share one registry: numbering is run-wide."""
+    reg = numbering._researchlab_registry(None)
+    intro = numbering._researchlab_number_sources(_chunk("http://a") + "\n" + _chunk("http://b"), reg)
+    sub1 = numbering._researchlab_number_sources([_chunk("http://b"), _chunk("http://c")], reg)  # a list context
+    sub2 = numbering._researchlab_number_sources(_chunk("http://c") + _chunk("http://a") + _chunk("http://d"), reg)
+    assert "[1] Source: http://a" in intro and "[2] Source: http://b" in intro
+    assert "[2] Source: http://b" in sub1 and "[3] Source: http://c" in sub1
+    assert "[3] Source: http://c" in sub2 and "[1] Source: http://a" in sub2 and "[4] Source: http://d" in sub2
+    assert numbering._researchlab_source_map(reg) == {"1": "http://a", "2": "http://b", "3": "http://c", "4": "http://d"}
+
+
+def test_mp20_registry_lives_on_the_run_handler_and_is_shared_by_all_calls_of_that_handler(numbering):
+    class Handler:
+        pass
+
+    h1, h2 = Handler(), Handler()
+    r1a = numbering._researchlab_registry(h1)
+    r1a["http://x"] = 1
+    assert numbering._researchlab_registry(h1) is r1a and numbering._researchlab_registry(h2) == {}
+    assert numbering._researchlab_registry(None) is numbering._researchlab_registry(None)  # context-variable fallback
+
+
+def test_mp20_context_without_source_headers_is_left_alone(numbering):
+    reg: dict = {}
+    assert numbering._researchlab_number_sources("just some text\nSource of truth: none", reg) == "just some text\nSource of truth: none"
+    assert numbering._researchlab_number_sources("", reg) == "" and reg == {}
+    assert numbering._researchlab_number_sources(None, reg) is None
+
+
+def test_mp20_local_document_chunks_are_numbered_too(numbering):
+    reg: dict = {}
+    out = numbering._researchlab_number_sources("Source: my-docs/a.md\nContent:\ntext\n\nSource: my-docs/b.md\nSection: S >\nmore", reg)
+    assert reg == {"my-docs/a.md": 1, "my-docs/b.md": 2} and "[2] Source: my-docs/b.md" in out
+
+
+def test_mp20_patch_wiring_in_7a_7b_and_trace():
+    seven_a = _literal("rg_new_7a")
+    assert "_researchlab_number_sources(context, _src_registry)" in seven_a
+    assert seven_a.count("_numbered_ctx") >= 3
+    assert '"source_map": _researchlab_source_map(_src_registry)' in seven_a
+    assert "Information" not in seven_a
+    seven_b = _literal("rg_new_7b")
+    assert "_researchlab_number_sources(context, _src_registry)" in seven_b
+    old, new = _apply_args("patch_15b_intro_numbered_context")
+    assert "research_summary=context," in old and "research_summary=_numbered_ctx," in new
+    old, new = _apply_args("patch_15c_source_map_branch")
+    assert "log_data['content']['source_map'] = data['source_map']" in new and "elif 'llm_calls' in data" in new
+
+
+def test_pu43_44_checklist_and_example_only_for_the_full_research_report(numbering):
+    text = numbering._researchlab_checklist("research_report")
+    assert numbering._researchlab_checklist("subtopic_report") == ""
+    assert numbering._researchlab_checklist("outline_report") == ""
+    numbered = re.findall(r"(?m)^(\d)\. ", text)
+    assert numbered == ["1", "2", "3"] and len(numbered) <= 6
+    assert '"Not stated in the collected sources"' in text and "[n]" in text and '"## Conclusion"' in text
+    rows = [ln for ln in text.splitlines() if ln.startswith("| ") and "---" not in ln and "Parameter" not in ln]
+    assert len(rows) == 2 and "[3]" in rows[0] and "Not stated in the collected sources" in rows[1]
+    assert not re.search(r"(?i)io_uring|epoll|raft|postgres|dpdk|stm32", text)  # the example is neutral
+    assert "ends with" in text and "no reference list" in text
+
+
+def test_pu43_checklist_is_the_last_thing_in_the_report_message():
+    text = _literal("rg_new_7a")
+    assert text.index("Reporting directives:") < text.index("_researchlab_checklist(report_type)")
+    assert text.index("_researchlab_checklist(report_type)") < text.index("websocket.send_json")
+
+
+def test_pu41_every_prompt_with_a_context_puts_it_into_a_sources_block():
+    assert "<sources>\n{context}\n</sources>" in _apply_args("patch_15d_subtopic_sources_block")[1]
+    assert "<sources>\n{research_summary}\n</sources>" in _apply_args("patch_15g_intro_sources_block")[1]
+    assert "<sources>" in _apply_args("patch_15j_outline_sources_block")[1]
+    assert "<sources>\n{context}\n</sources>" in _literal("prompts_new_12a")
+
+
+def test_mp20_subtopic_intro_conclusion_cite_n_and_do_not_write_a_reference_list():
+    sub = _apply_args("patch_15e_subtopic_citation_example")[1] + _apply_args("patch_15f_subtopic_citation_rule")[1]
+    assert "[3]" in sub and "[2][5]" in sub and "Do not write a reference list" in sub and "hyperlink" not in sub
+    assert "Cite as [n]" in _apply_args("patch_15h_intro_drop_hyperlinks")[1]
+    assert "hyperlink" not in _apply_args("patch_15h_intro_drop_hyperlinks")[1]
+    concl = _apply_args("patch_15i_conclusion_citations")[1]
+    assert "[n]" in concl and "do not write a reference list" in concl and "hyperlink" not in concl
+    assert "cite sources as [n]" in _apply_args("patch_14f_outline_conclusion")[1]
+
+
+def test_pu42_skeleton_is_a_recommendation_without_a_references_section(report_prompt):
+    text = report_prompt("Q", "CTX", "web", tone=_tone("Analytical"))
+    assert 'Suggested structure (the headings are a default; adapt them to the topic): "## Summary"' in text
+    assert '"## Gaps in the sources"' in text and text.index('"## Summary"') < text.index('"## Conclusion"')
+    assert '"## References"' not in text.replace('a "References" section', "")
