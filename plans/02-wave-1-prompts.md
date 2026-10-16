@@ -229,6 +229,7 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-16 | 4 | рабочий агент | **Фаза 4 (MP-20, PU-4.1–4.4)** прямо в master: нумерация источников в ядре (патчи 7a/7b, 15a–15c), `content.source_map` в `trace.json`, `## References` из карты в боте, `<sources>`, скелет, чек-лист и пример (патчи 12a, 15d–15j); ядро `0.3.13` и бот `0.6.11` собраны и запушены, **не развёрнуты** (в кластере `0.3.8` / `0.6.10`); дампы `wave1-ph4`, переигрывание `wave1-ph4` (15 вызовов). Подробности — «Фаза 4 и MP-20: результаты». Выводов нет — приёмку делает ревьюер. |
 | 2026-10-16 | 4 | ревьюер | MP-20 ✅, PU-4.1–4.4 ✅ (см. «Ручная сверка фазы 4»): diff ядра (15a–15j, 7a/7b), бота (`grounding.py`, `runner.py`) и `replay_writer` проверен; тесты 688 passed / 4 skipped, ruff и mypy чистые; кластер не тронут (0.3.8 / 0.6.10). Ошибок 36(7) против 37(11) при отчёте на 27 % короче; ссылки `[n]` подтверждаются источником в 75 из 100 проверенных, не подтверждаются в 7. Фазы 0–4 закрыты; следующая — фаза 5 (деплой по решению владельца). |
 | 2026-10-16 | 5 | рабочий агент | **Фаза 5 (PU-5.1, PU-5.2)** прямо в master: деплой ядра `0.3.13` и бота `0.6.11` (chart `0.6.11`, helm revision 34, поды Ready), смоук research и detailed пройден, 12 живых прогонов E1–E6 × 2 через `scripts/run_in_bot_pod.sh`, таблица «база → после». Один сбой: E5 k2 (`aywmjci3`) — вызов подтем с рассуждением ушёл в 18 420 токенов без результата (известный backlog), отчёт оборван. Подробности — «Фаза 5: живые прогоны и сравнение с базой». Выводов нет — приёмку делает ревьюер. |
+| 2026-10-16 | 5 | ревьюер | PU-5.1, PU-5.2 ✅ с замечанием **R-5.1** (обрыв detailed на подтемах, см. «Ручная сверка фазы 5»): деплой проверен (revision 34, поды Ready, образы 0.3.13 / 0.6.11), прогоны шли строго по одному (время в имени папки — конец прогона), обрыв E5 k2 подтверждён по `trace.json`. Слепая сверка 12 база + 11 после: ошибок на отчёт 9,1(1,7) → 4,1(0,5), не по теме 14 → 0, выдуманных авторов/годов 8 → 0, фактов на отчёт 32,7 → 32,5 при отчёте вдвое короче. Критерии 1–5 ✅, критерий 6 ❌ только из-за E5 k2. Волна закрывается после R-5.1. |
 
 ### Фаза 5: живые прогоны и сравнение с базой
 
@@ -334,7 +335,7 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 
 Число уникальных доменов источников и `must_mention` по темам (база → после; среднее по прогонам темы): E1 доменов 11,0 → 10,0, `must_mention` 83,3 → 91,7; E2 10,5 → 13,0, 43,4 → 33,3; E3 13,0 → 15,5, 57,8 → 53,3; E4 11,0 → 11,5, 65,9 → 84,1; E6 14,5 → 14,0, 50,0 → 45,8; E5 (после — среднее с оборванным прогоном) 30 → 18,5, 40,0 → 36,6. Объединение доменов по прогонам темы (база / после / общих): E1 15/13/4, E2 16/15/8, E3 26/25/9, E4 15/16/11, E6 23/18/11. Средняя длина запроса в словах 10–12 → 6–7 (E4: 9,6), ASCII 100 % везде. Набор запросов, как и ожидалось в ручной сверке фазы 3, стал общим: ушли аспекты «benchmarks», «p99», «failure modes», «vs Paxos», «synchronous_commit», «wal_sync_method». На E2 и E6 `must_mention` снизился на 8–10 п.п. (E2: не находятся `IORING_OP_SEND_ZC`, `IORING_CQE_F_NOTIF` — аспект zero-copy в запросах «registered buffers» вместо «SENDZC»; E6: в одном из прогонов `wal_sync_method`/`fdatasync`/`checkpoint_completion_target`); на E4 и E1 вырос. Запросы и непокрытые пункты по прогонам:
 
-### E1
+##### E1
 - база `okiaxwca`: must_mention 83.3 %; доменов 11; не найдено: RING_F_EXACT_SZ, HTS
   - запросы: DPDK rte_ring memory barrier semantics and atomic instruction overhead for multi-producer multi-consumer · rte_ring cache line alignment and false sharing mitigation in lock-free ring buffers · DPDK rte_ring single-producer vs multi-producer enqueue logic and atomic fetch-and-add performance · DPDK rte_ring head and tail pointer synchronization and memory visibility across CPU cores · DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
 - база `fgfloe6b`: must_mention 83.3 %; доменов 11; не найдено: RING_F_EXACT_SZ, RTE_USE_C11_MEM_MODEL/CONFIG_RTE_USE_C11_MEM_MODEL/rte_smp_rmb/rte_smp_wmb
@@ -344,7 +345,7 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 - после `zxnso2zv`: must_mention 91.7 %; доменов 11; не найдено: RTE_USE_C11_MEM_MODEL/CONFIG_RTE_USE_C11_MEM_MODEL/rte_smp_rmb/rte_smp_wmb
   - запросы: dpdk rte_ring head tail atomic operations · rte_ring multi-producer multi-consumer lock-free logic · dpdk ring memory barriers sfencelf · rte_ring enqueue dequeue implementation details · DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
 
-### E2
+##### E2
 - база `rjedodvf`: must_mention 46.7 %; доменов 10; не найдено: IORING_SETUP_SQPOLL, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_CQE_F_NOTIF
   - запросы: io_uring SPSC ring buffer memory layout and memory barrier overhead analysis · linux io_uring IORING_OP_SENDZC memory pinning and zero-copy hardware interaction analysis · io_uring p99 latency benchmarks batch sizing and SQPOLL vs io_uring_enter syscall overhead · io_uring kernel crash bugs memory allocation profile and ring buffer backpressure mechanics · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
 - база `xyjv5v55`: must_mention 40.0 %; доменов 11; не найдено: io_uring_setup, io_uring_register, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_REGISTER_FILES/fixed files/registered files
@@ -354,7 +355,7 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 - после `erinejiw`: must_mention 33.3 %; доменов 12; не найдено: io_uring_register, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_REGISTER_FILES/fixed files/registered files, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
   - запросы: io_uring submission queue completion queue ring buffer architecture · io_uring SQE CQE memory layout · io_uring zero-copy registered buffers mechanism · io_uring sqpoll kernel thread overhead analysis · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
 
-### E3
+##### E3
 - база `wdilibov`: must_mention 73.3 %; доменов 14; не найдено: RequestVote/request_vote, lastApplied/last_applied, Leader Append-Only, State Machine Safety
   - запросы: Raft leader election quorum overlap proof and term-based safety invariants · Raft AppendEntries RPC batch sizing impact on p99 latency and throughput · Raft split-brain behavior during asymmetric network partitions and partial connectivity · Raft vs Ark consensus protocol trade-offs in asynchronous pull-based replication · Raft consensus protocol: log replication, leader election and split-brain safety guarantees
 - база `22zskrif`: must_mention 33.3 %; доменов 15; не найдено: currentTerm/current_term, votedFor/voted_for, commitIndex/commit_index, lastApplied/last_applied, nextIndex/next_index, matchIndex/match_index, Leader Append-Only, Log Matching, Leader Completeness, State Machine Safety
@@ -366,7 +367,7 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 - после `gvnmiz4a`: must_mention 53.3 %; доменов 14; не найдено: currentTerm/current_term, votedFor/voted_for, commitIndex/commit_index, lastApplied/last_applied, nextIndex/next_index, matchIndex/match_index, Leader Append-Only
   - запросы: raft leader election term voting · raft log replication appendentries rpc · raft split-brain quorum safety · raft log matching property invariants · Raft consensus protocol: log replication, leader election and split-brain safety guarantees
 
-### E4
+##### E4
 - база `kjfcm2cq`: must_mention 59.1 %; доменов 12; не найдено: SPE, RXONLY, CRCNEXT, CRCEN, BIDIOE, SSOE, ERRIE, RXNEIE, TXEIE
   - запросы: STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams technical reference manual · STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams reference manual registers · STM32 SPI CR1 CR2 register bit definitions Reference Manual · STM32 SPI timing diagrams CPOL CPHA setup and hold times · STM32 SPI baud rate calculation formula BR[2:0] fPCLK · STM32 SPI peripheral register map DFF SSM SSi RXONLY · STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams
 - база `kgftsm7s`: must_mention 72.7 %; доменов 10; не найдено: LSBFIRST, SSOE, FRF, ERRIE, RXNEIE, TXEIE
@@ -376,7 +377,7 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 - после `kalaf62y`: must_mention 81.8 %; доменов 13; не найдено: SSOE, ERRIE, RXNEIE, TXEIE
   - запросы: STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams technical reference manual · STM32 hardware SPI controller specification CR1 CR2 registers configuration bits and timing diagrams reference manual registers · STM32 SPI CR1 register bit definitions · STM32 SPI CR2 register configuration · STM32 SPI timing diagrams CPOL CPHA · STM32 SPI baud rate calculation BR bits · STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams
 
-### E5
+##### E5
 - база `p7urhfrj`: must_mention 40.0 %; доменов 30; не найдено: io_uring_register, IORING_SETUP_SQPOLL, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
   - запросы: io_uring SQPOLL kernel thread scheduling vs io_uring_enter syscall overhead p99 latency · io_uring ring buffer zero-copy page pinning memory layout and throughput ceilings · io_uring SQPOLL throughput vs p99 latency benchmarks high-IOPS storage engines · io_uring SQPOLL CPU affinity cache contention and kernel thread resource profile
 - после `vr2ohnob`: must_mention 53.3 %; доменов 23; не найдено: io_uring_register, IORING_SQ_NEED_WAKEUP, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
@@ -384,7 +385,7 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 - после `aywmjci3`: must_mention 20.0 %; доменов 14; не найдено: io_uring_setup, io_uring_register, IORING_SETUP_SQPOLL, IORING_SQ_NEED_WAKEUP, IORING_SETUP_NO_SQARRAY, IORING_OFF_SQ_RING, IORING_OFF_CQ_RING, IORING_OFF_SQES, IORING_FEAT_SINGLE_MMAP, IORING_REGISTER_FILES/fixed files/registered files, IORING_OP_SEND_ZC, IORING_CQE_F_NOTIF
   - запросы: io_uring submission queue completion queue architecture · io_uring sqe cqe structure memory layout · linux io_uring zero-copy registered buffers · io_uring sqpoll kernel thread mechanism · Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
 
-### E6
+##### E6
 - база `r6cxz6oc`: must_mention 50.0 %; доменов 14; не найдено: XLogRecord, xl_prev, --wal-segsize, checkpoint_timeout, synchronous_commit, data_sync_retry
   - запросы: PostgreSQL WAL record internal structure xl_heap_ header XLogRecPtr LSN bit layout · PostgreSQL checkpointing dirty page flushing algorithm buffer pool pd_lsn comparison · PostgreSQL wal_sync_method fdatasync vs open_datasync latency and fsync durability guarantees · PostgreSQL torn page recovery mechanism WAL full page write 8KB vs 4KB filesystem blocks · PostgreSQL WAL internals: record format, LSN, checkpoints and fsync durability guarantees
 - база `bnqvuoh4`: must_mention 50.0 %; доменов 15; не найдено: xl_prev, pg_lsn, --wal-segsize, full_page_writes, synchronous_commit, data_sync_retry
@@ -426,6 +427,48 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 - Итоговая сводка CLI-скрипта (`cli_research.py`) в логах показывает «Подзапросы (0)», «Домены источников (0)», «ссылок: Нет» — это разбор самого скрипта (не бота): он не видит событие подзапросов и ищет разметку `](http`, а `References` теперь в виде `- [n] url`. Метрики в таблицах — из `trace.json` и отчёта; запись в backlog.
 - «Числа без `[n]`» — оценка по регулярке (число+единица, hex ≥ 3 цифр); числа без единиц и слова не учитываются. «Авторы/годы» — регулярка по `(Author, 2023)`, `et al.`, строкам APA.
 - Метрики «база» посчитаны теми же функциями по сохранённым отчётам и трейсам волны 0; для E3 три прогона базы, для E5 один.
+
+#### Ручная сверка фазы 5 (ревьюер)
+
+Слепая сверка: пакеты по темам (база волны 0 и после фазы 5 вперемешку, у каждого отчёта свой контекст из `trace.json`;
+даты и id убраны), один проверяющий на тему, одинаковая строгость; пометки валидатора и формат ссылок не учитываются.
+E5 k2 (`aywmjci3`) в сверку не входит — это обрыв, он учтён в критерии 6. Ключ — `pu6_mapping.json` в черновиках ревьюера.
+
+| E# | база: ошибок (высоких) | после: ошибок (высоких) | факты база / после |
+|---|---|---|---|
+| E1 | `fgfloe6b` 6(1), `okiaxwca` 8(1) | `h7az3u6r` 3(0), `zxnso2zv` 4(0) | 22 / 26,5 |
+| E2 | `rjedodvf` 9(1), `xyjv5v55` 9(3) | `2shfts2m` 2(1), `erinejiw` 4(2) | 25 / 24 |
+| E3 | `kqyea2v4` 7(1), `wdilibov` 7(0), `22zskrif` 6(2) | `2k6s344w` 3(0), `gvnmiz4a` 6(0) | 35 / 31 |
+| E4 | `kgftsm7s` 13(3), `kjfcm2cq` 5(1) | `kalaf62y` 1(0), `ezvqh5zl` 3(1) | 34 / 31 |
+| E5 (detailed) | `p7urhfrj` 18(3), 75 764 симв. | `vr2ohnob` 12(1), 36 052 симв. | 55 / 70 |
+| E6 | `r6cxz6oc` 13(2), `bnqvuoh4` 8(2) | `qmo4m4u7` 3(0), `oggkskwq` 4(0) | 35 / 31,5 |
+| **итого** | **109(20) на 12, 9,1(1,7) на отчёт** | **45(5) на 11, 4,1(0,5) на отчёт** | **32,7 / 32,5** |
+
+Без E5 (только `research_report`): 8,3(1,5) → 3,3(0,4) на отчёт.
+
+| критерий | база | после | итог |
+|---|---|---|---|
+| 1. смысловые ошибки | 9,1 на отчёт | 4,1; новых типов нет (те же: перенос из соседней системы, устаревший источник, неверное прочтение) | ✅ |
+| 2. выдуманные идентификаторы без пометки | 8 (`librte_ring.h`, `IORING_OP_CMD`, `maxBatchSize`, `HWSEC`…) | 0 в `research_report`; 4 в E5 `vr2ohnob` — все взяты из источников (RFC `IORING_OP_SENDZC`/`IORING_REGISTER_TX_CTX` из LWN 2021, опечатка `IORING_CQE_BUF_MORE`/`cflags` из вики liburing), не придуманы моделью; пометок валидатора 83 → 39 | ✅ (устаревший источник — волна 3) |
+| 3. числа без `[n]` / без опоры | 90 / 10 | 5 / 0 | ✅ |
+| 4. разделы не по теме | 14 (Disruptor/Chronicle, SPDK, MESI, KRaft, InnoDB, gossip) + утечка «New section:» в E5 | 0 | ✅ |
+| 5. авторы/годы, совпадение с картой | 8 выдуманных дат/авторов | 0; `References` = карта в 12 из 12 | ✅ |
+| 6. регрессии | — | ASCII, один раздел источников, длина, время 0,36–0,42× ✅; **обрыв E5 k2** ❌ | ❌ → R-5.1 |
+
+Что осталось (вход волн 2–3, не промпты): мост от источника к ошибке — модель честно переносит неверное или устаревшее
+из своих источников (RFC SENDZC как текущий API, `wal_sync_method`-заблуждения, «Mode 2/3» из неверной статьи о SPI,
+`sq_thread_idle=0` «никогда не спит»); перенос механизмов соседних систем стал реже (база: W+R>N в Raft, InnoDB в WAL,
+Linux-макросы в rte_ring; после: `MSG_ZEROCOPY` в io_uring). `must_mention` 58,2 → 57,5 % — на уровне базы; на E2 и E6
+ниже из-за общих коротких подзапросов (запись агента в backlog, волна 2 — подтверждаю). В E5 отчёт вдвое короче,
+фактов больше (70 против 55), повторов меньше (≈15 против ≈25).
+
+**R-5.1** (до закрытия волны) — detailed не должен обрываться на подтемах:
+- **а.** Вызов `construct_subtopics` получает `think=false` тем же путём, что `get_chat_response` (патч 2b), и в `trace.json`
+  у него `think=false`.
+- **б.** Пустой или неразбираемый ответ подтем — один повтор с `think=false`, `retry_reason="empty_subtopics"`.
+- **в.** Если подтем всё равно нет — заключение по пустому телу не пишется: прогон завершается ошибкой с понятной
+  причиной (бот: `failed`, текст пользователю), а не `degraded`-отчётом с «Please provide the report».
+- **г.** Тесты на а–в; сборка ядра `0.3.14` (и бота, если менялся), деплой, живые прогоны E5 × 3 и смоук `research_report`.
 
 ### Фаза 4 и MP-20: результаты
 
