@@ -1,0 +1,9 @@
+# Wave 1, phase 4 (MP-20, PU-4.1...4.4): numbered sources and message structure. Core 0.3.13, think=false, --stream, retry on.
+# The context is rendered by the core (numbering, <sources>); the postprocessing is the bot's (current checkout).
+# The control is `ph3` of outputs/replay/wave1-ph3 (core 0.3.12); it is not re-run.
+variants:
+  - label: ph4
+    core_image: localhost:5000/researchlab/gpt-researcher:0.3.13
+    bot_ref: null        # current checkout (phase-4 profile texts)
+    temperature: 0.35
+    think: "false"
