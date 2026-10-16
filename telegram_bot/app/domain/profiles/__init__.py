@@ -52,64 +52,38 @@ def _load_raw_profiles() -> Dict[str, Dict[str, Any]]:
 
 
 def build_universal_rules(language: str = "english", tone: str = "Analytical") -> str:
+    """Reporting rules common to all profiles (PU-2.1: <= 1200 chars, six numbered rules, no caps-lock)."""
     is_obj = (tone.lower() == "objective")
     is_exp = (tone.lower() == "explanatory")
 
-    rules = [
-        "CRITICAL ENGINEERING DIRECTIVES (MANDATORY):",
-        "",
-        "1. STRICT SEPARATION OF RESEARCH AND DESIGN (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):",
-        "- You are CATEGORICALLY FORBIDDEN from independently synthesizing system architecture topologies, drawing connection diagrams, constructing node interaction matrices (\"Node A -> Protocol -> Node B\"), or recommending how components should be linked together.",
-        "- Never invent hypothetical client-server scenarios or end-to-end integration pipelines unless explicitly requested as an empirical study of an existing canonical open-source project.",
-        "- Your focus is STRICTLY on the characteristics, boundaries, and operational risks of ISOLATED components.",
-        "- This agent acts EXCLUSIVELY as an empirical fact-checker and constraint cataloger. Do not synthesize target topologies or C4 diagrams!",
-        "",
-        "2. LANGUAGE:",
-        "The entire report must be written STRICTLY IN ENGLISH (including all section titles, table cells, and conclusions). Translate any non-English quotes into English.",
-        "",
-    ]
-
     if is_obj:
-        rules.extend([
-            "3. OBJECTIVE SPECIFICATION:",
-            "Present only the technical characteristics, documented parameters, and architectural boundaries that the sources state. No evaluative judgments, rankings, or recommendations; where the sources do not state something, say that it is unknown.",
-            "",
-        ])
+        conclusions = (
+            "3. Conclusions: state only what the sources say. No evaluative judgments, rankings, or recommendations; "
+            "where the sources do not state something, say that it is unknown."
+        )
     else:
-        rules.extend([
-            "3. NO FALSE BALANCE:",
-            "Draw a direct conclusion when the sources support it, without diplomatic hedges or artificial balance between options. Where the sources do not support a conclusion, say what is unknown instead of guessing.",
-            "",
-        ])
-
-    rules.extend([
-        "4. EXPLICIT ABSENCE OF EVIDENCE:",
-        "If the collected sources do not state a value, write: \"Not stated in the collected sources\". You may explain a mechanism in general terms, but every number, limit, register, flag, or function name must come from the sources and carry a link to its source. Never fill gaps from model memory and never write vague filler.",
-        "Describe risks and failures ONLY if the sources document them.",
-        "",
-        "5. SPECIFICATION PARITY:",
-        "Always evaluate protocol specification compliance and completeness. Analyze advanced protocol features, not just basic connectivity.",
-        "",
-    ])
-
+        conclusions = (
+            "3. Conclusions: draw a direct conclusion when the sources support it, without hedging or artificial "
+            "balance; where they do not, say what is unknown."
+        )
     if is_exp:
-        rules.extend([
-            "6. ZERO FLUFF (NO TRIVIAL DEFINITIONS / EXPLANATION PERMITTED):",
-            "Introductory Wikipedia-level trivia remains forbidden. However, comprehensive, step-by-step explanations of physical component mechanisms, low-level execution logic, and mathematical formulations are explicitly encouraged.",
-            "",
-        ])
+        style = (
+            "5. Style: skip textbook definitions, but explain mechanisms, execution logic, and formulas step by step."
+        )
     else:
-        rules.extend([
-            "6. ZERO FLUFF & NO TRIVIAL DEFINITIONS:",
-            "Skip introductory Wikipedia-level definitions (\"Kafka is a distributed message broker...\"). Jump straight to technical analysis, comparative matrices, and verified metrics.",
-            "",
-        ])
+        style = "5. Style: skip textbook definitions; go straight to the analysis and the verified metrics."
 
-    rules.extend([
-        "7. LATEX FORMULAS IN MARKDOWN:",
-        "The report is permitted and encouraged to format mathematical equations using standard LaTeX syntax ($formula$ and $$formula$$).",
-    ])
-
+    rules = [
+        "Reporting rules:",
+        "1. Scope: describe isolated components only. Do not design systems, topologies, or integrations.",
+        "2. Language: write everything in English, including headings and table cells; translate foreign-language quotes.",
+        conclusions,
+        "4. Missing data: if the collected sources do not state a value, write \"Not stated in the collected sources\". "
+        "You may explain a mechanism in general terms, but every number, limit, register, flag, or function name must "
+        "come from the sources with a link. Describe risks and failures only if the sources document them.",
+        style,
+        "6. Math: write equations in LaTeX ($formula$ and $$formula$$).",
+    ]
     return "\n".join(rules)
 
 

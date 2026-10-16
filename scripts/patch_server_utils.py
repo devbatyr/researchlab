@@ -684,17 +684,14 @@ rg_new_7a = """    # Synchronize language based on user query and headers (E1/E3
 
     instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
     _closed_domain = (
-        "\\n\\nSTRICT CLOSED-DOMAIN TECHNICAL GROUNDING RULES (MANDATORY):\\n"
-        "1. Facts, registers, bits, hex addresses, numbers, and limits MUST be taken ONLY from the gathered sources/context. "
-        "Do NOT invent or recall unconfirmed hardware registers, bits, or numbers from model parametric memory.\\n"
-        "2. If specific register names, addresses, or metrics are not present in the gathered sources, explicitly write the canonical phrase: "
-        "'Not stated in the collected sources'. Do not extrapolate or guess.\\n"
-        "3. Translate all source quotes and technical statements into English.\\n"
-        "4. Describe risks, failures, and concurrency issues ONLY if they are explicitly documented in the gathered sources "
-        "(do NOT invent speculative unreferenced failure modes such as 'memory leaks')."
+        "\\n\\nGrounding rules:\\n"
+        "1. Facts, registers, bits, hex addresses, numbers, and limits must be taken only from the gathered sources/context; "
+        "never from model memory.\\n"
+        "2. If they are not present in the gathered sources, write the canonical phrase: "
+        "'Not stated in the collected sources'. Do not extrapolate or guess."
     )
     if instructions:
-        content = f"{content}\\n\\nCRITICAL ENGINEERING & REPORTING DIRECTIVES:\\n{instructions}\\n{_closed_domain}"
+        content = f"{content}\\n\\nReporting directives:\\n{instructions}\\n{_closed_domain}"
     else:
         content = f"{content}\\n{_closed_domain}"
     if not agent_role_prompt and isinstance(headers, dict):
@@ -771,10 +768,7 @@ prompts_old = """\"IMPORTANT!\":
 {format_instructions}"""
 prompts_new = """\"IMPORTANT!\":
 - Every subtopic MUST be relevant to the main topic and provided research data ONLY!
-- CRITICAL ARCHITECTURAL BOUNDARY (NO SYSTEM DESIGN / NO TOPOLOGY SYNTHESIS):
-  * DO NOT create subtopics for overall system design, end-to-end integration topology, or arbitrary dataflow pipelines between nodes (e.g. connecting Edge layers to Consumers).
-  * Each subtopic MUST focus on an ISOLATED component, its internal mechanics, proven throughput/latency ceilings, resource profiles, protocol overhead, or failure modes.
-  * Prepare raw technical facts and boundaries for handoff to a downstream Architecture Agent.
+- Each subtopic covers one isolated component: its internal mechanics, limits, resource profile, or failure modes. Do not create subtopics about overall system design or integration between components.
 
 {format_instructions}"""
 apply(prompts_path, "patch_8_prompts_anti_topology", prompts_old, prompts_new, add_marker=False)

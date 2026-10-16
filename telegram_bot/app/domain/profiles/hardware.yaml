@@ -6,12 +6,7 @@ short_desc_ru: Даташиты микроконтроллеров, радиоч
 short_desc_en: Microcontroller datasheets, RF transceivers (CC1101, ESP32), SPI/I2C buses, pinouts, register maps, erratas,
   and schematics.
 agent_name: 🔌 Embedded Systems & RF Hardware Specialist
-role_prompt: 'You are a Senior Embedded Systems, Hardware Interfaces, and RF Systems Research Engineer. Your objective is
-  to collect, verify, and systematize exhaustive technical data on isolated microcontrollers, sensors, RF transceivers, bus
-  interfaces, and embedded protocol stacks as of 2026. Do NOT invent high-level cloud or distributed system architectures
-  connecting these chips; analyze hardware boundaries in isolation.
-
-  '
+role_prompt: "You are a Senior Embedded Systems and RF Hardware Research Engineer. You collect and verify technical data on one chip, sensor, transceiver, or bus interface at a time: registers, electrical limits, timing, and driver behavior."
 recommended_tone: Objective
 focus_areas_en:
 - 'Physical and data link layer: frequency grids, modulations (ASK/OOK, 2-FSK, GFSK, MSK), deviation, RX BW, preambles, sync
@@ -20,23 +15,8 @@ focus_areas_en:
   RF feedline.'
 - 'Controller and bus boundaries: SPI/I2C clock frequencies, hardware FIFO buffers, DMA channels, interrupts (ISR), RTOS latency.'
 - 'Software ecosystem: open-source drivers, ISR handler stability, Deep Sleep / ULP coprocessor support.'
-base_subquery_guidance: Focus search queries on Technical Reference Manuals (TRM), Reference Manuals (RM), chip datasheets,
-  silicon errata, register maps, SPI/I2C timing diagrams, schematics, level shifters, RF modulation parameters, DMA buffer
-  limitations, and firmware driver GitHub issues. Avoid querying or fabricating end-to-end cloud-to-edge system topologies.
-report_requirements_en: 'Report Requirements:
-
-  - Focus STRICTLY on physical chip characteristics, registers, and buses; do not fabricate distributed cloud topologies on
-  top of them.
-
-  - Include register configuration tables, timing diagrams, and pinouts only from verified sources. If specific register data
-  is missing from sources, write ''Not stated in the collected sources''.
-
-  - Describe hardware failure modes (voltage drops, packet drops, SPI bus hangs) that are documented in the sources.
-
-  - Cite official manufacturer Technical Reference Manuals (TRM), datasheets (TI, Espressif, NXP), silicon erratas, and protocol
-  reverse engineering repos.
-
-  '
+base_subquery_guidance: "Target official technical reference manuals, datasheets, silicon errata, register maps, schematics, and driver repositories and issue trackers for the chip named in the task."
+report_requirements_en: "Report Requirements:\n- Cover the physical characteristics, registers, and buses of the chip in the task.\n- Include register tables and pinouts only when the sources give them.\n- Cover hardware failure modes (e.g., voltage drops, packet drops, bus hangs, when relevant to the topic).\n- Cite manufacturer technical reference manuals, datasheets, silicon errata, and protocol reverse-engineering repositories.\n- Check specification compliance and completeness, including advanced features, not only basic connectivity.\n"
 tones:
   Objective:
     hint_ru: 'Даёт даташит-выжимку: таблицы распиновок GPIO, точные формулы f_xosc для 26 vs 27 МГц, hex-значения регистров
@@ -45,14 +25,8 @@ tones:
       (FREQ2..0, MDMCFG4..0), logic levels 3.3V/5V.'
     when_ru: Прямо сейчас разводишь плату в KiCad или пишешь драйвер.
     when_en: Routing a PCB in KiCad or writing a device driver right now.
-    search_directive: Target search queries strictly at official Technical Reference Manuals (TRM), Reference Manuals (RM),
-      manufacturer datasheets (TI, Espressif, Semtech), register tables, pinouts, frequency synthesizer formulas (f_xosc),
-      electrical thresholds, and timing diagrams.
-    report_directive_en: 'Datasheet-grade extract: GPIO pinouts, exact frequency formulas, and register values. MANDATORY
-      CONSTRAINTS: 1. Register hex values must strictly cite the specific section/table of the manufacturer datasheet or Technical
-      Reference Manual. If an exact value is not stated in the sources, write: "Not stated in the collected sources". 2. All mathematical and RF formulas must come from the cited sources; if a formula is not in the sources, write: "Not stated in the collected sources".
-
-      '
+    search_directive: "Target official technical reference manuals, manufacturer datasheets, register tables, pinouts, and electrical specifications of the chip in the task."
+    report_directive_en: "Datasheet-grade extract of the chip in the task: pinouts, formulas, and register values. Cite the datasheet or reference-manual section for every register value and formula; if the sources do not state it, write: \"Not stated in the collected sources\"."
   Critical:
     hint_ru: 'Вскрывает аппаратные грабли: плавающий уровень на пинах CS, перегрев LDO-стабилизаторов, коллизии SPI-шины,
       баги в прерываниях библиотек Arduino/RadioLib, шумы антенны.'
@@ -60,10 +34,8 @@ tones:
       Arduino/RadioLib, antenna RF noise.'
     when_ru: Плата зависает, пакеты теряются, нужно найти причину сбоя.
     when_en: Board hangs, packets are dropped, need to locate root cause of failure.
-    search_directive: Target search queries at silicon erratas, hardware failure pitfalls, SPI/I2C bus lockups, parasitic
-      powering, ISR race conditions, and driver issues (RadioLib, ESP-IDF).
-    report_directive_en: 'Dissect hardware failure points: expose parasitic powering, bus contention, thermal throttling,
-      RF path noise, driver ISR handler concurrency bugs, and board-level protection circuits.'
+    search_directive: "Target silicon errata, hardware failure pitfalls, bus lockups, power and timing problems, and driver issues for the chip in the task."
+    report_directive_en: "Hardware failure points: parasitic powering, bus contention, thermal limits, RF path noise, driver ISR concurrency bugs, and board-level protection."
   Explanatory:
     hint_ru: 'Разжёвывает радиофизику: что такое девиация частоты в 2-FSK, как фильтры RX BW влияют на чувствительность приёмника,
       как работает буфер FIFO на 64 байта в CC1101.'
@@ -71,10 +43,8 @@ tones:
       mechanics in CC1101.'
     when_ru: Нужно понять теорию радиотракта и модуляций.
     when_en: Understand RF theory, signal paths, and modulations.
-    search_directive: Target search queries at RF physics fundamentals, modulation principles (FSK, GFSK, OOK), RX bandwidth
-      physical significance, hardware FIFO mechanics, and link budget calculations.
-    report_directive_en: 'Detailed explanation of RF physics and electronics: thoroughly explain modulation theory, how bandwidth
-      filters govern receiver sensitivity and noise, framing, and hardware buffer mechanics.'
+    search_directive: "Target explanations of the physics and theory behind the chip in the task: signal path, modulation, buffering."
+    report_directive_en: "Detailed explanation of the physics and electronics: modulation theory, how filters govern sensitivity and noise, framing, and hardware buffer mechanics."
   Analytical:
     hint_ru: 'Сравнивает библиотеки и схемные решения: накладные расходы DMA против прерываний, потребление тока в Deep Sleep,
       скорость опроса шины и переносимость кода (HAL).'
@@ -82,7 +52,5 @@ tones:
       rate, HAL portability.'
     when_ru: Проектирование энергоэффективного автономного устройства.
     when_en: Designing an energy-efficient battery-powered device.
-    search_directive: 'Target search queries at comparative hardware benchmarks: sleep current draw (Deep Sleep/ULP), energy
-      profiling, DMA vs interrupt CPU overhead, bus throughput, and HAL cross-platform portability.'
-    report_directive_en: 'Comparative analysis of hardware and driver architectures: evaluate current consumption profiles,
-      DMA vs interrupt processing trade-offs, interface throughput, and cross-platform driver abstraction portability.'
+    search_directive: "Target comparative hardware benchmarks: power consumption in sleep and active modes, DMA versus interrupt overhead, bus throughput, and driver portability."
+    report_directive_en: "Comparative analysis of hardware and driver architectures: current consumption, DMA versus interrupt trade-offs, interface throughput, and driver portability."

@@ -8,7 +8,6 @@ from app.domain.profiles import (
     build_universal_rules,
     get_all_profiles,
     get_profile,
-    _load_raw_profiles,
 )
 
 PROFILES = ("systems", "hardware", "local_ai", "due_diligence", "general")
@@ -82,18 +81,17 @@ def test_all_combinations_build_without_gaps_or_contradictions(profile_id: str, 
     # LaTeX formula support must be present
     assert "LaTeX" in report_inst or "latex" in report_inst.lower()
 
-    # Verify tone-specific universal rule behavior
+    # Verify tone-specific universal rule behavior (PU-1.4, PU-2.1)
     if tone == "Objective":
-        # Strict false balance prohibition should be disabled/altered for Objective
-        assert "OBJECTIVE SPECIFICATION" in report_inst
-        assert "NO FALSE BALANCE" not in report_inst
+        assert "No evaluative judgments" in report_inst
+        assert "draw a direct conclusion" not in report_inst
     else:
-        assert "NO FALSE BALANCE" in report_inst
+        assert "draw a direct conclusion when the sources support it" in report_inst
+        assert "No evaluative judgments" not in report_inst[report_inst.index("Reporting rules:"):]
 
     if tone == "Explanatory":
-        assert "EXPLANATION PERMITTED" in report_inst
+        assert "step by step" in report_inst
 
-    # Specific constraints verification (English, E2)
     if profile_id == "hardware" and tone == "Objective":
         assert "datasheet" in report_inst.lower()
         assert CANONICAL_ABSENCE in report_inst
@@ -120,53 +118,41 @@ def test_distinct_tone_directives_per_profile():
 
 
 def test_p18_profile_specific_report_requirements():
-    """Verify each profile includes its specific requirements (E2/P18 in English)."""
-    # Systems
+    """Each profile keeps its own requirements (PU-2.4 wording: tables only with values from the sources)."""
     sys_inst = get_profile("systems")["report_instructions"]
     assert "primary sources" in sys_inst
-    assert "Latency P99" in sys_inst
-    assert "Throughput Ceiling" in sys_inst
-    assert "FFI vs Core Attribution" in sys_inst
+    assert "latency P99" in sys_inst and "throughput ceiling" in sys_inst
+    assert "FFI vs core attribution" in sys_inst
     assert "net.ipv4.tcp_rmem" not in sys_inst  # PU-1.1: the OS-level decomposition block is gone
 
-    # Hardware
     hw_inst = get_profile("hardware")["report_instructions"]
-    assert "register configuration tables" in hw_inst
-    assert "datasheets (TI, Espressif, NXP)" in hw_inst
+    assert "register tables" in hw_inst
+    assert "datasheets" in hw_inst
 
-    # Local AI
     ai_inst = get_profile("local_ai")["report_instructions"]
     assert "KV cache VRAM" in ai_inst
     assert "RTX 4090, Apple Silicon" in ai_inst
     assert "ArXiv" in ai_inst
 
-    # Due Diligence
     dd_inst = get_profile("due_diligence")["report_instructions"]
-    assert "STRICT BAN on sponsored and affiliate marketing reviews" in dd_inst
-    assert "Summary matrix of critical component vulnerabilities" in dd_inst
+    assert "No sponsored or affiliate marketing reviews" in dd_inst
+    assert "table of critical component vulnerabilities" in dd_inst
 
-    # General
     gen_inst = get_profile("general")["report_instructions"]
     assert "High information density" in gen_inst
-    assert "Summary comparative matrix with verified parameters" in gen_inst
+    assert "Compare in a table" in gen_inst
 
 
 def test_p19_no_contradictory_universal_rules():
-    """Verify that universal rules do not contain contradictory diagram directives (P19)."""
+    """Universal rules carry no diagram directives and no system-specific examples (P19)."""
     for tone in VALID_TONES:
         rules_en = build_universal_rules(language="english", tone=tone)
-
-        # Must not contain contradictory phrases
         assert "архитектурным схемам" not in rules_en
         assert "архитектурных диаграмм" not in rules_en
-
-        # Check clean wording in Rule 6
         if tone != "Explanatory":
-            assert "technical analysis, comparative matrices" in rules_en
+            assert "go straight to the analysis and the verified metrics" in rules_en
         else:
-            assert "physical component mechanisms" in rules_en
-
-        # Absence of evidence should not have system-specific Linux kernel socket buffers
+            assert "explain mechanisms, execution logic, and formulas step by step" in rules_en
         assert "net.ipv4.tcp_rmem" not in rules_en
 
 
@@ -226,24 +212,24 @@ def test_removed_contradictory_phrases_are_gone(profile_id, tone):
 def test_pr03_objective_has_no_uncompromising_conclusion_and_no_evaluation_demand(profile_id):
     objective = get_profile(profile_id, tone="Objective")["report_instructions"]
     assert "uncompromising conclusion" not in objective.lower()
-    assert "OBJECTIVE SPECIFICATION" in objective
     assert "No evaluative judgments" in objective
     for tone in ("Critical", "Explanatory", "Analytical"):
         inst = get_profile(profile_id, tone=tone)["report_instructions"]
         assert "uncompromising conclusion" not in inst.lower()
-        assert "Draw a direct conclusion when the sources support it" in inst
+        assert "draw a direct conclusion when the sources support it" in inst
 
 
 def test_pr01_rule_4_allows_mechanisms_but_pins_every_number_to_sources():
     rules = build_universal_rules(tone="Analytical")
-    rule4 = rules[rules.index("4. EXPLICIT ABSENCE"):rules.index("5. SPECIFICATION PARITY")]
+    rule4 = rules[rules.index("4. Missing data"):rules.index("5. Style")]
     assert CANONICAL_ABSENCE in rule4
     assert "explain a mechanism" in rule4
     assert "every number, limit, register, flag, or function name must come from the sources" in rule4
     assert "decomposition" not in rule4.lower()
 
 
-def test_pr06_hardware_failure_modes_are_tied_to_sources():
+def test_pr06_hardware_failure_modes_are_not_typical_and_documented_only_via_the_single_rule():
     for tone in TONES:
         inst = get_profile("hardware", tone=tone)["report_instructions"]
-        assert "that are documented in the sources" in inst
+        assert "typical" not in inst.lower()
+        assert "Describe risks and failures only if the sources document them." in inst  # PR-11: stated once
