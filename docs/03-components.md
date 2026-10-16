@@ -111,8 +111,9 @@ flowchart TB
 | 4e, 4f | `skills/researcher.py` | Режим `local`: документ ≤ бюджета (`num_ctx × 0.5 × 3` символов) передаётся целиком в исходном порядке; больше бюджета — режется по Markdown-заголовкам с «крошками» раздела и отбирается по подзапросам (P32; большие PDF — план MP-60) |
 | 5a–f | `actions/query_processing.py` | Роль профиля — system-сообщением в генерации подзапросов (включая повторы); C1: подзапросы с кириллицей/CJK отбрасываются (число — в `trace.json`); C6: `pinned_subqueries` из `headers` (Hardware — `reference manual`) первыми; меньше 3 — нейтральные запасные |
 | 6 | `skills/writer.py` | `headers` и роль передаются в генерацию отчёта |
-| 7a–c | `actions/report_generation.py` | Директивы профиля в конец промпта (не режутся); бюджет контекста `num_ctx × 0.5 × 3.0` символов; язык |
+| 7a–c | `actions/report_generation.py` | Директивы профиля в конец промпта (не режутся); бюджет контекста `num_ctx × 0.5 × 3.0` символов; язык; целевая длина `total_words = clamp(символов контекста / 15, 700, 2500)` (12e, MP-32) |
 | 8 | `prompts.py` | Запрет подтем про топологию и интеграцию в detailed-режиме |
+| 12a–d | `prompts.py` | Промпты отчёта, подотчёта и плана: без APA, автора/даты и «own opinion» (Objective — только факты источников), «Target ≈ N words, never pad» вместо «at least N words», отчёт кончается `## Conclusion`, затем `## References` (с ядра 0.3.9) |
 | 9 | `backend/server/server_utils.py` | Генерация только Markdown (`.md`): убраны `write_md_to_pdf` и `write_md_to_word`, возвращает `{"md": ...}` |
 | 10 | `backend/server/server_utils.py` | `CustomLogsHandler` копит контекст, который получил писатель, в `trace.json` → `content.context` (для проверки фактов) |
 

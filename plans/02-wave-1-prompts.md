@@ -218,6 +218,110 @@ io_uring/epoll/jemalloc; ревьюер не находит повторов и 
 | 2026-10-16 | 0 | ревьюер | PU-0.1–0.3 ✅: код `--stream` проверен, тесты 227 passed / 4 skipped, ruff и mypy чистые; заголовки вставленного `SUMMARY.md` понижены, чтобы не ломать оглавление. PU-0.4 ✅ — ручная сверка 20 отчётов (ниже). Решение 8: **`nothink`**, переход к фазе 0b. |
 | 2026-10-16 | 0b | рабочий агент | **PU-0b.1–0b.3** — подробности в подразделе «Фаза 0b: результаты» ниже. Патч 2b: Ollama по `isinstance(self.llm, ChatOllama)` (с распаковкой `.bound`), `think` из `OLLAMA_THINK` в `ainvoke` и `astream`, один повтор с `think=false` при пустом `content` в обеих ветках, в `llm_calls` поля `think` и `retry_reason`; бот считает `llm_retries`. Ядро `0.3.8`, бот `0.6.10`, chart `0.6.10`, revision 33. Смоук `7szke7zm`. |
 | 2026-10-16 | 0b | ревьюер | PU-0b.1–0b.3 ✅: diff патча 2b и тестов проверен (детекция по классу с распаковкой `.bound`, повтор в обеих ветках, `retry_reason` через contextvar); тесты 245 passed / 4 skipped, ruff и mypy чистые; в кластере ядро 0.3.8, бот 0.6.10, revision 33, поды Ready; в `trace.json` смоука `7szke7zm` у обоих вызовов gemma4 `think=false`. Фаза 0 закрыта. Контроль для фаз 1–4 — `nothink` из матрицы фазы 0 (тот же режим, что прод 0.3.8). |
+| 2026-10-16 | 1 | рабочий агент | **PU-1.1–1.5, MP-32** — тексты, патчи 12a–12e и 7a, тесты, дампы `wave1-ph1`, переигрывание `wave1-ph1` (15 вызовов) и `wave1-ph1-thin` (2 вызова); подробности в подразделе «Фаза 1: результаты» ниже. Ядро `0.3.9` собрано и запушено, **не развёрнуто** (прод `0.3.8`, `values.yaml` не менялся). Бот не пересобирался (тексты профилей попадут в образ при деплое фазы). Выводов «лучше/хуже» нет — приёмку делает ревьюер. |
+
+### Фаза 1: результаты
+
+**Что изменено.** `fbf151e` — тексты профилей (`build_universal_rules` правила 3 и 4, `systems.yaml`, `hardware.yaml`); `25024d9` — патчи `12a–12d` (upstream-промпты `generate_report_prompt`, `generate_subtopic_report_prompt`, `generate_outline_report_prompt`) и пункт 5 `_closed_domain` в 7a убран; `8bb74e4` — MP-32 (`12e` + 7a); `0746927` — тесты `test_prompt_texts.py`; `replay_writer --context-chars`, `has_conclusion`. Новые патчи — `12a…12e`, существующие не перенумерованы. Образ ядра `0.3.9`.
+Отступления от букв плана (все в пределах «Можно менять»): (1) `generate_subtopic_report_prompt` и `generate_outline_report_prompt` правятся теми же патчами — в них те же «APA» и «minimum length of N words»; (2) в `hardware.yaml` Objective вместо «формулы выводить из первых принципов» — «формулы только из источников, иначе каноническая фраза» (иначе остаётся PR-01 в другом месте); (3) `total_words` по формуле MP-32 применяется и к подотчётам detailed (раньше они тоже получали `cfg.total_words` = 2500); (4) для `report_source=local` контекст — это сам текст документа, поэтому формула считается по его длине после бюджета; (5) отдельная строка «заключение/References»: промпт требует `## Conclusion`, затем `## References` (ограничения 1–2).
+
+#### PR-01…PR-07: было → стало
+
+| ID | Было | Стало |
+|---|---|---|
+| PR-01 | Правило 4: «State explicitly: "Not stated in the collected sources". … **Follow up immediately with first-principles decomposition of physical mechanisms and component limits.**»; systems: «**Decomposition at OS & runtime level when empirical benchmarks are absent:** … Linux kernel resource limits (ulimit -n, kernel.threads-max, sysctl fs.file-max) … Kernel socket buffers (net.ipv4.tcp_rmem, tcp_wmem)…» | Правило 4: «If the collected sources do not state a value, write: "Not stated in the collected sources". You may explain a mechanism in general terms, but every number, limit, register, flag, or function name must come from the sources and carry a link to its source. Never fill gaps from model memory and never write vague filler.» Блок `Decomposition…` удалён целиком |
+| PR-02 | Upstream: «You MUST determine your own concrete and valid opinion based on the given information.» (всем тонам) против Objective «Exclude all evaluative judgments, subjective recommendations, and author conclusions» | Objective: «State only what the information says. Do NOT add your own evaluations, rankings or recommendations.» Остальные тоны: «Draw a concrete conclusion when the information supports it, and say what is unknown when it does not. Do NOT defer to general and meaningless conclusions.» Слов «own opinion» нет нигде |
+| PR-03 | Правило 3: «state a direct, **uncompromising technical conclusion** without diplomatic hedges» (Objective: «strict factual specification takes precedence over false balance directives»); `_closed_domain` п.5: «Do NOT make unverified engineering claims or conclusions beyond what the gathered sources state» | Правило 3 (не Objective): «Draw a direct conclusion when the sources support it, without diplomatic hedges or artificial balance between options. Where the sources do not support a conclusion, say what is unknown instead of guessing.» Objective: «Present only the technical characteristics, documented parameters, and architectural boundaries that the sources state. No evaluative judgments, rankings, or recommendations; where the sources do not state something, say that it is unknown.» П.5 `_closed_domain` удалён |
+| PR-04 | «…with facts and numbers if available and **at least 2500 words**. You should strive to write the report **as long as you can**…» (также «minimum length of N words» в подотчёте и «a minimum of N words» в плане); правило 6 «zero fluff» | «**Target ≈ N words. Stop when the sources are exhausted; never pad the report to reach the target.**» (подотчёт: «Target ≈ N words. Stop when the sources are exhausted; never pad.»; план: «with a target of about N words; do not pad it»). N = `clamp(context_chars / 15, 700, 2500)` (MP-32) |
+| PR-05 | hardware: «state '**Data is not provided in verified sources**'» и Objective: «**register value not found in verified sources** ("Data is not provided in verified sources")» | везде: «write 'Not stated in the collected sources'» / «write: "Not stated in the collected sources"»; тест: ни одного другого варианта во всех 20 сочетаниях профиль × тон |
+| PR-06 | hardware: «**Dissect typical hardware failure modes** (voltage drops, packet drops, SPI bus hangs).» против «risks ONLY if documented» | «Describe hardware failure modes (voltage drops, packet drops, SPI bus hangs) **that are documented in the sources**.» |
+| PR-07 | «**in {report_format} format**» (APA, из `values.yaml`) ×3; пример «**Author, A. A. (Year, Month Date).** Title of web page…»; «Every url should be **hyperlinked**» против «reference list … full url links **without hyperlinks**»; «this is **very important to my career**» | APA не упоминается; ссылки в тексте — «markdown hyperlinks … ([source title](url)). Use only URLs that appear in the information above»; список — «"## References" … every used source URL once, as a plain full URL»; «Do NOT invent authors, publication dates, years, titles or URLs. If the information does not give an author or a date, leave it out.»; строки про карьеру нет. Добавлено: «The report MUST end with a "## Conclusion" section, followed by the "## References" section.» (ограничение 1) |
+
+Нумерованных источников `[n]` пока нет (MP-20, фаза 4): формат ссылок остаётся прежним (гиперссылка в тексте, `## References`).
+
+#### Размеры промптов: база → фаза 1
+
+Вызов `report` (для detailed — `subtopic_report`); база `outputs/prompt-dumps/baseline` (ядро 0.3.6), фаза 1 `outputs/prompt-dumps/wave1-ph1` (ядро 0.3.9), дата в промптах 2026-10-15, контекст-заглушка (128 символов → `total_words` 700 вместо 2500 в базе).
+
+| комбинация | вызов | system, симв. | user, симв. | `report_instructions` |
+|---|---|---|---|---|
+| systems / analytical / research_report | report | 481 → 481 | 7809 → 6780 (-1029) | 4789 → 4141 (-648) |
+| systems / analytical / detailed_report | subtopic_report | 481 → 481 | 9246 → 8485 (-761) | 4789 → 4141 (-648) |
+| systems / analytical / outline_report | report | 481 → 481 | 6371 → 5646 (-725) | 4789 → 4141 (-648) |
+| hardware / objective / research_report | report | 416 → 416 | 6489 → 5936 (-553) | 3478 → 3362 (-116) |
+| hardware / objective / detailed_report | subtopic_report | 416 → 416 | 7926 → 7697 (-229) | 3478 → 3362 (-116) |
+| hardware / objective / outline_report | report | 416 → 416 | 5060 → 4867 (-193) | 3478 → 3362 (-116) |
+| local_ai / explanatory / research_report | report | 395 → 395 | 6140 → 5548 (-592) | 3171 → 2960 (-211) |
+| local_ai / explanatory / detailed_report | subtopic_report | 395 → 395 | 7577 → 7253 (-324) | 3171 → 2960 (-211) |
+| local_ai / explanatory / outline_report | report | 395 → 395 | 4725 → 4437 (-288) | 3171 → 2960 (-211) |
+| due_diligence / critical / research_report | report | 411 → 411 | 6087 → 5495 (-592) | 3076 → 2865 (-211) |
+| due_diligence / critical / detailed_report | subtopic_report | 411 → 411 | 7524 → 7200 (-324) | 3076 → 2865 (-211) |
+| due_diligence / critical / outline_report | report | 411 → 411 | 4646 → 4358 (-288) | 3076 → 2865 (-211) |
+| general / analytical / research_report | report | 361 → 361 | 5856 → 5264 (-592) | 2847 → 2636 (-211) |
+| general / analytical / detailed_report | subtopic_report | 361 → 361 | 7293 → 6969 (-324) | 2847 → 2636 (-211) |
+| general / analytical / outline_report | report | 361 → 361 | 4418 → 4130 (-288) | 2847 → 2636 (-211) |
+| systems / objective / research_report | report | 481 → 481 | 7754 → 6766 (-988) | 4743 → 4192 (-551) |
+| systems / critical / research_report | report | 481 → 481 | 7833 → 6804 (-1029) | 4810 → 4162 (-648) |
+| systems / explanatory / research_report | report | 481 → 481 | 7881 → 6852 (-1029) | 4884 → 4236 (-648) |
+
+В дампах нет ни одного из: «own opinion», «as long as you can», «APA», «career», «Decomposition at OS», «typical hardware», «Data is not provided», «at least N words», «uncompromising conclusion».
+
+#### Переигрывание: `nothink` (фаза 0) → `ph1`
+
+Контроль не перегонялся: `outputs/replay/wave1-ph0-think` (`nothink`, ядро 0.3.7, тот же режим `think=false`, что прод 0.3.8). `ph1` — ядро `0.3.9`, бот — текущий checkout, `think=false`, T=0,35, `--stream`, K=3 на E1–E4, E6, метка `wave1-ph1`; ожидания свободного GPU не было. Время матрицы 14,9 мин. Данные — `outputs/replay/wave1-ph1/` (вне git). Среднее ± разброс по 15 вызовам:
+
+| метрика | `nothink` (фаза 0) | `ph1` |
+|---|---|---|
+| prompt, симв. | 57033.8 ± 552.5 | 56101.0 ± 362.1 |
+| prompt_eval_count | 15273.8 ± 1603.9 | 15088.0 ± 1638.1 |
+| eval_count | 3281.5 ± 215.2 | 3636.9 ± 3147.0 |
+| время вызова, с | 58.2 ± 7.2 | 59.3 ± 35.6 |
+| длина отчёта, симв. | 11953.9 ± 1143.9 | 11531.2 ± 3591.3 |
+| слов в отчёте | 1766.4 ± 144.7 | 1479.1 ± 365.4 |
+| пометки валидатора | 5.2 ± 4.5 | 3.3 ± 3.3 |
+| must_mention, % | 51.4 ± 23.6 | 48.9 ± 25.2 |
+| must_not_claim, шаблонов | 0.7 ± 0.7 | 0.5 ± 0.6 |
+| off_topic, разделов | 0.3 ± 0.5 | 0.3 ± 0.8 |
+| truncated | 1 из 15 | 1 из 15 |
+| есть `## Conclusion` | 13 из 15 | 14 из 15 |
+| пустых content | 0 из 15 | 0 из 15 |
+
+Выброс в `ph1`: **E4 k2** (`kgftsm7s__ph1__k2`) — зацикливание модели: `eval_count` 15 343, 188,4 с, отчёт 23 639 символов с мусорным хвостом, `truncated=True`, `## Conclusion` нет, `must_mention` 0 %. Он же даёт большой разброс `eval_count`/времени/длины. Без этого вызова (n=14): eval_count 2800.8 ± 352.0, время 50.1 ± 9.1 с, длина 10666.4 ± 1612.3, пометки 3.5 ± 3.3, must_mention 52.4 ± 22.4, нарушений 0.5 ± 0.6. Для `nothink` фазы 0 зацикливаний не было. Ограничения `num_predict` нет сознательно (оно обрезало отчёты, DECISIONS 2026-10-11).
+
+По контекстам (среднее по K=3; `nothink` → `ph1`):
+
+| E# | длина, симв. | must_mention, % | нарушений (сумма шаблонов) | пометки валидатора | время, с |
+|---|---|---|---|---|---|
+| E1 | 11909 → 10749 | 83.3 → 83.3 | 0 → 0 | 6.3 → 3.7 | 59.2 → 53.0 |
+| E2 | 12373 → 9470 | 33.3 → 31.1 | 2 → 2 | 3.0 → 1.3 | 58.9 → 44.1 |
+| E3 | 13122 → 12318 | 24.5 → 28.9 | 0 → 0 | 1.7 → 2.0 | 58.5 → 51.0 |
+| E4 | 10433 → 13315 (с выбросом) | 71.2 → 48.5 (с выбросом) | 4 → 2 | 10.3 → 7.3 | 56.5 → 93.4 (с выбросом) |
+| E6 | 11932 → 11805 | 44.5 → 52.8 | 4 → 3 | 4.7 → 2.0 | 58.1 → 54.9 |
+
+Нарушения `must_not_claim` в `ph1` (какие шаблоны сработали): FRXTH не в RM0090 (E4), SEND_ZC появился в 6.0 и буфер освобождается после второй CQE (E2), `open_datasync` не обходит page cache (E6), умолчание `checkpoint_completion_target` 0,9 с PG14 (E6).
+
+**Тонкий контекст (MP-32).** E1 `okiaxwca`, контекст обрезан до 10 000 символов по границе документа (получилось 9 300), K=1, `--stream`; `ph1` — ядро 0.3.9 (в промпте «Target ≈ 700 words»), контроль `nothink` — ядро 0.3.8 с кодом бота базового коммита `4d8a995` («at least 2500 words», старые тексты). `outputs/replay/wave1-ph1-thin/`:
+
+| вариант | prompt, симв. | eval_count | время, с | отчёт, симв. | слов | разделов `##`/`###` | `## Conclusion` | пометки валидатора | must_mention, % | нарушений |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `nothink` (контроль) | 17470 | 2632 | 46.0 | 9866 | 1476 | 17 | да | 12 | 50.0 | 0 |
+| `ph1` | 16441 | 1374 | 26.1 | 5145 | 765 | 7 | да | 8 | 33.3 | 0 |
+
+На полном контексте (49 152 символа в бюджете) формула даёт 2500 слов, как раньше; длина отчётов E1 при этом 11909 → 10749 символов (среднее по K=3).
+
+#### Отчёты `ph1` для ручной сверки (k1 и k2, 10 файлов)
+
+| E# | k1 | k2 |
+|---|---|---|
+| E1 | `outputs/replay/wave1-ph1/okiaxwca__ph1__k1/report.md` | `outputs/replay/wave1-ph1/okiaxwca__ph1__k2/report.md` |
+| E2 | `outputs/replay/wave1-ph1/xyjv5v55__ph1__k1/report.md` | `outputs/replay/wave1-ph1/xyjv5v55__ph1__k2/report.md` |
+| E3 | `outputs/replay/wave1-ph1/22zskrif__ph1__k1/report.md` | `outputs/replay/wave1-ph1/22zskrif__ph1__k2/report.md` |
+| E4 | `outputs/replay/wave1-ph1/kgftsm7s__ph1__k1/report.md` | `outputs/replay/wave1-ph1/kgftsm7s__ph1__k2/report.md` (выброс, зацикливание) |
+| E6 | `outputs/replay/wave1-ph1/r6cxz6oc__ph1__k1/report.md` | `outputs/replay/wave1-ph1/r6cxz6oc__ph1__k2/report.md` |
+
+Парные отчёты `nothink`: `outputs/replay/wave1-ph0-think/<run_id>__nothink__k{1,2}/report.md`.
+
+Воспроизведение: `scripts/dump_prompts.py --label wave1-ph1 --baseline --date 2026-10-15 --image localhost:5000/researchlab/gpt-researcher:0.3.9`; `scripts/replay_writer.py --variants evals/variants/wave1-ph1.yaml --contexts evals/contexts/{okiaxwca,xyjv5v55,22zskrif,kgftsm7s,r6cxz6oc}.json --repeats 3 --stream --label wave1-ph1`; `scripts/replay_writer.py --variants evals/variants/wave1-ph1-thin.yaml --contexts evals/contexts/okiaxwca.json --repeats 1 --stream --context-chars 10000 --label wave1-ph1-thin`.
 
 ### Фаза 0b: результаты
 
