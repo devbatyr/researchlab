@@ -182,6 +182,10 @@ def is_git_ref(ref: str | None) -> bool:
     return bool(ref) and not Path(ref).expanduser().is_dir()
 
 
+def _yes_no(flag: bool | None) -> str:
+    return "-" if flag is None else ("да" if flag else "нет")
+
+
 def _mean_sd(vals: list[float]) -> str:
     vals = [v for v in vals if isinstance(v, (int, float))]
     if not vals:
@@ -201,15 +205,15 @@ def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | Non
         lines += [f"Матрица: {len(metas)} вызовов ({mode}), общее время {total_s / 60:.1f} мин.", ""]
     lines += [
         "| E# | run_id | вариант | k | prompt, симв. | prompt_eval_count | eval_count | thinking, симв. | с | отчёт, симв. | "
-        "truncated | пометки валидатора | must_mention % | нарушения (шаблонов) | off_topic |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "truncated | пометки валидатора | must_mention % | нарушения (шаблонов) | off_topic | ## Conclusion |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for m in metas:
         lines.append(
             f"| {m.get('experiment', '-')} | {m['run_id']} | {m['variant']} | {m['repeat']} | {m['prompt_chars']} | "
             f"{m['prompt_eval_count']} | {m['eval_count']} | {m['thinking_chars']} | {m['duration_s']} | "
             f"{m['report_chars']} | {m['truncated']} | {m['ungrounded']} | {m['must_mention_pct']} | "
-            f"{m['nc_patterns']} | {m['off_topic_sections']} |"
+            f"{m['nc_patterns']} | {m['off_topic_sections']} | {_yes_no(m.get('has_conclusion'))} |"
         )
     lines += ["", "## Сводка по вариантам (среднее ± разброс)", ""]
     for variant in sorted({m["variant"] for m in metas}):
@@ -220,6 +224,8 @@ def render_summary(label: str, metas: list[dict[str, Any]], total_s: float | Non
             lines.append(f"| {f} | {_mean_sd([m[f] for m in group])} |")
         lines.append(f"| truncated (шт.) | {sum(1 for m in group if m['truncated'])} из {len(group)} |")
         empty = sum(1 for m in group if m.get("empty_content", m.get("report_chars") == 0))
+        with_conclusion = sum(1 for m in group if m.get("has_conclusion"))
+        lines.append(f"| есть `## Conclusion` | {with_conclusion} из {len(group)} |")
         lines.append(f"| пустых content | {empty} из {len(group)} ({100 * empty / len(group):.1f} %) |")
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
@@ -261,6 +267,29 @@ def materialize_bot(ref: str | None, cache: Path) -> Path:
         tar = subprocess.run(["git", "archive", ref, "telegram_bot"], cwd=ROOT, capture_output=True, check=True).stdout
         subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
     return dest / "telegram_bot"
+
+
+DOC_START_RE = re.compile(r"^Source: ", re.M)
+
+
+def trim_context(text: str, limit: int | None) -> str:
+    """Cut the context to `limit` chars on a document boundary (documents start with a `Source:` line).
+
+    Whole documents are kept while they fit; if not even the first one fits, it is cut at `limit`.
+    """
+    if limit is None or len(text) <= limit:
+        return text
+    starts = [m.start() for m in DOC_START_RE.finditer(text)] + [len(text)]
+    end = 0
+    for nxt in starts[1:]:
+        if nxt > limit:
+            break
+        end = nxt
+    return text[:end].rstrip("\n") if end else text[:limit]
+
+
+def has_conclusion(report: str) -> bool:
+    return bool(re.search(r"(?im)^#{1,6}\s+(?:\d+[.)]\s*)?Conclusions?\b", report))
 
 
 def render_in_image(variant: Variant, records: list[dict[str, Any]], bot_dir: Path, work: Path,
@@ -346,7 +375,7 @@ def postprocess(report: str, context: str, record: dict[str, Any]) -> dict[str, 
     if grounding.ungrounded_facts or truncated:
         final = annotate_report_with_grounding(report, grounding.ungrounded_facts, 0, truncated, reasons)
     final = ensure_sources_section(final, record.get("sources") or source_lines(context))
-    return {"final": final, "quality_ok": ok, "quality_error": err, "truncated": truncated, "truncation_reasons": reasons,
+    return {"final": final, "has_conclusion": has_conclusion(report), "quality_ok": ok, "quality_error": err, "truncated": truncated, "truncation_reasons": reasons,
             "grounding_rate": grounding.grounding_rate, "ungrounded": len(grounding.ungrounded_facts)}
 
 
@@ -377,6 +406,8 @@ def main() -> int:
     ap.add_argument("--ollama-url", help="default: ollamaBaseUrl from helm values.yaml")
     ap.add_argument("--wait-minutes", type=float, default=60.0, help="how long to wait for running runs to finish")
     ap.add_argument("--skip-run-check", action="store_true")
+    ap.add_argument("--context-chars", type=int, metavar="N",
+                    help="cut every context to N chars on a document boundary (thin-context check of MP-32)")
     ap.add_argument("--stream", action="store_true",
                     help="stream=true like production: answer assembled from chunks, counters from the final chunk")
     args = ap.parse_args()
@@ -389,6 +420,10 @@ def main() -> int:
     records = [json.loads(Path(p).read_text(encoding="utf-8")) for p in args.contexts]
     for rec in records:
         check_supported(rec)
+        if args.context_chars:
+            full = context_text(rec)
+            rec["context"] = [trim_context(full, args.context_chars)]
+            rec["context_chars_full"] = len(full)
     jobs = build_matrix([r["run_id"] for r in records], variants, args.repeats)
     by_id = {r["run_id"]: r for r in records}
 
@@ -438,6 +473,8 @@ def main() -> int:
             "prompt_eval_count": parsed["prompt_eval_count"], "eval_count": parsed["eval_count"],
             "thinking_chars": parsed["thinking_chars"], "duration_s": duration, "ollama_total_s": parsed["ollama_total_s"],
             "report_chars": len(parsed["content"].strip()), "truncated": post["truncated"],
+            "has_conclusion": post["has_conclusion"], "context_chars_limit": args.context_chars,
+            "context_chars": len(context_text(rec)), "context_chars_in_prompt": r.get("context_chars_in_prompt"),
             "truncation_reasons": post["truncation_reasons"], "quality_ok": post["quality_ok"],
             "grounding_rate": post["grounding_rate"], "ungrounded": post["ungrounded"],
             "original": {"prompt_chars": orig.get("prompt_chars"), "prompt_eval_count": orig.get("prompt_eval_count"),

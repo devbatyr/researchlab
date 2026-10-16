@@ -5,6 +5,7 @@ scripts/ is mounted at /scripts by `make test` / scripts/test.sh (next to telegr
 """
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -219,3 +220,51 @@ def test_summary_counts_empty_content_per_variant_and_shows_stream_mode():
     md = rw.render_summary("lbl", metas, total_s=60)
     assert "(stream=true)" in md
     assert "| пустых content | 1 из 3 (33.3 %) |" in md and "| пустых content | 0 из 1 (0.0 %) |" in md
+
+
+# ---- --context-chars (MP-32 thin context) ---------------------------------------------------------------------------
+
+
+def _docs(*sizes):
+    return "\n\n".join(f"Source: http://x/{i}\nTitle: t\nContent: " + "a" * n for i, n in enumerate(sizes))
+
+
+def test_trim_context_keeps_whole_documents_that_fit():
+    text = _docs(100, 200, 300)
+    first_two = text[: text.index("Source: http://x/2")].rstrip("\n")
+    assert rw.trim_context(text, None) == text
+    assert rw.trim_context(text, len(text)) == text
+    assert rw.trim_context(text, len(text) - 1) == first_two
+    assert rw.trim_context(text, len(first_two) + 2) == first_two  # the third document does not fit
+    cut = rw.trim_context(text, 150)
+    assert cut.startswith("Source: http://x/0") and len(cut) < 150 and "http://x/1" not in cut
+
+
+def test_trim_context_cuts_hard_when_not_even_the_first_document_fits():
+    text = _docs(1000, 10)
+    assert rw.trim_context(text, 200) == text[:200]
+    assert rw.trim_context("no sources marker at all " * 20, 50) == ("no sources marker at all " * 20)[:50]
+
+
+def test_trim_context_never_splits_inside_a_document():
+    text = _docs(*[500] * 10)
+    for limit in (700, 1200, 2500, 4000):
+        cut = rw.trim_context(text, limit)
+        assert len(cut) <= limit
+        assert cut.count("Source: ") == len(re.findall(r"a{500}", cut))
+
+
+def test_has_conclusion_matches_headings_only():
+    assert rw.has_conclusion("# T\n\n## Conclusion\n\nText")
+    assert rw.has_conclusion("## 7. Conclusions\n")
+    assert rw.has_conclusion("### Conclusion")
+    assert not rw.has_conclusion("In conclusion, the ring is fast.\n## References")
+    assert not rw.has_conclusion("## Summary\n")
+
+
+def test_summary_shows_conclusion_column_and_count():
+    metas = [_meta("ph1", "r1", has_conclusion=True), _meta("ph1", "r2", has_conclusion=False), _meta("old", "r1")]
+    md = rw.render_summary("lbl", metas)
+    assert "| ## Conclusion |" in md
+    assert "| есть `## Conclusion` | 1 из 2 |" in md
+    assert [line for line in md.splitlines() if line.startswith("| E1 | r1 | old")][0].endswith("| - |")
