@@ -164,6 +164,7 @@ def test_guard_degenerate_answer_is_cut_then_repeated_with_think_false():
     out = rw.generate_with_guard("u", {"think": True, "options": {"temperature": 0.35}}, True, attempt=attempt)
     assert (out["degenerate"], out["retry"], out["retry_reason"], out["retry_degenerate"]) == (True, True, "degenerate_loop", False)
     assert out["content"] == "fresh answer" and out["eval_count"] == 750 and out["first_eval_count"] == 700
+    assert out["degenerate_excerpt"].startswith("gfdgfd")  # evidence of what was cut, kept in meta.json
     assert seen[1]["think"] is False and seen[1]["options"] == {"temperature": 0.35}  # same temperature
 
 

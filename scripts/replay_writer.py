@@ -474,7 +474,8 @@ def generate_with_guard(base_url: str, body: dict[str, Any], stream: bool, retry
     content = first["content"][:cut].rstrip() if degenerate else first["content"]
     reason = "degenerate_loop" if degenerate else ("empty_content" if not content.strip() else None)
     out = {**first, "content": content, "degenerate": degenerate, "retry": False, "retry_reason": None,
-           "retry_degenerate": False, "first_eval_count": first["eval_count"]}
+           "retry_degenerate": False, "first_eval_count": first["eval_count"],
+           "degenerate_excerpt": first["content"][cut:cut + 400] if degenerate else None}
     if reason and retry:
         second = attempt(base_url, {**body, "think": False}, stream)
         out.update(retry=True, retry_reason=reason, eval_count=(first["eval_count"] or 0) + (second["eval_count"] or 0))
@@ -600,6 +601,7 @@ def main() -> int:
             "empty_content": not parsed["content"].strip(),
             "degenerate": parsed["degenerate"], "retry": parsed["retry"], "retry_reason": parsed["retry_reason"],
             "retry_degenerate": parsed["retry_degenerate"], "first_eval_count": parsed["first_eval_count"],
+            "degenerate_excerpt": parsed["degenerate_excerpt"],
             "prompt_chars": sum(len(m["content"]) for m in r["messages"]),
             "system_chars": sum(len(m["content"]) for m in r["messages"] if m["role"] == "system"),
             "report_instructions_chars": r["report_instructions_chars"],
