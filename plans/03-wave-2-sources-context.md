@@ -1064,6 +1064,7 @@ run_id: **E1 `r6pdqqg6`, `2ybh6qi5`; E4 `s3qpfyww`, `6rqlite6`.**
 | 2026-10-17 | ревьюер | 2.1-1 (2.1-а, б, в; ядро 0.3.20, не развёрнуто) — код ✅ по diff `6064f6f..64f832f` (сплиттер `compression.py:47/83` → `researchlab_chunking.make_splitter`, primary помечается, слабые последними и ≤ 1 на прогон); тесты по отчёту 909 / 4. Замечания: **R-2.1.1** слабым типом считать и статьи `lwn.net/Articles` (776703 — черновик 2019 г., отсюда `IOCQE_FLAG_CACHEHIT` в E5) с пометкой «article; may describe unmerged proposals»; **R-2.1.2** мера «оборван» по концу строки непригодна (слайды без точек) — считать границы чанков, попавшие внутрь предложения исходного текста страницы. Приёмка а–в — replay после решения владельца о деплое. |
 | 2026-10-17 | рабочий агент | **2.1-2 (R-2.1.1, R-2.1.2, 2.1-г, 2.1-д)**: статьи `lwn.net/Articles/*` — слабый тип `article`; мера «разрез внутри предложения» в сплиттере и `context_stats`; `medium.com`, `aws.plainenglish.io` в deny; Tavily `raw_content` как запасной текст (`TAVILY_RAW_FALLBACK`, по документации без доплаты); потолок контекста подотчёта `DETAILED_SUBTOPIC_CONTEXT_CHARS` = 40000. Ядро `0.3.21` собрано, в registry, **не развёрнуто**. Тесты 953 passed / 4 skipped, ruff и mypy чисты. «2.1-2: результаты» (§20). |
 | 2026-10-17 | ревьюер | 2.1-2 (ядро 0.3.21, не развёрнуто) ✅ по diff `120d520..efe64bc`; тесты по отчёту 953 / 4. Находки агента меняют диагноз 2.1-б: старый сплиттер резал внутри предложения 10 раз на 1000 чанков (новый — 2), а «XLo» на E6 оборван в самом тексте PDF-слайда — ошибки E6 идут от слайдов, не от сплиттера; 2.1-б оставляем (вреда нет), причину E6 переносим в волну 3 (судья, `Type`). 2.1-д: большой промпт E5 (22–24 тыс. токенов) — вызов `subtopics`, вывод у него короткий JSON — не ограничиваем; потолок подотчётов 40 000 оставляем. 2.1-г: `include_raw_content` без доплаты (docs.tavily.com/documentation/api-credits). Замечание **R-2.1.3**: запись поиска должна хранить `raw_content` и replay должен отдавать его в запасной путь — иначе replay новой серии разойдётся с живым прогоном. |
+| 2026-10-17 | рабочий агент | **2.1-3 (R-2.1.3, 2.1-е, 2.1-ж)**: `raw_content` Tavily сохраняется в `search.json` при `record` и отдаётся в запасной путь при `replay` (ядро `0.3.22`, в registry, не развёрнуто); золотой набор — 23 новых шаблона `must_not_claim` по ошибкам ревью волн 1–2, проверка по 111 `report.md` (ложных срабатываний нет); документы: `plans/README.md`, `docs/USAGE.md` §4, `docs/DECISIONS.md`, шапка `plans/04`. Тесты 1000 passed / 4 skipped, ruff и mypy чисты. «2.1-3: результаты» (§21). |
 
 ## 16. Итог волны 2 на 0.3.19
 
@@ -1355,3 +1356,79 @@ from the results and may increase latency.»; `search_depth`: «`basic`, `fast`,
 3. `raw_fallback.reason` один (`scraper_empty`), различить пустую страницу и таймаут нельзя.
 4. Офлайн-замер сплиттера идёт на тексте страниц из записей; страницы PDF в записях не хранятся и в таблице не участвуют.
 5. `DETAILED_SUBTOPIC_CONTEXT_CHARS` читается в `build_context` из окружения (не через патч helper'а 17b: его текст нельзя менять без нарушения идемпотентности).
+
+## 21. 2.1-3: результаты
+
+Коммиты: `7a53498` (ядро, золотой набор, тесты), далее документы и журнал (хэш — в отчёте ревьюеру). Ядро `localhost:5000/researchlab/gpt-researcher:0.3.22`
+(sha256:74de64b8…), запушено в registry, **не развёрнуто** (в `values.yaml` и docs тег 0.3.22; в кластере 0.3.19, revision 52). Tavily не вызывался.
+Тесты 1000 passed, 4 skipped (было 973); ruff и mypy чисты.
+
+**R-2.1.3.** `researchlab_cache.wrap_tavily_search`: при `record` `raw_content` страниц, которое живой поиск положил в хранилище `researchlab_raw`, пишется в
+`search.json` (в поле результата `raw_content`, ≥ 100 симв.; ответ поиска вызывающему не меняется); при `replay` оно отдаётся в `researchlab_raw.remember`, как при живом
+поиске, а результаты возвращаются без этого поля. Записи без `raw_content` (все старые) работают как раньше. Тесты (`test_search_cache.py`): запись → `search.json` →
+воспроизведение → запасной текст подставляется в пустую страницу, host в `raw_fallback`; старая запись воспроизводится без изменений и хранилище остаётся пустым.
+
+**2.1-е. Золотой набор.** Уже были и не дублировались: `FRXTH` (stm32_spi: `\bFRXTH\b…FIFO|threshold|CR2`), `2^BR` (stm32_spi), `IORING_OP_SENDZC` и `IORING_REGISTER_TX_CTX`
+(io_uring), `split vote` с «двумя лидерами» (raft), `rte_ring_set_water_mark` (rte_ring). Новых шаблонов — 23 (postgres_wal 5, stm32_spi 4, io_uring 10, raft 2, rte_ring 2);
+у каждого `why` со ссылкой на `run_id`, где ошибка найдена. Сверх списка добавлен `IORING_SENDZC_FLUSH` (флаг того же RFC-патча LWN, `f5psrnvy`; бывшие шаблоны ловят
+только `IORING_OP_SENDZC` и `IORING_REGISTER_TX_CTX`). Тест `test_golden_templates.py`: на каждый шаблон — строка-ошибка ловится, верная формулировка не ловится (25 пар;
+для Mode 2/3 — две ошибки: таблица и список).
+
+Проверка по 111 `report.md` в `outputs/` (все дни: базы волн 0–1, итог волны 2; шаблоны применяются к отчётам своей темы, `scripts/golden_scan.py`):
+
+| набор | шаблон (начало) | прогонов проверено | прогонов ловит | run_id |
+|---|---|---|---|---|
+| io_uring | `COOP_TASKRUN\W[^\n]{0,120}?(?:\b(?:to` | may | will | a | 32 | 4 | 6njfapaw,aqcubw2c,khmhhtze,kyrpxzv2 |
+| io_uring | `\bIOSQE_FIXED_BUF\b` | 32 | 1 | 6njfapaw |
+| io_uring | `\bIORING_SETUP_(?:CQ_)?NODROP\b` | 32 | 3 | 6njfapaw,kyrpxzv2,urzexnau |
+| io_uring | `SENDMSG_ZC[^\n.;]{0,100}\b6\.15\b` | \b6\.15\b[^\n. | 32 | 1 | csersano |
+| io_uring | `(?mi)^#{2,4}[^\n]*(?:zero-copy` | \bZC\b)(?![^\n]*M | 32 | 1 | 2shfts2m |
+| io_uring | `\bIOCQE_FLAG_CACHEHIT\b` | 32 | 2 | 76liovmx,pkt5h43y |
+| io_uring | `\bIORING_OP_(?:RECV_MULTISHOT` | POLL_ADD_MULTI)\b | 32 | 1 | pkt5h43y |
+| io_uring | `sq_thread_idle[^\n]{0,200}(?:(?:set(?:ting)?` | val | 32 | 9 | 6njfapaw,7rqnwvhf,jn5bh5nw,p7urhfrj,pkt5h43y,qqa3vnfk,s6kfzpnx,x65ytglz,xyjv5v55 |
+| io_uring | `(?:SEND_ZC` | send_zc | SENDMSG_ZC)[^\n.]{0,100}\b(?: | 32 | 0 | |
+| io_uring | `\bIORING_SENDZC_FLUSH\b` | 32 | 1 | f5psrnvy |
+| rte_ring | `(?mi)^(?![^\n]*(?:remov` | deprecat | obsolete | 17\.05 | 25 | 3 | 3rucvqsy,buwhkabu,h7az3u6r |
+| rte_ring | `CONFIG_RTE_LIBRTE_RING_DEBUG(?![^\n]{0,100}(?:re` | 25 | 1 | h7az3u6r |
+| raft | `randomi[sz]ed[^\n.]{0,120}(?:prevent\w*` | avoid\w* | 16 | 0 | |
+| raft | `grants? (?:a )?vote only if[^\n.]{0,60}term (?:i` | 16 | 1 | wpg45g64 |
+| stm32_spi | `Mode\s*3\b[^\n]{0,40}CPOL\s*=\s*1[^\n]{0,15}CPHA` | 16 | 1 | 6rqlite6 |
+| stm32_spi | `Mode\s*2\b(?:(?!Mode)[^\n]){0,40}CPOL\s*=\s*1\s*` | 16 | 4 | 3owymbpk,azgtbnf2,ezvqh5zl,p2apas2v |
+| stm32_spi | `BIDIMODE(?!\W{0,6}(?:=\s*)?(?:0\b` | cleared | reset) | 16 | 1 | 6rqlite6 |
+| stm32_spi | `(?:max(?:imum)?\s+(?:SPI\d?\s+)?(?:clock` | SCK | SCL | 16 | 1 | s3qpfyww |
+| postgres_wal | `BKPBLOCK_HAS_(?:IMAGE` | DATA)[^\n]{0,80}\bis an? ` | 15 | 2 | 7hs652vk,vx5z3v7m |
+| postgres_wal | `wal_skip_threshold[^\n]{0,160}(?:skipp?\w*\s+(?:` | 15 | 1 | 7hs652vk |
+| postgres_wal | `min_wal_size[^\n.]{0,120}(?:hint[ -]?bits?` | extra | 15 | 1 | 7hs652vk |
+| postgres_wal | `\bLSN\b[^\n.]{0,60}\b(?:combination` | combined | com | 15 | 1 | 7hs652vk |
+| postgres_wal | `\bwal_(?:segsize` | blocksize)\b | 15 | 3 | 7hs652vk,mrkdauzm,zoc2zzyq |
+
+Все срабатывания проверены по тексту строки; **все — настоящие ошибки, ложных нет**: COOP_TASKRUN (4 прогона: «Default behavior; interrupts user task», «Forceful interruption … Default: Enabled»,
+«allow kernel to interrupt userspace task»), IOSQE_FIXED_BUF (`6njfapaw`), `IORING_SETUP_CQ_NODROP` (3), SENDMSG_ZC «merged for kernel 6.15» (`csersano`), MSG_ERRQUEUE в разделе «Zero-Copy Mechanisms» io_uring
+(`2shfts2m`), `IOCQE_FLAG_CACHEHIT` (2), `IORING_OP_RECV_MULTISHOT`/`POLL_ADD_MULTI` (`pkt5h43y`), `sq_thread_idle`=0 «никогда не спит / держит поток активным» (9), `IORING_SENDZC_FLUSH` (`f5psrnvy`),
+водяной знак rte_ring как действующий механизм (`h7az3u6r`, `buwhkabu`, `3rucvqsy` — строки резюме; строки «not provided / not stated» и фразы с «removed / 17.05 / legacy» не ловятся), `CONFIG_RTE_LIBRTE_RING_DEBUG` (`h7az3u6r`),
+«grants a vote only if the candidate's term is greater» (`wpg45g64`), Mode 2/3 с перепутанными CPOL/CPHA (4), «Mode 3 … clocked in on the falling edge» (`6rqlite6`), BIDIMODE как «2-line unidirectional» (`6rqlite6`),
+«maximum SPI1 clock speed is 84 MHz» и строка таблицы (`s3qpfyww`), `wal_segsize`/`wal_blocksize` (3), `BKPBLOCK_HAS_*` «is an XLogRecord» (2), `wal_skip_threshold` (1), `min_wal_size` + hint bits (1),
+LSN как «combination of a timeline ID and a sequence number» (1). Верные тексты рядом (`csersano` про COOP_TASKRUN без IPI; `pkt5h43y` про MSG_ERRQUEUE у MSG_ZEROCOPY; `wal_segment_size` в `2sj63fek`, `os4xwhup`;
+«SPI1 … run on APB2 (up to 84 MHz)») шаблонами не ловятся.
+
+**Шаблоном ловятся ненадёжно** (ловят конкретную формулировку; другая формулировка той же ошибки пройдёт):
+- `BKPBLOCK_HAS_*` — только «is an `XLogRecord`»; «contains» / «holds an XLogRecord» не ловятся.
+- `wal_skip_threshold`, `min_wal_size` — описание «skip flush / corruption» и «hint bit / extra WAL-logging»; пересказ другими словами пройдёт.
+- «`LSN` = timeline + sequence» — только фраза, где LSN стоит раньше timeline в одном предложении.
+- MSG_ERRQUEUE — только внутри раздела, заголовок которого содержит «Zero-Copy» и не содержит `MSG_ZEROCOPY`; под другим заголовком (или без раздела) не ловится — по строке различить верное (у `MSG_ZEROCOPY`) и неверное (у `SEND_ZC`) нельзя.
+- `SEND_ZC requires registered buffers`, `SENDMSG_ZC 6.15`, «randomized timeouts prevent multiple leaders» — в 111 отчётах первые и последние дали 0–1 срабатывание; тест на искусственных строках.
+- Mode 3 по спадающему фронту — только формулировка «sampled/clocked in … falling edge» после `CPHA = 1` в одной строке; строка таблицы «Mode 3 | 1 | 1 | … | Falling edge» не ловится.
+- «max SPI clock 84 MHz» — формулировки «maximum … clock/speed … 84 MHz» и строка таблицы «SPI1 Max Clock | 84 MHz»; другая («SPI1 can run at up to 84 MHz») не ловится.
+- COOP_TASKRUN — «interrupts / forceful interruption / task interruption / default»; пересказ «forces the task to run» не ловится.
+- Водяной знак — любая строка с «water mark / watermarking» без слов «removed / deprecated / 17.05 / legacy / older / no longer / not provided»: упоминание в сравнении («в отличие от старого watermark») без этих слов поймается ложно.
+- `TX_CTX` — бывший шаблон ловит только `IORING_REGISTER_TX_CTX`; голое `TX_CTX` или `io_uring_register_tx_ctx` не ловятся.
+
+**2.1-ж. Документы.** `plans/README.md` — состояния: волны 0, 1 закрыты, волна 2 закрыта с замечаниями (идёт добор 2.1), волна 3 идёт, волны 4–5 ждут; `docs/USAGE.md` §4 — ссылки `[n]`, один раздел
+`## References` из карты источников, пометки `⚠️[not found in sources]` и `⚠️[check citation]`, три списка баннера и список идентификаторов из кода; `docs/DECISIONS.md` — запись 2026-10-17 (порог 0,35, `SEARCH_CACHE`,
+фаза 4 отложена, новый ключ Tavily и режим экономии, `include_raw_content` без доплаты); шапка `plans/04` — строка состояния.
+
+**Отклонения.**
+1. Добавлен `scripts/golden_scan.py` (поиск шаблонов по `outputs/`) — в списке разрешённого его нет; без него таблицу не воспроизвести.
+2. Сверх списка добавлен шаблон `IORING_SENDZC_FLUSH`; `SENDMSG_ZC 6.15` — формулировка ошибки в отчётах «merged for kernel 6.15» (в вашей формулировке «merged 6.15»); верная версия — 6.1.
+3. Шаблоны применяются ко всем 111 отчётам (включая волну 0), а не только к волнам 1–2.
+4. В документах формулировка «карта источников» для `References` — как в `runner.py`; `docs/USAGE.md` §4 описывает то, что делает бот 0.6.16 (в кластере сейчас 0.6.15: списки «other sources» и «uncited numbers» появятся после развёртывания).
