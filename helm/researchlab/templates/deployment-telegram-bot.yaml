@@ -16,6 +16,8 @@ spec:
       app.kubernetes.io/component: telegram-bot
   template:
     metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
       labels:
         {{- include "researchlab.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: telegram-bot
