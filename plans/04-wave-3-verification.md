@@ -401,7 +401,7 @@ Ollama `192.168.1.20:11434` общая с кластером: перед каж�
 
 ### R-3.2
 
-Коммит — в отчёте ревьюеру. Только `gemma4:12b`, `think=false`; `runner.py`, образы, кластер, метки и промпт не менялись; Tavily 0. Результаты — `evals/judge_results/gemma4_12b_think0_r32.json` (набор) и
+Коммит `e3833dc`. Только `gemma4:12b`, `think=false`; `runner.py`, образы, кластер, метки и промпт не менялись; Tavily 0. Результаты — `evals/judge_results/gemma4_12b_think0_r32.json` (набор) и
 `evals/judge_results/report_gemma4_12b_think0_r32.json` (четыре отчёта). Перед обеими сериями `runs` без `running`/`queued`; серии шли одна за другой.
 
 **1. Фильтр строк-признаний пробела** (`services/judge.py`, `is_gap_statement`): детерминированный, до судьи; строки с «not stated / specified / mentioned / provided / given / described / documented / available / found / quantified / defined in the (collected) sources» и «no information (is available) in the sources» не судятся
