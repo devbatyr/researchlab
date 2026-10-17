@@ -142,7 +142,7 @@ base_new_2b = """    def _is_ollama(self):
             _kind = call_kind(_LLM_KIND.get())
             call_kwargs["think"] = think_for(_kind)
             if call_kwargs["think"] and num_predict_for(_kind):
-                call_kwargs["num_predict"] = num_predict_for(_kind)
+                call_kwargs["options"] = ollama_options(self.llm, num_predict_for(_kind))
 
         if not stream:
             output = await self.llm.ainvoke(messages, **call_kwargs)
@@ -920,6 +920,23 @@ def num_predict_for(kind):
         return _NUM_PREDICT_DEFAULTS.get(kind)
 
 
+_OLLAMA_OPTIONS = ("mirostat", "mirostat_eta", "mirostat_tau", "num_ctx", "num_gpu", "num_thread", "num_predict", "repeat_last_n", "repeat_penalty",
+                   "temperature", "seed", "stop", "tfs_z", "top_k", "top_p")
+
+
+def ollama_options(llm, num_predict):
+    """The `options` of a ChatOllama call with the limit of this call. langchain-ollama 0.2.3 hands an unknown call kwarg (`num_predict=`) to
+    the Ollama client, which rejects it; `options=` replaces the whole dict, so it is rebuilt from the model's own fields."""
+    base = llm
+    for _ in range(4):
+        if base is None or hasattr(base, "num_ctx"):
+            break
+        base = getattr(base, "bound", None)
+    opts = {n: getattr(base, n, None) for n in _OLLAMA_OPTIONS}
+    opts["num_predict"] = num_predict
+    return opts
+
+
 def temperature_for(kind):
     raw = _os.environ.get("TEMPERATURE_" + str(kind).upper())
     try:
@@ -999,7 +1016,7 @@ class _TraceCallback(_BaseCb):
             "eval_count": meta.get("eval_count"),
             "call_kind": call_kind(self.kind),
             "think": opened["params"].get("think"),
-            "num_predict": opened["params"].get("num_predict", getattr(self.llm, "num_predict", None)),
+            "num_predict": (opened["params"].get("options") or {}).get("num_predict", getattr(self.llm, "num_predict", None)),
             "retry_reason": opened["retry_reason"],
             "temperature": getattr(self.llm, "temperature", None),
             "num_ctx": getattr(self.llm, "num_ctx", None),
@@ -1518,9 +1535,9 @@ apply(llm_path, "patch_16a_subtopics_think_retry",
         except Exception:
             pass
         if _is_ollama:
-            from ..llm_provider.generic.base import think_for as _think_for, num_predict_for as _num_predict_for
+            from ..llm_provider.generic.base import think_for as _think_for, num_predict_for as _num_predict_for, ollama_options as _ollama_options
             _think = _think_for("subtopics")  # MP-33
-            model = model.bind(think=_think, **({"num_predict": _num_predict_for("subtopics")} if _think and _num_predict_for("subtopics") else {}))
+            model = model.bind(think=_think, **({"options": _ollama_options(provider.llm, _num_predict_for("subtopics"))} if _think and _num_predict_for("subtopics") else {}))
         _payload = {
             "task": task,
             "data": data,

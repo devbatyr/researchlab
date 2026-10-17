@@ -320,7 +320,7 @@ def provider(core):
     saved = sys.modules.get("langchain_ollama")
     sys.modules["langchain_ollama"] = stub
     ns = {"os": _os, "_RETRY_REASON": core._RETRY_REASON, "_LLM_KIND": core._LLM_KIND, "call_kind": core.call_kind, "think_for": core.think_for,
-          "num_predict_for": core.num_predict_for}
+          "num_predict_for": core.num_predict_for, "ollama_options": core.ollama_options}
     exec(compile(_detector_code(), "patch_13a", "exec"), ns)  # degenerate_cut, _DEGEN_HARD_CAP (patch 13a)
     exec(compile("class P:\n    def __init__(self, llm):\n        self.llm = llm\n        self.sent = []\n"
                  "    async def _send_output(self, text, ws):\n        self.sent.append(text)\n" + code, "patch_2b", "exec"), ns)
@@ -375,11 +375,11 @@ def test_2b_a_thinking_call_gets_the_num_predict_of_its_kind_and_a_plain_call_no
     try:
         p = _P(provider, core, ["text", "text"])
         asyncio.run(p.get_chat_response([], False))
-        assert p.llm.calls[0]["num_predict"] == expected
+        assert p.llm.calls[0]["options"]["num_predict"] == expected and "num_predict" not in p.llm.calls[0]  # the client rejects a bare num_predict kwarg
         monkeypatch.setenv("OLLAMA_THINK_CALLS", "")
         p2 = _P(provider, core, ["text"])
         asyncio.run(p2.get_chat_response([], False))
-        assert "num_predict" not in p2.llm.calls[0] and p2.llm.calls[0]["think"] is False
+        assert "options" not in p2.llm.calls[0] and p2.llm.calls[0]["think"] is False
     finally:
         core._LLM_KIND.reset(token)
 
@@ -395,7 +395,7 @@ def test_2b_empty_answer_of_every_thinking_kind_is_repeated_once_with_think_fals
     finally:
         core._LLM_KIND.reset(token)
     first, second = p.llm.calls
-    assert first["think"] is True and (second["think"], second["_retry"]) == (False, "empty_content") and "num_predict" not in second
+    assert first["think"] is True and (second["think"], second["_retry"]) == (False, "empty_content") and "options" not in second
 
 
 def test_2b_the_writer_never_thinks_even_if_it_is_listed(provider, core, monkeypatch):
@@ -407,7 +407,7 @@ def test_2b_the_writer_never_thinks_even_if_it_is_listed(provider, core, monkeyp
             asyncio.run(p.get_chat_response([], True, websocket=object()))
         finally:
             core._LLM_KIND.reset(token)
-        assert p.llm.calls[0]["think"] is False and "num_predict" not in p.llm.calls[0]
+        assert p.llm.calls[0]["think"] is False and "options" not in p.llm.calls[0]
 
 
 def test_every_call_kind_maps_to_one_of_five_and_the_defaults_are_those_of_the_decision(core, monkeypatch):
@@ -426,7 +426,7 @@ def test_every_call_kind_maps_to_one_of_five_and_the_defaults_are_those_of_the_d
 
 def test_trace_record_has_the_call_kind_think_temperature_num_predict_and_eval_count(core):
     h = core._TraceCallback("fact_sheet", SimpleNamespace(model="gemma4:12b", temperature=0.1, num_ctx=32768, num_predict=5000))
-    h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": True, "num_predict": 8000})
+    h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": True, "options": {"num_predict": 8000}})
     h.on_llm_end(_llm_end("{}", {"eval_count": 321}))
     h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": False})
     h.on_llm_end(_llm_end("{}", {"eval_count": 7}))
@@ -661,14 +661,15 @@ class _Piece2:
 def _subtopics_fn(tmp_path, core, outputs, ollama=True, monkeypatch=None):
     patched = _apply_twice(tmp_path, "patch_16a_subtopics_think_retry", _ORIGINAL_SUBTOPICS)
     patched = patched.replace("from ..llm_provider.generic.base import _RETRY_REASON", "from fake_base import _RETRY_REASON")
-    patched = patched.replace("from ..llm_provider.generic.base import think_for as _think_for, num_predict_for as _num_predict_for",
-                              "from fake_base import think_for as _think_for, num_predict_for as _num_predict_for")
+    patched = patched.replace("from ..llm_provider.generic.base import think_for as _think_for, num_predict_for as _num_predict_for, ollama_options as _ollama_options",
+                              "from fake_base import think_for as _think_for, num_predict_for as _num_predict_for, ollama_options as _ollama_options")
     log: list = []
     stub_ollama = types.ModuleType("langchain_ollama")
     stub_ollama.ChatOllama = _FakeChatOllama  # type: ignore[attr-defined]
     fake_base = types.ModuleType("fake_base")
     fake_base._RETRY_REASON = core._RETRY_REASON  # type: ignore[attr-defined]
     fake_base.think_for, fake_base.num_predict_for = core.think_for, core.num_predict_for  # type: ignore[attr-defined]
+    fake_base.ollama_options = core.ollama_options  # type: ignore[attr-defined]
     llm = _FakeChatOllama([], core) if ollama else object()
     model = _Model(outputs, log, core)
     ns = {
@@ -701,11 +702,11 @@ def test_16a_passes_think_from_env_and_does_not_repeat_a_good_answer(tmp_path, c
     monkeypatch.delenv("OLLAMA_NUM_PREDICT_SUBTOPICS", raising=False)
     fn, log = _subtopics_fn(tmp_path, core, [_Subtopics(["a"])], monkeypatch=monkeypatch)
     asyncio.run(fn("t", "d", _cfg()))
-    assert log == [{"think": True, "num_predict": 1500, "retry": None}]
+    assert log[0]["think"] is True and log[0]["options"]["num_predict"] == 1500 and log[0]["retry"] is None and "num_predict" not in log[0]
     monkeypatch.setenv("OLLAMA_NUM_PREDICT_SUBTOPICS", "700")
     fn, log = _subtopics_fn(tmp_path, core, [_Subtopics(["a"])], monkeypatch=monkeypatch)
     asyncio.run(fn("t", "d", _cfg()))
-    assert log == [{"think": True, "num_predict": 700, "retry": None}]
+    assert log[0]["think"] is True and log[0]["options"]["num_predict"] == 700
 
 
 @pytest.mark.parametrize("first", [Exception("Invalid json output: "), _Subtopics([])])
@@ -717,7 +718,7 @@ def test_16a_repeats_once_with_think_false_when_empty_or_unparseable(tmp_path, c
     fn, log = _subtopics_fn(tmp_path, core, [first, _Subtopics(["x"])], monkeypatch=monkeypatch)
     out = asyncio.run(fn("t", "d", _cfg()))
     assert [s.task for s in out.subtopics] == ["x"]
-    assert log[0] == {"think": True, "num_predict": 1500, "retry": None} and log[1]["think"] is False and log[1]["retry"] == "empty_subtopics" and len(log) == 2
+    assert log[0]["think"] is True and log[0]["options"]["num_predict"] == 1500 and log[1]["think"] is False and log[1]["retry"] == "empty_subtopics" and len(log) == 2
     assert core._RETRY_REASON.get() is None  # reset after the repeat
 
 
@@ -784,3 +785,18 @@ def test_16b_no_subtopics_sends_an_error_and_raises_instead_of_a_degraded_report
 def test_16b_works_without_a_websocket(tmp_path):
     with pytest.raises(RuntimeError, match="^no_subtopics"):
         _detailed(tmp_path, _Subtopics([]), None)
+
+
+def test_options_keep_the_model_fields_and_only_the_limit_changes(core):
+    llm = SimpleNamespace(num_ctx=32768, temperature=0.3, num_predict=None, top_p=0.9, stop=None)
+    opts = core.ollama_options(llm, 1500)
+    assert opts["num_ctx"] == 32768 and opts["temperature"] == 0.3 and opts["top_p"] == 0.9 and opts["num_predict"] == 1500 and opts["seed"] is None
+    bound = SimpleNamespace(bound=llm, kwargs={})  # a RunnableBinding from with_config(callbacks=...)
+    assert core.ollama_options(bound, 7)["temperature"] == 0.3 and core.ollama_options(bound, 7)["num_predict"] == 7
+    assert set(opts) == set(core._OLLAMA_OPTIONS)
+
+
+def test_a_bare_num_predict_call_kwarg_is_never_used_the_client_rejects_it():
+    src = (ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8")
+    assert 'call_kwargs["num_predict"]' not in src and 'call_kwargs["options"] = ollama_options(' in src
+    assert 'bind(think=_think, **({"num_predict"' not in src
