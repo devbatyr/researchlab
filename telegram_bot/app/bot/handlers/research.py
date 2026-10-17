@@ -11,13 +11,12 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from ...config import Settings
+from ...domain.card import build_card, render_html, render_plain
 from ...domain.models import ProgressSnapshot, ResearchRequest, RunRecord, RunStatus, Stage, generate_run_id
 from ...domain.profiles import get_profile
 from ...services.delivery import (
     clip,
     escape_html,
-    extract_summary,
-    markdown_to_telegram_html,
     split_telegram_message,
     strip_yaml_frontmatter,
 )
@@ -470,26 +469,13 @@ async def execute_research_flow(
             logger.warning(f"Could not edit completion message: {e}")
 
 
-        # Send summary preview formatted as safe Telegram HTML, with fallback to raw markdown without formatting (P30)
-        summary = extract_summary(result.report_content, max_chars=settings.preview_max_chars)
-        raw_chunks = split_telegram_message(summary, max_len=3500)
-        for idx, raw_chunk in enumerate(raw_chunks):
-            html_prefix = "📋 <b>Выжимка отчёта:</b>\n\n" if idx == 0 else ""
-            try:
-                chunk_html = markdown_to_telegram_html(raw_chunk)
-                await bot.send_message(
-                    chat_id=req.chat_id,
-                    text=f"{html_prefix}{chunk_html}",
-                    parse_mode="HTML",
-                )
-            except Exception as e:
-                logger.warning("Could not send preview chunk in HTML: %s. Falling back to raw summary without formatting", e)
-                raw_prefix = "📋 Выжимка отчёта:\n\n" if idx == 0 else ""
-                await bot.send_message(
-                    chat_id=req.chat_id,
-                    text=f"{raw_prefix}{raw_chunk}",
-                    parse_mode=None,
-                )
+        # MP-51: the report card (one message) instead of the paragraph of the Conclusion; HTML, plain text if Telegram refuses it
+        card = build_card(result.report_content)
+        try:
+            await bot.send_message(chat_id=req.chat_id, text=render_html(card), parse_mode="HTML")
+        except Exception as e:
+            logger.warning("Could not send the report card in HTML: %s. Falling back to plain text", e)
+            await bot.send_message(chat_id=req.chat_id, text=render_plain(card), parse_mode=None)
 
 
         # Send Markdown report file with delivery keyboard

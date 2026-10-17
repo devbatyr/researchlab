@@ -185,3 +185,47 @@ Section: RM0090_synthetic > 28 Serial peripheral interface > 28.5 Control regist
 **Не сделано.** Настоящий RM0090 (ждёт владельца). Строка карточки в Telegram (сообщение о результате) не менялась: строка `library:` попадает в шапку отчёта (YAML), как и остальные поля карточки. Пустой `my-docs/library/` и файлы владельца в git не добавлены; `my-docs/test/RM0090_synthetic.pdf` (синтетика В1) остаётся в папке пользователя и попадает в обычные локальные прогоны.
 | 2026-10-17 | рабочий агент (В3) | **MP-62**: библиотека первоисточников (`my-docs/library.yaml`, сопоставление словами темы с префиксом семейства, web → hybrid при наличии файла, добавление к своим документам, `quality.library` и строка `library:`); ядро 0.3.35 (чтение списка файлов прогона), бот 0.6.25, чарт 0.6.25; тесты 1238 / 7 (бот), 61 (ядро); replay E4 `ccu6zpm7` (web → hybrid) и E3 `crq4yzji` (без библиотеки), Tavily 0; helm 81–82. «MP-62: результаты» (§6). |
 | 2026-10-17 | ревьюер | MP-62 ✅ офлайн по diff `3edc311..d2a6743` (ядро 0.3.35, бот 0.6.25; revision 81 `replay` → 82 `off`); тесты 1238 / 7. `my-docs/library.yaml` (шаблоны RM0090 и DPDK ring), файлы вне git; сопоставление — целые слова или префикс ≥ 5 символов; E4 → hybrid сам, документ [1..34], E3 — без библиотеки. Принято: тема «STM32» без серии подключает RM0090 (B6-1) — в карточке это видно, для общих тем допустимо. Строка карточки (B6-2) — в MP-51. Синтетический PDF в `my-docs/test/` (B6-3) удалить сейчас: он попадает в обычные локальные прогоны. Приёмка на настоящих документах — когда их положит владелец. Следующий — MP-51. |
+
+## 7. MP-51: результаты
+
+**Коммит и образы.** Код: `telegram_bot/app/domain/card.py` (новый: разбор шапки и разделов отчёта, ярусы по доменам профиля, рендер HTML и plain text), `bot/handlers/research.py` (карточка вместо абзаца Conclusion; при отказе HTML — plain text), тесты `test_card.py` и фикстуры `telegram_bot/tests/fixtures/cards/` (шесть отчётов серии Б5). Удалён `my-docs/test/RM0090_synthetic.pdf` (B6-3). Бот `localhost:5000/researchlab/telegram-bot:0.6.26` (digest `sha256:198ec11b…`). Ядро и чарт: ядро `0.3.35` без изменений, чарт `0.6.26`. Хэш коммита — в журнале.
+
+**Helm.** Ревизия 83 (только бот, `searchCache` не передавался: `off` сохранён). Printenv: `SEARCH_CACHE=off` в обоих подах.
+
+**Тесты.** Бот: 1260 passed, 7 skipped; ruff и mypy (`app/domain`, `app/services`) чисты. Карточка: шесть отчётов серии Б5 (`g3hwfk5o`, `qngisr7f`, `q5uwx3df`, `v3jh2zok`, `d3noddvc`, `uerx2pah`) — длина ≤ 3500, все поля на месте; отчёт без разделов; пустой Conclusion; экранирование; plain text; строка библиотеки; судья; устаревшие; Not stated не больше пяти.
+
+**Длины карточек** (HTML / plain text, та же сборка в поде бота 0.6.26, только чтение сохранённых отчётов):
+| run | HTML | plain |
+|---|---|---|
+| g3hwfk5o (E1) | 1248 | 1182 |
+| qngisr7f (E2) | 1121 | 1074 |
+| q5uwx3df (E3) | 1131 | 1072 |
+| v3jh2zok (E4) | 790 | 748 |
+| d3noddvc (E5) | 1090 | 1041 |
+| uerx2pah (E6) | 1086 | 1039 |
+
+**Карточка целиком** (`g3hwfk5o`, HTML как ушла бы в чат):
+```
+<b>📋 Карточка отчёта</b>
+📌 DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
+🎯 systems · ⏱ 2 мин 41 с
+
+<b>Выводы</b>
+1. The DPDK rte_ring is a sophisticated lockless data structure that optimizes for high-concurrency environments by providing multiple synchronization modes (SP, MP, SC, MC) and specialized sync behaviors (RTS, HTS)
+2. Its architecture relies on 32-bit masked indexing to handle overflows and utilizes atomic operations (including 64-bit CAS) and memory fences (Acquire/Release) to ensure FIFO integrity and thread safety
+3. By utilizing cache-line alignment, it mitigates false sharing, which is critical for maintaining performance on multi-socket systems
+4. The inclusion of a &quot;start/finish&quot; API for HTS modes further enables advanced features like MT-safe peeking, making it a highly flexible primitive for data plane development
+
+<b>Not in sources</b>: —
+<b>Not stated</b>
+• The exact memory footprint in bytes for the rte_ring structure (excluding the object table) is not stated
+<b>Покрытие аспектов</b>: covered / partial / not: 2 / 0 / 0
+<b>Источники</b> (процитированные) primary / secondary / community: 4 / 1 / 6
+<b>Слабые</b>: [14]
+<b>Судья</b>: —
+```
+
+**Проверка в кластере.** Отправка карточки в тестовый чат не выполнялась: в проекте нет пути для отправки карточки существующего прогона, бот шлёт только владельцу и пользователям через Telegram-сессию. Проверено только сборкой в поде (выше).
+
+**Не сделано.** Отправка в тестовый чат (нет пути). Карточка не проверена в живом Telegram: разметка принята тестами, не Telegram.
+| 2026-10-17 | рабочий агент (В4) | **MP-51**: карточка отчёта (одно сообщение вместо абзаца Conclusion: выводы, Not in sources, Not stated, покрытие, ярусы, устаревшие и слабые, судья, Library, длительность; HTML и plain text); B6-3 (синтетический PDF удалён); бот 0.6.26, чарт 0.6.26; тесты 1260 / 7; helm 83 (бот), SEARCH_CACHE off; длины карточек 790–1248 символов. «MP-51: результаты» (§7). |
