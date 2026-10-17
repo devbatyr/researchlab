@@ -2104,5 +2104,17 @@ apply(sc_path, "patch_23d_scraper_raw_fallback",
 from ..researchlab_raw import wrap_raw_fallback  # 2.1-g: Tavily raw_content when the scraper returns nothing
 Scraper.extract_data_from_url = wrap_raw_fallback(Scraper.extract_data_from_url)""", add_marker=False)
 
+# 24. A1: ceiling of the context of construct_subtopics (SUBTOPICS_CONTEXT_CHARS, default 40000, 0 = none): whole chunks, weak types last.
+#     The SEARCH_CACHE key of the subtopics (sha1 of the task) does not depend on the data, so recordings replay as before.
+apply(llm_path, "patch_24_subtopics_context_cap",
+      """        _payload = {
+            "task": task,
+            "data": data,""",
+      """        from ..researchlab_context import cap_subtopics_context as _cap_subtopics_context
+        data = _cap_subtopics_context(data)
+        _payload = {
+            "task": task,
+            "data": data,""")
+
 print("All patches successfully processed.")
 

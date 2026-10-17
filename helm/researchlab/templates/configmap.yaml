@@ -45,6 +45,7 @@ data:
   MAX_SEARCH_RESULTS_PER_QUERY: {{ .Values.config.maxSearchResultsPerQuery | default "5" | quote }}
   PDF_TIMEOUT_S: {{ .Values.config.pdfTimeoutS | default "25" | quote }}
   SEARCH_CACHE: {{ .Values.config.searchCache | default "off" | quote }}
+  SUBTOPICS_CONTEXT_CHARS: {{ .Values.config.subtopicsContextChars | default "0" | quote }}
   DETAILED_SUBTOPIC_CONTEXT_CHARS: {{ .Values.config.detailedSubtopicContextChars | default "0" | quote }}
   TAVILY_RAW_FALLBACK: {{ .Values.config.tavilyRawFallback | default "off" | quote }}
   MAX_CHUNKS_PER_SOURCE: {{ .Values.config.maxChunksPerSource | default "4" | quote }}

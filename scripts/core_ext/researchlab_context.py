@@ -120,6 +120,51 @@ def junk_reason(title: str, text: str) -> Optional[str]:
     return None
 
 
+_SUBTOPICS_CAP: dict[str, int] = {}
+
+
+def take_subtopics_cap() -> dict[str, int]:
+    """The before / after / cap of the last construct_subtopics call since the previous build ({} if none)."""
+    out = dict(_SUBTOPICS_CAP)
+    _SUBTOPICS_CAP.clear()
+    return out
+
+
+def cap_subtopics_context(data: Any, cap: Optional[int] = None) -> Any:
+    """A1: the context of the construct_subtopics call is at most SUBTOPICS_CONTEXT_CHARS (default 40000; 0 = no ceiling). Whole chunks only
+    (the text is cut at a chunk border, never inside a chunk); chunks of weak types (mailing-list, article) go behind the rest, so they are
+    the first to be cut; the order of the other chunks is kept. A text without source headers is cut at the last line border."""
+    if cap is None:
+        try:
+            cap = int(os.environ.get("SUBTOPICS_CONTEXT_CHARS", 40000))
+        except ValueError:
+            cap = 40000
+    if not isinstance(data, str) or cap <= 0 or len(data) <= cap:
+        return data
+    preamble, chunks = parse_chunks(data)
+    if chunks:
+        def weak(c: dict[str, Any]) -> bool:
+            url = c["url"]
+            if not _is_web(url):
+                return False
+            return bool(_LWN_ARTICLE.match(url)) or source_type(url, _title_of(c["body"]), c["body"]) in WEAK_TYPES
+
+        ordered = [c for c in chunks if not weak(c)] + [c for c in chunks if weak(c)]
+        parts, used = [], len(preamble) + 1 if preamble else 0
+        for c in ordered:
+            piece = f"Source: {c['url']}\n{c['body']}\n"
+            if parts and used + len(piece) > cap:
+                break
+            parts.append(piece)
+            used += len(piece)
+        text = ("\n".join([preamble] if preamble else []) + "\n" + "\n".join(parts)).strip("\n") + "\n"
+    else:
+        cut = data.rfind("\n", 0, cap)
+        text = data[:cut if cut > 0 else cap]
+    _SUBTOPICS_CAP.update({"before": len(data), "after": len(text), "cap": cap})
+    return text
+
+
 def budget_for(kind: str, budget_chars: int, subtopic_cap: int = 0) -> int:
     """2.1-d: the context of a detailed-report subtopic gets its own, lower ceiling (DETAILED_SUBTOPIC_CONTEXT_CHARS; 0 = none);
     the introduction, the conclusion and the other kinds keep the common budget."""
@@ -383,6 +428,7 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
         "chunks_hard_cut": cuts["hard_cut"], "blocks_split": cuts["blocks_split"],
         "chunk_cuts": cuts["cuts"], "cuts_inside_sentence": cuts["cuts_inside_sentence"],
         "cuts_inside_sentence_share": round(cuts["cuts_inside_sentence"] / cuts["cuts"], 3) if cuts["cuts"] else 0.0,
+        "subtopics_context_chars": take_subtopics_cap() or None,
         "raw_fallback": take_fallbacks(),  # since the previous build in this process
         "duplicate_paragraph_chars": cut_par_chars,
     }
