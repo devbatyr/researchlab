@@ -1550,7 +1550,7 @@ LSN как «combination of a timeline ID and a sequence number» (1). Верн�
 
 ## 26. 2.2: две правки распознавания источников (ядро 0.3.24)
 
-Коммит `c638596`. Ядро `localhost:5000/researchlab/gpt-researcher:0.3.24` (sha256:ddcbd88b…), в registry, **не развёрнуто** (`values.yaml`, docs — 0.3.24; в кластере 0.3.23). Tavily, Ollama, бот не затрагивались; `source_meta` (копия модуля бота) не менялся — правила в `researchlab_context.py`. Тесты 1076 passed, 4 skipped (было 1047); ruff и mypy чисты.
+Коммит `c638596` (правки `researchlab_context.py` попали в коммит ревьюера `4927283`, сделанный `git add -A` в общем рабочем дереве). Ядро `localhost:5000/researchlab/gpt-researcher:0.3.24` (sha256:ddcbd88b…), в registry, **не развёрнуто** (`values.yaml`, docs — 0.3.24; в кластере 0.3.23). Tavily, Ollama, бот не затрагивались; `source_meta` (копия модуля бота) не менялся — правила в `researchlab_context.py`. Тесты 1076 passed, 4 skipped (было 1047); ruff и mypy чисты.
 
 **Правка 1. Диагностика.** В записях `evoamwqq` и `5g3zubbl` (`search.json`, результат Tavily с `raw_content`) документ `https://cdrdv2-public.intel.com/777314/dpdk-programmers-guide.pdf` начинается словами
 «Programmer’s Guide Release 2.0.0 April 24, 2015 CONTENTS 1 Introduction 1 1.1 Documentation Roadmap …»; в чанках контекста тот же номер стоит в колонтитуле каждой страницы («Programmer’s Guide, Release 2.0.0», стр. 11 и далее). Чанк «5.3.2 Water Marking»
@@ -1561,21 +1561,21 @@ LSN как «combination of a timeline ID and a sequence number» (1). Верн�
 **Правка 2. Архивы рассылок.** Уже были (`source_meta`): `lore.kernel.org`, `lkml.org`, `marc.info`, `spinics.net`, `narkive.com`, `mail-archive.com`, `mailman.nginx.org`, `lkml.indiana.edu`, префиксы `lists.` / `mails.` / `mailman.` / `mailing.` / `ml.`, путь `/pipermail/`, `/hypermail/`, заголовок `[PATCH` / `[dpdk-dev`. Не было: `postgresql.org/message-id/…` и `/list/…`. Добавлено в сборщик ядра: пути `/message-id/`, `/msgid/`, `/mailman/listinfo/`, `/archives/<list>/` и хосты `archives.postgresql.org`, `groups.google.com`, `public-inbox.org`, `inbox.sourceware.org`, `lkml.iu.edu`, `yhbt.net`, `lists.freebsd.org`, `mail.python.org`; тип `mailing-list` (заметка «proposal, may not be merged», слабый, последним в бюджете).
 URL ветки E3 в записи `c2zxaw5a`: `https://www.postgresql.org/message-id/142418c4-5db1-4221-a0a4-cd8aa9a17e83%40postgrespro.ru` (источник `[7]`, был `Type: other`).
 
-**Сравнение** (`scripts/context_replay_eval.py`, старый код = `c638596~1` против нового, на контексте прогона из `trace.json` с профилем прогона; записи поиска не содержат чанков после эмбеддинг-фильтра (нужна Ollama), поэтому вход — чанки, дошедшие до писателя на 0.3.23; то, что отрезал прежний сборщик, во входе отсутствует):
+**Сравнение** (`scripts/context_replay_eval.py`, старый код = `cff2999` (ядро 0.3.23) против нового, на контексте прогона из `trace.json` с профилем прогона; записи поиска не содержат чанков после эмбеддинг-фильтра (нужна Ollama), поэтому вход — чанки, дошедшие до писателя на 0.3.23; то, что отрезал прежний сборщик, во входе отсутствует):
 
 | прогон | чанков / URL старый | чанков / URL новый | old_versions: старый → новый | weak в контексте (позиция): старый → новый | что изменилось по URL |
 |---|---|---|---|---|---|
-| evoamwqq | 14 / 14 | 14 / 14 | 1 → 1 | 1 (last) → 1 (last) | — |
-| 5g3zubbl | 17 / 17 | 17 / 17 | 1 → 1 | 1 (last) → 1 (last) | — |
+| evoamwqq | 15 / 15 | 14 / 14 | 0 → 1 | 1 (last) → 1 (last) | -https://cdrdv2-public.intel.com/777314/dpdk-programmers-guide.pdf  (was community/other/-) |
+| 5g3zubbl | 18 / 18 | 17 / 17 | 0 → 1 | 1 (last) → 1 (last) | -https://cdrdv2-public.intel.com/777314/dpdk-programmers-guide.pdf  (was community/other/-) |
 | 65dsz2qs | 19 / 19 | 19 / 19 | 0 → 0 | 1 (last) → 1 (last) | — |
 | ycppvjmw | 20 / 20 | 20 / 20 | 0 → 0 | 0 (-) → 0 (-) | — |
-| c2zxaw5a | 21 / 21 | 21 / 21 | 0 → 0 | 1 (last) → 1 (last) | — |
-| u7zrqf6a | 21 / 21 | 21 / 21 | 0 → 0 | 1 (last) → 1 (last) | — |
+| c2zxaw5a | 21 / 21 | 21 / 21 | 0 → 0 | 0 (-) → 1 (last) | ~https://www.postgresql.org/message-id/142418c4-5db1-4221-a0a4-cd8aa9a17e83%40postgrespro.ru  other/- -> mailing-list/- |
+| u7zrqf6a | 21 / 21 | 21 / 21 | 0 → 0 | 0 (-) → 1 (last) | ~https://www.postgresql.org/message-id/142418c4-5db1-4221-a0a4-cd8aa9a17e83%40postgrespro.ru  other/- -> mailing-list/- |
 | alki3k6o | 15 / 15 | 15 / 15 | 0 → 0 | 0 (-) → 0 (-) | — |
 | 5m67xdv3 | 16 / 16 | 16 / 16 | 0 → 0 | 0 (-) → 0 (-) | — |
 | 7xbal2ex | 21 / 14 | 21 / 14 | 0 → 0 | 0 (-) → 0 (-) | — |
-| wquvrqbq | 18 / 18 | 18 / 18 | 0 → 0 | 1 (last) → 1 (last) | — |
-| 7jvrz5fb | 21 / 21 | 21 / 21 | 0 → 0 | 1 (last) → 1 (last) | — |
+| wquvrqbq | 18 / 18 | 18 / 18 | 0 → 0 | 0 (-) → 1 (last) | ~https://infocenter.nokia.com/public/7750SR225R1A/topic/com.nokia.RADIUS_Attributes_Reference_Guide/lsn_accounting.html  other/- -> other/22.5; ~https://www.postgresql.org/message-id/CABPTF7XBgnOGQDno-kOx1_wZ=7iqQaR7h7RdRPgXhKURf3wbLw@mail.gmail.com  other/- -> mailing-list/- |
+| 7jvrz5fb | 21 / 21 | 21 / 21 | 0 → 0 | 0 (-) → 1 (last) | ~https://www.postgresql.org/message-id/CABPTF7XBgnOGQDno-kOx1_wZ=7iqQaR7h7RdRPgXhKURf3wbLw@mail.gmail.com  other/- -> mailing-list/- |
 
 - E1: «Water Mark» в контексте — старый да, новый нет (`evoamwqq`, `5g3zubbl`); текст PDF Intel (`cdrdv2-public.intel.com`) — старый да, новый нет; страница в `old_versions` (версия 2.0.0, `kept_url = null`), чанков 15 → 14 и 18 → 17.
 - E3: ветка `pgsql-hackers` — тип `other` → `mailing-list`; weak в контексте 0 → 1 (последним). То же в E6 (`wquvrqbq`, `7jvrz5fb`: ветка `postgresql.org/message-id/CABPTF7…@mail.gmail.com`).
