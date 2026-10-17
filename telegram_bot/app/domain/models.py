@@ -5,6 +5,7 @@ from datetime import datetime
 from enum import Enum, IntEnum
 from typing import Any, Dict, List, Optional, Tuple
 
+from .coverage import parse_topic_aspects
 from .topic_aspects import hardware_pinned, parse_aspects
 
 
@@ -77,6 +78,7 @@ class ResearchRequest:
     report_source: str = "web"
     run_id: Optional[str] = None
     search_replay: Optional[str] = None  # SEARCH_CACHE=replay: the run id of the recording to replay (development tool)
+    aspects: List[str] = field(default_factory=list)  # MP-31: aspects of the topic (the runner fills them; empty = parsed from the query)
 
     def to_gptr_payload(self, profile: Dict[str, Any], language: str) -> Dict[str, Any]:
         headers: Dict[str, Any] = {
@@ -96,6 +98,9 @@ class ResearchRequest:
         }
         if self.search_replay:
             headers["search_replay"] = self.search_replay
+        topic_aspects = self.aspects or parse_topic_aspects(self.query)
+        if len(topic_aspects) >= 2:
+            headers["aspects"] = list(topic_aspects)  # MP-31: the writer gets the list and the `## Coverage` rule
         # MP-13: aspects of a `<component>: a, b and c` topic go first as queries of their own (all profiles);
         # Rule C6: the hardware profile adds one short pinned query: the component tokens and `reference manual`
         aspects = parse_aspects(self.query)

@@ -2116,5 +2116,45 @@ apply(llm_path, "patch_24_subtopics_context_cap",
             "task": task,
             "data": data,""")
 
+# 25. MP-31: the writer gets the aspects of the topic (headers.aspects) and writes a `## Coverage` table before `## Conclusion`; the aspects go
+#     to trace.json (content.aspects). A detailed report puts the table at the start of its conclusion call (the handler carries the aspects).
+apply(rg_path, "patch_25a_coverage_rule_report",
+      '''    _checklist = _researchlab_checklist(report_type)
+    if _checklist:
+        content = f"{content}\\n\\n{_checklist}"''',
+      '''    _checklist = _researchlab_checklist(report_type)
+    if _checklist:
+        content = f"{content}\\n\\n{_checklist}"
+    if report_type == "research_report":
+        from ..researchlab_context import coverage_rule as _coverage_rule
+        _cov = _coverage_rule(headers.get("aspects") if isinstance(headers, dict) else None)
+        if _cov:
+            content = f"{content}\\n\\n{_cov}"''')
+apply(rg_path, "patch_25b_coverage_rule_conclusion_var",
+      '''    try:
+        conclusion = await create_chat_completion(''',
+      '''    from ..researchlab_context import coverage_rule as _coverage_rule
+    _cov = _coverage_rule(getattr(websocket, "_researchlab_aspects", None), conclusion=True)
+    try:
+        conclusion = await create_chat_completion(''')
+apply(rg_path, "patch_25c_coverage_rule_conclusion_prompt",
+      '''                                                                       report_content=context,
+                                                                       language=config.language)},''',
+      '''                                                                       report_content=context,
+                                                                       language=config.language) + (("\\n\\n" + _cov) if _cov else "")},''',
+      add_marker=False)
+apply(su_path, "patch_25d_aspects_branch", "        elif 'llm_calls' in data:\n",
+      "        elif 'aspects' in data:\n"
+      "            log_data['content']['aspects'] = data['aspects']\n"
+      "        elif 'llm_calls' in data:\n", add_marker=False)
+apply(wm_path, "patch_25e_aspects_to_handler",
+      '''    await start_run(headers, task, websocket)  # SEARCH_CACHE: choose the recording (record / replay) for this run
+''',
+      '''    await start_run(headers, task, websocket)  # SEARCH_CACHE: choose the recording (record / replay) for this run
+    logs_handler._researchlab_aspects = headers.get("aspects") if isinstance(headers, dict) else None  # MP-31
+    if logs_handler._researchlab_aspects:
+        await logs_handler.send_json({"aspects": logs_handler._researchlab_aspects})
+''')
+
 print("All patches successfully processed.")
 

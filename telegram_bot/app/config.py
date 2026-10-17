@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     judge_think: bool = False
     judge_timeout_s: float = 180.0
 
+    # MP-31: ask a model for aspects when the topic text gives fewer than 2
+    aspects_model_enabled: bool = True
+
     # Paths
     outputs_dir: str = "/app/outputs"
     my_docs_dir: str = "/app/my-docs"

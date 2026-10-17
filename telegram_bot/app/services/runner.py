@@ -9,6 +9,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
 from ..domain.context_analysis import analyze_contexts, quality_context
+from ..domain.coverage import check_coverage, parse_topic_aspects, strip_coverage
 from ..domain.grounding import (
     analyze_citations,
     annotate_report_with_grounding,
@@ -22,6 +23,7 @@ from ..domain.grounding import (
 from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunStatus, Stage, generate_run_id
 from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
+from .aspects import resolve_aspects
 from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
 from .judge import judge_banner_line, judge_report
 from .progress import apply_event
@@ -90,6 +92,10 @@ def format_yaml_metadata(
     ])
     return "\n".join(lines)
 
+
+
+def _add_reason(quality: Dict[str, Any], reason: str) -> None:
+    quality.setdefault("degraded_reasons", []).append(reason)
 
 
 class ResearchRunner:
@@ -164,6 +170,17 @@ class ResearchRunner:
             if on_queue_update:
                 await on_queue_update(pos)
 
+        # MP-31: aspects of the topic (parsed from the text; a model is asked only for fewer than 2)
+        if not req.aspects:
+            try:
+                if self.settings.aspects_model_enabled:
+                    req.aspects = await resolve_aspects(req.query, self.settings.ollama_base_url, self.settings.fast_llm_model, self.settings.smart_llm_model)
+                else:
+                    req.aspects = parse_topic_aspects(req.query)
+            except Exception as e:
+                logger.warning(f"Could not resolve aspects: {type(e).__name__}: {e}")
+        if len(req.aspects) < 2:  # one aspect is no list: no coverage table is asked for or checked
+            req.aspects = []
         payload = req.to_gptr_payload(profile=profile, language=lang)
 
         try:
@@ -285,8 +302,13 @@ class ResearchRunner:
                 is_truncated, trunc_reasons = check_report_truncated(report_md_content)
                 run_status = RunStatus.DEGRADED if is_truncated else RunStatus.COMPLETED
 
+                # MP-31: the `## Coverage` table must list every aspect; missing ones are appended (the table is not read by the fact check)
+                coverage_info: Dict[str, Any] = {}
+                if req.aspects:
+                    report_md_content, coverage_info = check_coverage(report_md_content, req.aspects)
+
                 # Grounding verification and inline annotations (R1-R3, R7, E4, G5)
-                grounding_res = verify_grounding(report_md_content, context_chunks, source_map)
+                grounding_res = verify_grounding(strip_coverage(report_md_content), context_chunks, source_map)
                 if (grounding_res.ungrounded_facts or grounding_res.grounded_elsewhere or grounding_res.uncited_numbers
                         or grounding_res.code_ungrounded or is_truncated):
                     report_md_content = annotate_report_with_grounding(
@@ -354,10 +376,19 @@ class ResearchRunner:
                     report_md_content = add_sources_banner(report_md_content, banner_line)
                     quality_dict.update(v2)
                     if source_map and v2["citations_per_1k"] == 0:
-                        quality_dict["degraded_reasons"] = ["no_citations"]
+                        _add_reason(quality_dict, "no_citations")
                         run_status = RunStatus.DEGRADED
                 except Exception as e:
                     logger.warning(f"Could not compute quality v2: {e}")
+
+                # MP-31: aspects, coverage_pct, the rows the validator added; no section = degraded (not failed)
+                if req.aspects:
+                    quality_dict["aspects"] = list(req.aspects)
+                    quality_dict["coverage_pct"] = coverage_info.get("coverage_pct")
+                    quality_dict["coverage"] = {k: coverage_info.get(k) for k in ("has_section", "position", "matched", "added", "extra", "unknown_status")}
+                    if not coverage_info.get("has_section"):
+                        _add_reason(quality_dict, "no_coverage")
+                        run_status = RunStatus.DEGRADED
 
                 # MP-41: claim judge, an experiment behind JUDGE_ENABLED (off by default); never changes the text of the report, never fails the run
                 if self.settings.judge_enabled and source_map:

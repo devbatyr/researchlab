@@ -179,6 +179,24 @@ def cap_subtopics_context(data: Any, cap: Optional[int] = None) -> Any:
     return text
 
 
+def coverage_rule(aspects: Any, conclusion: bool = False) -> str:
+    """MP-31: the rule that makes the writer put a `## Coverage` table before `## Conclusion` ('' without a list of at least two aspects).
+    conclusion=True: the text for the conclusion call of a detailed report, whose answer starts with the table and then the conclusion."""
+    if not isinstance(aspects, (list, tuple)) or len([a for a in aspects if isinstance(a, str) and a.strip()]) < 2:
+        return ""
+    listing = "\n".join(f"{i}. {a.strip()}" for i, a in enumerate([a for a in aspects if isinstance(a, str) and a.strip()], 1))
+    where = ('Start your answer with a section "## Coverage" and write the section "## Conclusion" after it.' if conclusion
+             else 'Before the section "## Conclusion" write a section "## Coverage".')
+    return (
+        f"Coverage of the topic. {where} The Coverage section is a Markdown table with the columns Aspect | Status | Sources, "
+        "one row for each of these aspects, each exactly once, in this order:\n"
+        f"{listing}\n"
+        "Status is one of: covered (the sources answer the aspect), partial (they answer a part of it), not in sources (they do not). "
+        "Sources lists the [n] numbers of the sources that answer it, or a dash for not in sources. "
+        "Judge only by the sources and the report text above; add no facts in this table."
+    )
+
+
 def is_mail_archive(url: str) -> bool:
     """A page of a mailing-list archive (2.2): the hosts and paths source_meta does not cover."""
     parsed = urlparse(url if "://" in url else "//" + url)
