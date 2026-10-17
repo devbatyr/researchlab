@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     judge_think: bool = False
     judge_timeout_s: float = 180.0
 
+    # MP-30: the core writes a fact sheet before the report (the bot expects it when this is on)
+    fact_sheet_enabled: bool = True
+
     # MP-31: ask a model for aspects when the topic text gives fewer than 2
     aspects_model_enabled: bool = True
 

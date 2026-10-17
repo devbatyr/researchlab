@@ -9,7 +9,15 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
 from ..domain.context_analysis import analyze_contexts, quality_context
-from ..domain.coverage import check_coverage, parse_topic_aspects, strip_coverage
+from ..domain.coverage import (
+    apply_fact_status,
+    check_coverage,
+    move_coverage_before_conclusion,
+    parse_topic_aspects,
+    pct_from_statuses,
+    strip_coverage,
+)
+from ..domain.facts import all_facts, collect_sheets, facts_json, llm_seconds, summarize
 from ..domain.grounding import (
     analyze_citations,
     annotate_report_with_grounding,
@@ -304,8 +312,16 @@ class ResearchRunner:
 
                 # MP-31: the `## Coverage` table must list every aspect; missing ones are appended (the table is not read by the fact check)
                 coverage_info: Dict[str, Any] = {}
+                sheets = collect_sheets(trace_data)
                 if req.aspects:
+                    report_md_content, coverage_move = move_coverage_before_conclusion(report_md_content)  # R-4.1
                     report_md_content, coverage_info = check_coverage(report_md_content, req.aspects)
+                    coverage_info["position_before"], coverage_info["position_after"] = coverage_move["before"], coverage_move["after"]
+                    coverage_info["overridden"] = []
+                    if sheets and all_facts(sheets) and coverage_info.get("has_section"):  # MP-30: the status comes from the sheet, not from the model
+                        report_md_content, coverage_info["overridden"], final = apply_fact_status(report_md_content, req.aspects, all_facts(sheets))
+                        coverage_info["matched"] = {**coverage_info.get("matched", {}), **final}
+                        coverage_info["coverage_pct"] = pct_from_statuses(coverage_info["matched"], len(req.aspects))
 
                 # Grounding verification and inline annotations (R1-R3, R7, E4, G5)
                 grounding_res = verify_grounding(strip_coverage(report_md_content), context_chunks, source_map)
@@ -385,9 +401,25 @@ class ResearchRunner:
                 if req.aspects:
                     quality_dict["aspects"] = list(req.aspects)
                     quality_dict["coverage_pct"] = coverage_info.get("coverage_pct")
-                    quality_dict["coverage"] = {k: coverage_info.get(k) for k in ("has_section", "position", "matched", "added", "extra", "unknown_status")}
+                    quality_dict["coverage"] = {k: coverage_info.get(k) for k in ("has_section", "position", "position_before", "position_after", "matched",
+                                                                                  "added", "extra", "unknown_status", "overridden")}
                     if not coverage_info.get("has_section"):
                         _add_reason(quality_dict, "no_coverage")
+                        run_status = RunStatus.DEGRADED
+
+                # MP-30: fact sheets of the core (facts.json next to report.md); a sheet that failed or came back empty = no_fact_sheet (degraded)
+                if self.settings.fact_sheet_enabled:
+                    fs = summarize(sheets, True)
+                    fs["fact_sheet"]["seconds"] = llm_seconds(trace_data, "fact_sheet") or fs["fact_sheet"]["seconds"]
+                    quality_dict.update(fs)
+                    if sheets and report_md_path:
+                        facts_path = os.path.join(os.path.dirname(report_md_path), "facts.json")
+                        try:
+                            await asyncio.to_thread(lambda: open(facts_path, "w", encoding="utf-8").write(json.dumps(facts_json(run_id, sheets), ensure_ascii=False, indent=1)))
+                        except Exception as e:
+                            logger.warning(f"Could not write facts.json: {e}")
+                    if not sheets or fs["fact_sheet"]["failed"]:
+                        _add_reason(quality_dict, "no_fact_sheet")
                         run_status = RunStatus.DEGRADED
 
                 # MP-41: claim judge, an experiment behind JUDGE_ENABLED (off by default); never changes the text of the report, never fails the run

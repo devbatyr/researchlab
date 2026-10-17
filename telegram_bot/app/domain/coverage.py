@@ -188,3 +188,70 @@ def check_coverage(report: str, aspects: List[str]) -> Tuple[str, Dict[str, Any]
     score = sum(1.0 if s == "covered" else 0.5 if s == "partial" else 0.0 for s in info["matched"].values())
     info["coverage_pct"] = round(100 * score / len(aspects), 1)
     return report, info
+
+
+def move_coverage_before_conclusion(report: str) -> Tuple[str, Dict[str, Any]]:
+    """R-4.1: a `## Coverage` section that stands after `## Conclusion` is moved to stand right before it (the text of the section is kept).
+    Returns (report, {before, after, moved}); position is before_conclusion / after_conclusion / no_conclusion / no_section."""
+    span = find_section(report)
+    concl = _CONCLUSION.search(report)
+    if span is None:
+        return report, {"before": "no_section", "after": "no_section", "moved": False}
+    pos = "no_conclusion" if concl is None else ("before_conclusion" if span[0] < concl.start() else "after_conclusion")
+    if pos != "after_conclusion" or concl is None:
+        return report, {"before": pos, "after": pos, "moved": False}
+    section = report[span[0]:span[1]].rstrip("\n") + "\n\n"
+    rest = report[:span[0]] + report[span[1]:]
+    c2 = _CONCLUSION.search(rest)
+    assert c2 is not None
+    rest = rest.rstrip("\n") + "\n" if not rest.endswith("\n") else rest
+    moved = rest[:c2.start()] + section + rest[c2.start():]
+    return moved, {"before": pos, "after": "before_conclusion", "moved": True}
+
+
+def status_from_count(n: int) -> str:
+    """MP-30: the status the bot gives an aspect by the fact sheet: >= 2 facts covered, 1 partial, none not in sources."""
+    return "covered" if n >= 2 else "partial" if n == 1 else "not in sources"
+
+
+def apply_fact_status(report: str, aspects: List[str], facts: List[Dict[str, Any]]) -> Tuple[str, List[Dict[str, str]], Dict[str, str]]:
+    """Rewrites the Status column of the Coverage table by the facts of the sheet (an aspect's facts are those whose `aspect` matches it by words).
+    Returns (report, overridden [{aspect, model, sheet}], final statuses by aspect). Without a section or a table nothing changes."""
+    span = find_section(report)
+    final: Dict[str, str] = {}
+    if span is None:
+        return report, [], final
+    section = report[span[0]:span[1]]
+    rows = _rows(section)
+    lines = section.split("\n")
+    overridden: List[Dict[str, str]] = []
+    used_r = set()
+    for a in aspects:
+        n = sum(1 for f in facts if _match_score(a, str(f.get("aspect", ""))) > 0)
+        want = status_from_count(n)
+        best = None
+        for ri, (_, cells) in enumerate(rows):
+            sc = _match_score(a, cells[0] if cells else "")
+            if sc > 0 and ri not in used_r and (best is None or sc > best[0]):
+                best = (sc, ri)
+        final[a] = want
+        if best is None:
+            continue
+        used_r.add(best[1])
+        li, cells = rows[best[1]]
+        cur = _status(cells[1] if len(cells) > 1 else "")
+        if cur != want:
+            overridden.append({"aspect": a, "model": cur, "sheet": want})
+            new_cells = list(cells) + [""] * (3 - len(cells))
+            new_cells[1] = want
+            lines[li] = "| " + " | ".join(new_cells) + " |"
+    if not overridden:
+        return report, [], final
+    return report[:span[0]] + "\n".join(lines) + report[span[1]:], overridden, final
+
+
+def pct_from_statuses(statuses: Dict[str, str], n_aspects: int) -> Optional[float]:
+    if not n_aspects:
+        return None
+    score = sum(1.0 if s == "covered" else 0.5 if s == "partial" else 0.0 for s in statuses.values())
+    return round(100 * score / n_aspects, 1)
