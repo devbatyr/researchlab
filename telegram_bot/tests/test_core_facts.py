@@ -1,4 +1,4 @@
-"""MP-30 (core 0.3.26): the fact sheet - verification of quotes, the writer block and its fitting, the call, patch 26."""
+"""MP-30 (core 0.3.27): the fact sheet - verification of quotes, the writer block and its fitting, the call, patch 26."""
 
 from __future__ import annotations
 
@@ -52,13 +52,14 @@ def test_quote_must_be_from_the_cited_source_not_from_another():
     assert kept == [] and dropped == {"no_quote_match": 1}
 
 
-def test_at_most_max_facts_stay_and_the_quote_is_cut_to_200_characters():
+def test_at_most_max_facts_stay_and_claim_and_quote_are_cut():
     src = {1: "word " * 200}
     raw = [fact(1, "word " * 3) for _ in range(5)]
     kept, dropped = rf.verify_facts(raw, src, 3)
     assert len(kept) == 3 and dropped == {"over_limit": 2}
     long_quote = ("word " * 60).strip()
-    assert len(rf.verify_facts([fact(1, long_quote)], src)[0][0]["quote"]) <= 200
+    assert len(rf.verify_facts([fact(1, long_quote)], src)[0][0]["quote"]) <= 150
+    assert len(rf.verify_facts([fact(1, "word " * 3, claim="c" * 400)], src)[0][0]["claim"]) <= 120
 
 
 def test_parse_facts_accepts_an_object_a_list_and_noise():
@@ -74,7 +75,7 @@ def _facts(n):
 
 def test_block_has_the_rule_and_every_fact_with_its_number_value_and_quote():
     block, info = rf.writer_block(_facts(3), 100000)
-    assert block.startswith("FACT SHEET.") and "values only from the sheet" in block and "[n]" in block
+    assert block.startswith("FACT SHEET.") and "Prefer values from the fact sheet" in block and "never from memory" in block and "values only" not in block and "[n]" in block
     assert block.count("\n- [1] a: claim number") == 3 and "= 2 MHz" in block and '| "' in block
     assert info == {"facts": 3, "shown": 3, "quotes": True, "block_chars": len(block)}
 
@@ -130,7 +131,46 @@ def test_flag_default_true_and_limits(monkeypatch):
     monkeypatch.setenv("FACT_SHEET_MAX", "500")
     assert rf.max_facts() == 80
     monkeypatch.setenv("FACT_SHEET_MAX", "bogus")
-    assert rf.max_facts() == 60
+    assert rf.max_facts() == 40
+    monkeypatch.delenv("FACT_SHEET_MAX", raising=False)
+    assert rf.max_facts() == 40
+
+
+def test_report_types_flag(monkeypatch):
+    monkeypatch.delenv("FACT_SHEET_ENABLED", raising=False)
+    monkeypatch.delenv("FACT_SHEET_REPORT_TYPES", raising=False)
+    assert rf.enabled("research_report") and rf.enabled("detailed_report") and not rf.enabled("outline_report")
+    monkeypatch.setenv("FACT_SHEET_REPORT_TYPES", "research_report")
+    assert rf.enabled("research_report") and not rf.enabled("detailed_report")
+    monkeypatch.setenv("FACT_SHEET_ENABLED", "false")
+    assert not rf.enabled("research_report")
+
+
+def _const(text):
+    async def chat(messages, model, provider):
+        return text
+    return chat
+
+
+def test_truncated_answer_keeps_the_complete_objects_and_says_so():
+    f1, f2 = json.dumps(fact(1)), json.dumps(fact(2, "Mode 3 means CPOL=1"))
+    cut = '{"facts": [' + f1 + ", " + f2 + ', {"aspect": "reg", "claim": "BR sets the divi'
+    got, trunc = rf.parse_facts_ex(cut)
+    assert trunc is True and [g["source"] for g in got] == [1, 2]
+    got, trunc = rf.parse_facts_ex('{"facts": [' + f1 + "]}")
+    assert trunc is False and len(got) == 1
+    assert rf.parse_facts_ex("no json at all") == ([], True)
+    res = asyncio.run(rf.run_fact_sheet(CTX, ["registers"], model="m", provider="p", query="q", kind="research_report", chat=_const(cut)))
+    assert res["truncated"] is True and len(res["facts"]) == 2 and res["error"] is None
+
+
+def test_distribution_gives_a_subtopic_the_facts_of_its_sources_only():
+    main = [rf.verify_facts([fact(1)], rf.numbered_sources(CTX))[0][0], rf.verify_facts([fact(2, "Mode 3 means CPOL=1")], rf.numbered_sources(CTX))[0][0]]
+    sub_ctx = "[2] Source: https://example.org/b | Tier: community | Type: other\nTitle: B\nContent: Mode 3 means CPOL=1, CPHA=1.\n"
+    d = rf.distribute(main, sub_ctx, "subtopic")
+    assert d and [f["source"] for f in d["facts"]] == [2] and d["distributed"] and d["from_main"] == 2
+    assert rf.distribute(None, sub_ctx, "x") is None and rf.distribute([], sub_ctx, "x") is None
+    assert rf.distribute(main, "[9] Source: https://z | Tier: x | Type: y\nContent: nothing\n", "x")["facts"] == []
 
 
 def _patches():
@@ -153,3 +193,26 @@ def test_patch_26_calls_before_the_prompt_is_built_and_appends_the_sheet_after_t
     old_c, new_c = p["patch_26c_fact_sheet_prompt"]
     assert old_c in new_c and "_writer_block(_fs[\"facts\"], _room)" in new_c and "- 7000" in new_c and "send_json({\"fact_sheet\"" in new_c
     assert "content'].setdefault('fact_sheets', [])" in p["patch_26d_fact_sheet_branch"][1]
+
+
+def test_patch_26_puts_the_sheet_right_after_the_context_and_the_profile_instructions_stay_last():
+    p = _patches()
+    old_a, new_a = p["patch_26b_base_len"]
+    assert "_researchlab_directives(instructions, report_type)" in old_a and new_a.startswith("    _base_len = len(content)")
+    _, new_c = p["patch_26c_fact_sheet_prompt"]
+    assert 'content[:_base_len]' in new_c and 'content[_base_len:]' in new_c and 'content = f"{content}\\n\\n{_blk}"' not in new_c
+    # the same composition on a prompt: base (task + context), directives (sections), checklist, coverage
+    base, rest = "TASK\n[1] Source: x\nContent: y", "\n\nReporting directives:\n## Parameter Table\n## Gaps\n## Conclusion\n\nCoverage rule"
+    block, _ = rf.writer_block([rf.verify_facts([fact(1)], rf.numbered_sources(CTX))[0][0]], 10000)
+    out = f"{base[:len(base)]}\n\n{block}{rest}"
+    assert out.index("FACT SHEET.") > out.index("Content: y") and out.index("FACT SHEET.") < out.index("## Parameter Table") < out.index("## Conclusion")
+
+
+def test_patch_26_detailed_builds_one_sheet_at_the_introduction_and_distributes_it():
+    p = _patches()
+    _, new_e = p["patch_26e_main_fact_sheet"]
+    assert "_run_main_fact_sheet(_numbered_ctx, _built, headers, query, config, websocket)" in new_e
+    _, new_b = p["patch_26b_fact_sheet_call"]
+    assert "_fs_distribute(getattr(websocket, \"_researchlab_facts\", None), _numbered_ctx, query)" in new_b
+    _, new_d = p["patch_26d_fact_sheet_branch"]
+    assert "'fact_distribution'" in new_d

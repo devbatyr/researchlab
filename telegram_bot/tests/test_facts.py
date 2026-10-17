@@ -117,3 +117,15 @@ async def test_runner_with_the_flag_off_behaves_as_before(tmp_path):
     res = await _run(tmp_path, None, enabled=False, run_id="run_fs_off")
     assert res.status == RunStatus.COMPLETED and "facts_count" not in res.quality and "fact_sheet" not in res.quality
     assert res.quality["coverage"]["overridden"] == [] and res.quality["coverage"]["position_after"] == "before_conclusion"
+
+
+def test_summary_reports_truncated_and_the_distribution_is_read_from_the_trace():
+    from app.domain.facts import collect_distribution, facts_json, summarize
+
+    sheets = [{"facts": [{"source": 1}], "truncated": True, "seconds": 3, "raw_count": 5}]
+    assert summarize(sheets, True)["fact_sheet"]["truncated"] is True
+    assert summarize([{"facts": [{"source": 1}], "seconds": 3}], True)["fact_sheet"]["truncated"] is False
+    trace = {"content": {"fact_distribution": [{"query": "a", "facts_given": 2}, "junk"]}}
+    dist = collect_distribution(trace)
+    assert dist == [{"query": "a", "facts_given": 2}] and collect_distribution({}) == []
+    assert facts_json("r", sheets, dist)["distribution"] == dist and "distribution" not in facts_json("r", sheets)

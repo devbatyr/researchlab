@@ -36,6 +36,7 @@ data:
   RUN_TOTAL_TIMEOUT_S: {{ .Values.config.runTotalTimeoutS | default "14400" | quote }}
   MAX_CONCURRENT_RUNS: {{ .Values.config.maxConcurrentRuns | default "1" | quote }}
   FACT_SHEET_ENABLED: {{ .Values.config.factSheetEnabled | default "true" | quote }}
+  FACT_SHEET_REPORT_TYPES: {{ .Values.config.factSheetReportTypes | default "research_report,detailed_report" | quote }}
   JUDGE_ENABLED: {{ .Values.config.judgeEnabled | default "false" | quote }}
   JUDGE_MODEL: {{ .Values.config.judgeModel | default "gemma4:12b" | quote }}
   JUDGE_THINK: {{ .Values.config.judgeThink | default "false" | quote }}

@@ -17,7 +17,7 @@ from ..domain.coverage import (
     pct_from_statuses,
     strip_coverage,
 )
-from ..domain.facts import all_facts, collect_sheets, facts_json, llm_seconds, summarize
+from ..domain.facts import all_facts, collect_distribution, collect_sheets, facts_json, llm_seconds, summarize
 from ..domain.grounding import (
     analyze_citations,
     annotate_report_with_grounding,
@@ -415,7 +415,7 @@ class ResearchRunner:
                     if sheets and report_md_path:
                         facts_path = os.path.join(os.path.dirname(report_md_path), "facts.json")
                         try:
-                            await asyncio.to_thread(lambda: open(facts_path, "w", encoding="utf-8").write(json.dumps(facts_json(run_id, sheets), ensure_ascii=False, indent=1)))
+                            await asyncio.to_thread(lambda: open(facts_path, "w", encoding="utf-8").write(json.dumps(facts_json(run_id, sheets, collect_distribution(trace_data)), ensure_ascii=False, indent=1)))
                         except Exception as e:
                             logger.warning(f"Could not write facts.json: {e}")
                     if not sheets or fs["fact_sheet"]["failed"]:

@@ -12,6 +12,13 @@ def collect_sheets(trace: Any) -> List[Dict[str, Any]]:
     return [s for s in sheets if isinstance(s, dict)] if isinstance(sheets, list) else []
 
 
+def collect_distribution(trace: Any) -> List[Dict[str, Any]]:
+    """Detailed report: what each subtopic report got from the one sheet (`content.fact_distribution`; no facts, counts only)."""
+    content = trace.get("content") if isinstance(trace, Mapping) else None
+    dist = content.get("fact_distribution") if isinstance(content, Mapping) else None
+    return [d for d in dist if isinstance(d, dict)] if isinstance(dist, list) else []
+
+
 def all_facts(sheets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [f for s in sheets for f in (s.get("facts") or []) if isinstance(f, dict)]
 
@@ -31,13 +38,17 @@ def summarize(sheets: List[Dict[str, Any]], enabled: bool) -> Dict[str, Any]:
             "enabled": enabled, "sheets": len(sheets), "failed": len(failed), "errors": [str(s.get("error"))[:120] for s in failed if s.get("error")],
             "seconds": round(sum(float(s.get("seconds") or 0) for s in sheets), 1),
             "raw_count": sum(int(s.get("raw_count") or 0) for s in sheets),
+            "truncated": any(bool(s.get("truncated")) for s in sheets),
             "shown": [(s.get("fit") or {}).get("shown") for s in sheets], "quotes_in_prompt": [(s.get("fit") or {}).get("quotes") for s in sheets],
         },
     }
 
 
-def facts_json(run_id: str, sheets: List[Dict[str, Any]]) -> Dict[str, Any]:
-    return {"run_id": run_id, "facts_count": len(all_facts(sheets)), "sheets": sheets}
+def facts_json(run_id: str, sheets: List[Dict[str, Any]], distribution: Any = None) -> Dict[str, Any]:
+    out: Dict[str, Any] = {"run_id": run_id, "facts_count": len(all_facts(sheets)), "sheets": sheets}
+    if distribution:
+        out["distribution"] = distribution
+    return out
 
 
 def llm_seconds(trace: Any, kind: str) -> float:

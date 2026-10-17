@@ -2157,8 +2157,16 @@ apply(wm_path, "patch_25e_aspects_to_handler",
 ''')
 
 # 26. MP-30: the fact sheet. Call 1 (SMART, T=0.1) extracts verified atomic facts from the numbered context; the writer prompt gets the sheet
-#     (shortened to the prompt budget, never the context) with the rule "values only from the sheet"; the sheet goes to trace.json (content.fact_sheets).
+#     (shortened to the prompt budget, never the context) with the rule "prefer the sheet; other values from the sources with [n]"; the sheet goes to trace.json (content.fact_sheets).
 install_file(f"{CORE_EXT_DIR}/researchlab_facts.py", f"{pkg_dir}/researchlab_facts.py", "patch_26a_facts_module")
+apply(rg_path, "patch_26b_base_len",
+      '''    instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
+    instructions, _grounding_block = _researchlab_directives(instructions, report_type)
+''',
+      '''    _base_len = len(content)  # the task and the context: the fact sheet goes right after them, the profile instructions stay last
+    instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
+    instructions, _grounding_block = _researchlab_directives(instructions, report_type)
+''', add_marker=False)
 apply(rg_path, "patch_26b_fact_sheet_call",
       '''    _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
 
@@ -2167,11 +2175,14 @@ apply(rg_path, "patch_26b_fact_sheet_call",
       '''    _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
     _fs = None
     if report_type in ("research_report", "subtopic_report"):
-        from ..researchlab_facts import enabled as _fs_enabled, run_fact_sheet as _run_fact_sheet
-        if _fs_enabled() and _built["built"]:
-            _asp = headers.get("aspects") if isinstance(headers, dict) else None
-            _asp = _asp if report_type == "research_report" and isinstance(_asp, list) and len(_asp) >= 2 else [query]
-            _fs = await _run_fact_sheet(_numbered_ctx, _asp, model=cfg.smart_llm_model, provider=cfg.smart_llm_provider, query=query, kind=report_type)
+        from ..researchlab_facts import enabled as _fs_enabled, run_fact_sheet as _run_fact_sheet, distribute as _fs_distribute
+        if _fs_enabled(report_type) and _built["built"]:
+            if report_type == "research_report":
+                _asp = headers.get("aspects") if isinstance(headers, dict) else None
+                _asp = _asp if isinstance(_asp, list) and len(_asp) >= 2 else [query]
+                _fs = await _run_fact_sheet(_numbered_ctx, _asp, model=cfg.smart_llm_model, provider=cfg.smart_llm_provider, query=query, kind=report_type)
+            else:  # detailed: the one sheet of the main context (built at the introduction), the facts of this subtopic's sources
+                _fs = _fs_distribute(getattr(websocket, "_researchlab_facts", None), _numbered_ctx, query)
 
     if report_type == "subtopic_report":
         content = f"{generate_prompt(query, existing_headers,''', add_marker=False)
@@ -2185,18 +2196,34 @@ apply(rg_path, "patch_26c_fact_sheet_prompt",
         from ..researchlab_facts import writer_block as _writer_block
         _room = int((_num_ctx - 7000) * _chars_per_tok) - len(content)  # 7000 tokens stay for the answer
         _blk, _fit = _writer_block(_fs["facts"], _room)
-        if _blk:
-            content = f"{content}\\n\\n{_blk}"
+        if _blk:  # right after the context, before the profile instructions
+            content = f"{content[:_base_len]}\\n\\n{_blk}{content[_base_len:]}"
         _fs["fit"] = _fit
         if websocket and hasattr(websocket, "send_json"):
             try:
-                await websocket.send_json({"fact_sheet": dict(_fs)})
+                if _fs.get("distributed"):
+                    await websocket.send_json({"fact_distribution": {k: v for k, v in _fs.items() if k != "facts"}})
+                else:
+                    await websocket.send_json({"fact_sheet": dict(_fs)})
             except Exception:
                 pass
+''', add_marker=False)
+apply(rg_path, "patch_26e_main_fact_sheet",
+      '''    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, "introduction", websocket)
+    context = _built["text"]
+    _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
+''',
+      '''    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, "introduction", websocket)
+    context = _built["text"]
+    _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
+    from ..researchlab_facts import run_main_fact_sheet as _run_main_fact_sheet
+    await _run_main_fact_sheet(_numbered_ctx, _built, headers, query, config, websocket)  # detailed: one sheet of the main context
 ''', add_marker=False)
 apply(su_path, "patch_26d_fact_sheet_branch", "        elif 'llm_calls' in data:\n",
       "        elif 'fact_sheet' in data:\n"
       "            log_data['content'].setdefault('fact_sheets', []).append(data['fact_sheet'])\n"
+      "        elif 'fact_distribution' in data:\n"
+      "            log_data['content'].setdefault('fact_distribution', []).append(data['fact_distribution'])\n"
       "        elif 'llm_calls' in data:\n", add_marker=False)
 
 print("All patches successfully processed.")

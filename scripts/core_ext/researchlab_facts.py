@@ -26,17 +26,18 @@ try:
 except ImportError:  # pragma: no cover - exercised by the tests
     from researchlab_context import HEADER_RE
 
-MAX_QUOTE = 200
+MAX_QUOTE = 150
+MAX_CLAIM = 120
 NUM_PREDICT = 5000
-DEFAULT_MAX_FACTS = 60
+DEFAULT_MAX_FACTS = 40
 
 SYSTEM_PROMPT = (
     "You extract facts from numbered sources for a technical report. Use ONLY the text of the sources below; never your own knowledge. "
-    "Return a JSON object {\"facts\": [...]}. Each fact is {\"aspect\": <one of the given aspects, copied exactly>, \"claim\": <one short "
-    "sentence>, \"value\": <number, identifier, register bit, version or limit the fact states, or \"\" when the fact is a mechanism>, "
-    "\"unit\": <unit of the value or \"\">, \"source\": <the number n of the source>, \"quote\": <a passage copied word for word from "
-    "source n that states the fact, at most 200 characters>}. A mechanism is written as a claim without a value. One fact states one thing. "
-    "No fact without a quote. Skip what the sources do not state."
+    "Return a JSON object {\"facts\": [...]} and nothing else. Each fact has exactly these keys: \"aspect\" (one of the given aspects, copied "
+    "exactly), \"claim\" (one short sentence, at most 120 characters), \"value\" (the number, identifier, register bit, version or limit the fact "
+    "states; an empty string when there is none), \"unit\" (the unit of the value; an empty string when there is none), \"source\" (the number n "
+    "of the source) and \"quote\" (a passage copied word for word from source n that states the fact, at most 150 characters). A mechanism is "
+    "a claim with an empty value. One fact states one thing. No fact without a quote. Skip what the sources do not state. Keep every field short."
 )
 
 
@@ -66,8 +67,9 @@ def build_messages(context: str, aspects: Sequence[str], max_facts: int) -> List
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
-def parse_facts(content: str) -> List[Dict[str, Any]]:
-    """The list of fact objects from the model's answer ([] if it cannot be read)."""
+def parse_facts_ex(content: str) -> Tuple[List[Dict[str, Any]], bool]:
+    """(fact objects, truncated). When the answer is not valid JSON as a whole (cut at `num_predict`), every complete object before the cut is
+    salvaged and truncated is True."""
     data: Any = None
     try:
         data = json.loads(content)
@@ -78,8 +80,34 @@ def parse_facts(content: str) -> List[Dict[str, Any]]:
                 data = json.loads(m.group(0))
             except ValueError:
                 data = None
-    items = data.get("facts") if isinstance(data, dict) else data
-    return [x for x in items if isinstance(x, dict)] if isinstance(items, list) else []
+    if data is not None:
+        items = data.get("facts") if isinstance(data, dict) else data
+        return ([x for x in items if isinstance(x, dict)] if isinstance(items, list) else []), False
+    out: List[Dict[str, Any]] = []
+    text = content or ""
+    k = text.find('"facts"')
+    start = text.find("[", k if k >= 0 else 0)
+    if start < 0:
+        return out, True
+    dec = json.JSONDecoder()
+    pos = start + 1
+    while pos < len(text):
+        while pos < len(text) and text[pos] in " \t\r\n,":
+            pos += 1
+        if pos >= len(text) or text[pos] != "{":
+            break
+        try:
+            obj, pos = dec.raw_decode(text, pos)
+        except ValueError:
+            break
+        if isinstance(obj, dict):
+            out.append(obj)
+    return out, True
+
+
+def parse_facts(content: str) -> List[Dict[str, Any]]:
+    """The list of fact objects from the model's answer ([] if it cannot be read)."""
+    return parse_facts_ex(content)[0]
 
 
 def verify_facts(raw: Sequence[Dict[str, Any]], sources: Dict[int, str], max_facts: int = DEFAULT_MAX_FACTS) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
@@ -106,15 +134,15 @@ def verify_facts(raw: Sequence[Dict[str, Any]], sources: Dict[int, str], max_fac
         if len(kept) >= max_facts:
             dropped["over_limit"] += 1
             continue
-        kept.append({"aspect": str(f.get("aspect") or "").strip(), "claim": str(f.get("claim") or "").strip(), "value": str(f.get("value") or "").strip(),
+        kept.append({"aspect": str(f.get("aspect") or "").strip(), "claim": str(f.get("claim") or "").strip()[:MAX_CLAIM], "value": str(f.get("value") or "").strip(),
                      "unit": str(f.get("unit") or "").strip(), "source": n, "quote": str(f.get("quote") or "").strip()[:MAX_QUOTE]})
     return kept, {k: v for k, v in dropped.items() if v}
 
 
 RULE = (
-    "FACT SHEET. The facts below were extracted from the sources above and each has been checked against its source. Rule: every number, "
-    "identifier, register bit, version or limit in your text must come from the fact sheet and carry its [n]; prose may explain mechanisms, "
-    "but values only from the sheet. Build tables from the sheet. What the sheet does not contain, write as \"Not stated in the collected sources\"."
+    "FACT SHEET. The facts below were extracted from the sources above and each has been checked against its source. Prefer values from the fact "
+    "sheet. Any other number, identifier, register bit, version or limit must appear in the sources above and carry its [n]; never from memory. "
+    "Build tables from the sheet where it has the values. This sheet does not replace the structure the instructions below ask for."
 )
 
 
@@ -149,8 +177,12 @@ def writer_block(facts: Sequence[Dict[str, Any]], room_chars: int) -> Tuple[str,
     return block, info
 
 
-def enabled() -> bool:
-    return os.environ.get("FACT_SHEET_ENABLED", "true").strip().lower() in ("true", "1", "yes")
+def enabled(kind: str = "research_report") -> bool:
+    """FACT_SHEET_ENABLED and the report type is in FACT_SHEET_REPORT_TYPES (default research_report,detailed_report)."""
+    if os.environ.get("FACT_SHEET_ENABLED", "true").strip().lower() not in ("true", "1", "yes"):
+        return False
+    types = {t.strip() for t in os.environ.get("FACT_SHEET_REPORT_TYPES", "research_report,detailed_report").split(",")}
+    return kind in types
 
 
 def max_facts() -> int:
@@ -176,13 +208,13 @@ except Exception:  # pragma: no cover - outside the image
 
 async def run_fact_sheet(numbered_context: str, aspects: Sequence[str], *, model: str, provider: str, query: str, kind: str,
                          chat: Any = None, timeout_s: Optional[float] = None) -> Dict[str, Any]:
-    """Call 1. Returns {query, kind, aspects, facts, dropped, raw_count, seconds, error}; never raises."""
+    """Call 1. Returns {query, kind, aspects, facts, dropped, raw_count, truncated, seconds, error}; never raises."""
     t0 = time.monotonic()
-    res: Dict[str, Any] = {"query": query, "kind": kind, "aspects": list(aspects), "facts": [], "dropped": {}, "raw_count": 0, "seconds": 0.0, "error": None}
+    res: Dict[str, Any] = {"query": query, "kind": kind, "aspects": list(aspects), "facts": [], "dropped": {}, "raw_count": 0, "truncated": False, "seconds": 0.0, "error": None}
     try:
         limit = timeout_s if timeout_s is not None else float(os.environ.get("FACT_SHEET_TIMEOUT_S", 300))
         answer = await asyncio.wait_for((chat or _chat)(build_messages(numbered_context, aspects, max_facts()), model, provider), timeout=limit)
-        raw = parse_facts(answer)
+        raw, res["truncated"] = parse_facts_ex(answer)
         res["raw_count"] = len(raw)
         res["facts"], res["dropped"] = verify_facts(raw, numbered_sources(numbered_context), max_facts())
         if not res["facts"]:
@@ -191,3 +223,28 @@ async def run_fact_sheet(numbered_context: str, aspects: Sequence[str], *, model
         res["error"] = f"{type(e).__name__}: {e}"[:300]
     res["seconds"] = round(time.monotonic() - t0, 1)
     return res
+
+
+def distribute(main_facts: Optional[Sequence[Dict[str, Any]]], subtopic_context: str, query: str) -> Optional[Dict[str, Any]]:
+    """Detailed report: the facts of the one sheet (built from the main context) that a subtopic report can use. A fact goes to the subtopic
+    when its source is in the subtopic's numbered context (the numbers are the run's) and its quote is still a substring of that source there.
+    None when there is no main sheet."""
+    if not main_facts:
+        return None
+    facts, _ = verify_facts([dict(f) for f in main_facts], numbered_sources(subtopic_context), 1000)
+    return {"query": query, "kind": "subtopic_report", "distributed": True, "facts": facts, "from_main": len(main_facts)}
+
+
+async def run_main_fact_sheet(numbered_context: str, built: Dict[str, Any], headers: Any, query: str, config: Any, websocket: Any) -> None:
+    """Detailed report, at the introduction: one sheet from the main research context, kept on the run's log handler for the subtopic reports."""
+    if websocket is None or not enabled("detailed_report") or not built.get("built"):
+        return
+    asp = headers.get("aspects") if isinstance(headers, dict) else None
+    asp = asp if isinstance(asp, list) and len(asp) >= 2 else [query]
+    res = await run_fact_sheet(numbered_context, asp, model=config.smart_llm_model, provider=config.smart_llm_provider, query=query, kind="detailed_main")
+    try:
+        websocket._researchlab_facts = res["facts"] or None
+        if hasattr(websocket, "send_json"):
+            await websocket.send_json({"fact_sheet": dict(res)})
+    except Exception:
+        pass
