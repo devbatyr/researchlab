@@ -99,7 +99,7 @@ flowchart TB
 
 ### Патчи (`scripts/patch_server_utils.py`, применяются при сборке образа)
 
-Если якорь в апстриме не найден, сборка падает. Повторный запуск ничего не меняет (маркер `# researchlab-patch:<id>`).
+Группы 1–24 все существуют (пропусков в нумерации нет). Если якорь в апстриме не найден, сборка падает. Повторный запуск ничего не меняет (маркер `# researchlab-patch:<id>`).
 
 | # | Файл ядра | Что меняет |
 |---|---|---|
@@ -117,6 +117,18 @@ flowchart TB
 | 15a–j | `report_generation.py`, `server_utils.py`, `prompts.py` | Нумерованные источники: чанки контекста группируются по URL, номера `[1..n]` на весь прогон, заголовок `[n] Source: <url>`; карта в `trace.json` → `content.source_map`; контекст в `<sources>`, цитирование `[n]`, скелет и чек-лист в сообщении отчёта; список источников модель не пишет, `## References` строит бот (с ядра 0.3.13, бот 0.6.11) |
 | 9 | `backend/server/server_utils.py` | Генерация только Markdown (`.md`): убраны `write_md_to_pdf` и `write_md_to_word`, возвращает `{"md": ...}` |
 | 10 | `backend/server/server_utils.py` | `CustomLogsHandler` копит контекст, который получил писатель, в `trace.json` → `content.context` (для проверки фактов) |
+| 11a–l | `llm_provider/generic/base.py`, `utils/llm.py`, `actions/query_processing.py`, `actions/report_generation.py`, `backend/server/server_utils.py` | MP-03: каждый LLM-вызов пишется в `trace.json` → `content.llm_calls[]` (вид вызова, модель, `prompt_chars`, токены, длительность, `think`, `retry_reason`); вид задают декораторы `llm_kind`; `construct_subtopics` трассируется отдельно (прямой вызов цепочки) |
+| 13 | `llm_provider/generic/base.py` | R-1.1: детектор вырожденного цикла в выводе (чистая функция, зеркало в `scripts/replay_writer.py`); используется патчем 2b |
+| 14a–e | `actions/report_generation.py`, `prompts.py` | Фаза 3 волны 1: директивы по типу отчёта (PU-3.2), введение и заключение — «grounding», ограничения и открытые вопросы вместо выводов и «next steps» (PU-3.1), план оканчивается `Conclusion`, промпт подзапросов — формат вместо «objective opinion» (PU-3.3) |
+| 16a–b | `utils/llm.py`, `backend/report_type/detailed_report/detailed_report.py` | R-5.1: `construct_subtopics` — один повтор с `think=false` при пустом ответе; нет подтем — ошибка `no_subtopics` вместо пустого detailed-отчёта |
+| 17a–h | `researchlab_source_meta.py`, `researchlab_context.py` (`core_ext`), `actions/report_generation.py`, `skills/writer.py`, `backend/server/server_utils.py` | MP-11 / MP-21: контекст писателя собирает `build_context`: метаданные `Tier / Type / Version` в заголовке чанка, только новейшая версия документа, фиксированный порядок, ≤ K чанков на источник (`MAX_CHUNKS_PER_SOURCE`), дедуп, фильтр мусора, бюджет целыми чанками; `content.context_stats` и `dropped_old_versions` в трейс |
+| 18a–e | `researchlab_search.py` (`core_ext`), `actions/query_processing.py`, `skills/researcher.py`, `backend/server/server_utils.py` | MP-12 / MP-13: поиск в два прохода (primary-домены, затем открытый) для pinned- и аспектных подзапросов, deny-фильтр до скрапинга, `content.search_stats`, аспекты темы в подзапросах |
+| 19a–f | `retrievers/tavily/tavily_search.py`, `backend/report_type/basic_report/basic_report.py`, `backend/report_type/detailed_report/detailed_report.py`, `backend/server/server_utils.py` | R-2.2: причина сбоя Tavily (432 / 429 / 401 / 5xx) в трейсе; `no_sources` вместо отчёта без источников; подтема без источников пропускается (`subtopics_skipped`) |
+| 20a–c | `researchlab_scrape.py` (`core_ext`), `scraper/beautiful_soup/beautiful_soup.py`, `scraper/pymupdf/pymupdf.py` | MP-15: текст страницы с заголовками `#` и срезанной обвязкой; PDF-скрапер возвращает текст (раньше падал), лимиты страниц/символов/размера/времени (`PDF_*`) |
+| 21a–h | `researchlab_cache.py` (`core_ext`), `retrievers/tavily/tavily_search.py`, `utils/llm.py`, `actions/query_processing.py`, `skills/researcher.py`, `scraper/scraper.py`, `backend/server/websocket_manager.py` | `SEARCH_CACHE=off\|record\|replay`: запись и воспроизведение подзапросов, ответов Tavily, подтем, скачанных страниц и списка URL каждого подзапроса в `outputs/search_cache/<run_id>/` |
+| 22a–c | `researchlab_chunking.py` (`core_ext`), `context/compression.py` | 2.1-б: чанки страницы режутся по предложениям и блокам (мягкий потолок 1000 симв.), таблицы, списки и блоки кода не рвутся; считаются разрезы внутри предложения |
+| 23a–d | `researchlab_raw.py` (`core_ext`), `retrievers/tavily/tavily_search.py`, `scraper/scraper.py` | 2.1-г: `raw_content` Tavily (`TAVILY_RAW_FALLBACK`) — запасной текст страницы, когда скрапер вернул пусто; запись в `context_stats.raw_fallback` |
+| 24 | `utils/llm.py` (+ `researchlab_context.py`) | А1: потолок контекста вызова `construct_subtopics` (`SUBTOPICS_CONTEXT_CHARS`, 40000; 0 — без потолка), целые чанки, слабые типы последними |
 
 ### Модели Ollama
 
