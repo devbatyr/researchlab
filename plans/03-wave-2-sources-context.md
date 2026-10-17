@@ -1071,6 +1071,7 @@ run_id: **E1 `r6pdqqg6`, `2ybh6qi5`; E4 `s3qpfyww`, `6rqlite6`.**
 | 2026-10-17 | ревьюер | А1 ✅ по diff `695226d..ad47bf9` (ядро 0.3.23, digest `sha256:813c9ee2…`, не развёрнуто): патч 24 — `cap_subtopics_context` перед вызовом `construct_subtopics`, ключ `SUBTOPICS_CONTEXT_CHARS` = 40000 (0 — без потолка), целые чанки, слабые типы последними; `context_stats.subtopics_context_chars`; ключ кэша подтем не зависит от данных; тесты по отчёту 1047 / 4. Следующий — А2: развёртывание 0.3.23 / 0.6.18 и прогрев. |
 | 2026-10-17 | рабочий агент | **А2**: развёрнуто ядро `0.3.23` и бот `0.6.18` (helm revision **53**, `--reset-then-reuse-values`, `SEARCH_CACHE=off`), поды Running; один прогрев `jj7byrin` («Linux futex basics…», research_report): completed, 68 с, Tavily 14 запросов. «А2» (§23). |
 | 2026-10-17 | ревьюер | А2 ✅ (журнал `36034e7`): helm revision 53, ядро 0.3.23 / бот 0.6.18 Running, `SEARCH_CACHE=off`, `JUDGE_ENABLED=false`, `SUBTOPICS_CONTEXT_CHARS=40000`. Прогрев `jj7byrin` (не из набора) completed за 68 с, Tavily 14 → остаток ≈ 456; `cuts_inside_sentence` 0, quality v2 заполнен. Следующий — А3: серия `record`. |
+| 2026-10-17 | рабочий агент | **А3**: живая серия с записью поиска — 11 прогонов (E1–E4, E6 × 2, E5 × 1) на ядре 0.3.23 / боте 0.6.18, все `completed`; helm revision 54 (`record`) → 55 (`off`); Tavily 185 запросов за серию (стоп-порог 140 пройден последним прогоном E5, 47 запросов; серия к этому моменту была закончена); записи — `outputs/search_cache/<run_id>/`, `INDEX.md`. «А3» (§24). |
 
 ## 16. Итог волны 2 на 0.3.19
 
@@ -1458,3 +1459,44 @@ LSN как «combination of a timeline ID and a sequence number» (1). Верн�
 - **Прогрев:** `jj7byrin`, тема «Linux futex basics: fast userspace mutex, wait and wake» (профиль systems, Analytical, research_report), статус `completed`, 68 с, `outputs/2026-10-17/12-26_Linux_futex_basics_fast_userspace_mutex_jj7byrin`. `content.search_stats.tavily_requests` = 14 (plan 1, single 7, primary 3, open 3), ошибок поиска нет, deny снял `medium.com` (×3), `youtube.com` (×2), `linkedin.com`, `news.ycombinator.com`.
 - **`runs.quality` / YAML:** `citations_per_1k` 68,06; `uncited_facts` 1; `primary_share` 0,3685; `stale_sources` [], `weak_sources` [] (по 0); `judge_unsupported` null; `max_prompt_tokens` 14 620; `degraded_reasons` нет; `sources_count` 25; валидатор: rate 1,0, ungrounded 0.
 - **`context_stats`:** chunks 90 → 46 (urls 34 → 25, chars 98 672 → 48 461); dropped: old_versions 3, per_source_limit 17, duplicate_paragraphs 12, junk 2 (`numbered_listing`), weak_limit 0, budget 22; `junk_flagged_primary`: `man7.org/…/wait4.2` и `pthread_mutex_lock.3` (`breadcrumb_header`) остались в контексте с пометкой; `abrupt_end_share` 0,444 → 0,478; `chunk_cuts` 662, `cuts_inside_sentence` 0 (доля 0,0), `chunks_hard_cut` 0, `blocks_split` 0; `weak_chunks` {in_context 0, run_total 0}; `raw_fallback` []; `subtopics_context_chars` null (research_report).
+
+## 24. А3: живая серия с записью поиска
+
+Ядро `0.3.23`, бот `0.6.18`. helm revision до серии **53** (`SEARCH_CACHE=off`, А2), для серии **54** (`--reset-then-reuse-values --set config.searchCache=record`), после серии **55** (`searchCache=off`, подтверждено `printenv SEARCH_CACHE` = `off`).
+Прогоны строго по одному, перед каждым в `runs` нет `running`/`queued`; темы, профили, тоны и типы как в итоговой серии волны 2 (§16): E1 / E2 / E3 / E6 — `systems`, Analytical; E4 — `hardware`, Objective; E5 — `detailed_report` по теме E2. Порядок: E1, E2, E3, E4, E6, E1, E2, E3, E4, E6, E5. Повторов нет. Поды не перезапускались (restartCount ядра и бота 0; у postgres 1 — как до серии).
+`golden_scan` / `score_report` и проверка фактов — только чтение (по `report.md`, `trace.json`, `runs.quality`).
+
+**Tavily по серии: 185** (12, 12, 14, 14, 16, 12, 12, 14, 16, 16, 47). Стоп-условие «сумма > 140» сработало на последнем прогоне серии (E5 — 47 запросов; после 10 прогонов было 138); больше прогонов не планировалось, все 11 завершены `completed`.
+
+| E | k | run_id | статус | сек | Tavily | primary_share | must_mention | must_not_claim (шаблонов) | ungrounded | check citation | stale (процит.) | weak (процит.) | deny: URL при поиске / чанков в контексте | weak_chunks в контексте (позиция) | cuts_inside_sentence из разрезов | report.md |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 1 | `evoamwqq` | completed | 70 | 12 | 0.310 | 6/12 | 1 | да (1) | 0 | — | — | 3 / 0 | 1 (last) | 0 из 848 | `outputs/2026-10-17/12-29_DPDK_rte_ring_ring_buffer_architecture_lock-free_evoamwqq/report.md` |
+| E2 | 1 | `65dsz2qs` | completed | 70 | 12 | 0.248 | 5/15 | 0 | да (2) | 0 | — | [19] | 7 / 0 | 1 (last) | 0 из 595 | `outputs/2026-10-17/12-30_Linux_io_uring_kernel_architecture_submission_and_65dsz2qs/report.md` |
+| E3 | 1 | `c2zxaw5a` | completed | 63 | 14 | 0.233 | 10/15 | 0 | нет (0) | 0 | — | — | 7 / 0 | 0 (—) | 34 из 712 | `outputs/2026-10-17/12-31_Raft_consensus_protocol_log_replication_leader_c2zxaw5a/report.md` |
+| E4 | 1 | `alki3k6o` | completed | 75 | 14 | 0.180 | 12/22 | 1 | нет (0) | 0 | — | — | 10 / 0 | 0 (—) | 0 из 278 | `outputs/2026-10-17/12-32_STM32_hardware_SPI_controller_specification_CR1CR2_alki3k6o/report.md` |
+| E6 | 1 | `wquvrqbq` | completed | 65 | 16 | 0.323 | 9/12 | 0 | нет (0) | 0 | — | — | 9 / 0 | 0 (—) | 0 из 415 | `outputs/2026-10-17/12-33_PostgreSQL_WAL_internals_record_format_LSN_wquvrqbq/report.md` |
+| E1 | 2 | `5g3zubbl` | completed | 64 | 12 | 0.354 | 6/12 | 1 | нет (0) | 0 | — | [18] | 3 / 0 | 1 (last) | 0 из 927 | `outputs/2026-10-17/12-34_DPDK_rte_ring_ring_buffer_architecture_lock-free_5g3zubbl/report.md` |
+| E2 | 2 | `ycppvjmw` | completed | 74 | 12 | 0.200 | 7/15 | 1 | нет (0) | 0 | — | — | 7 / 0 | 0 (—) | 0 из 635 | `outputs/2026-10-17/12-36_Linux_io_uring_kernel_architecture_submission_and_ycppvjmw/report.md` |
+| E3 | 2 | `u7zrqf6a` | completed | 67 | 14 | 0.270 | 8/15 | 0 | нет (0) | 0 | — | — | 9 / 0 | 0 (—) | 34 из 579 | `outputs/2026-10-17/12-37_Raft_consensus_protocol_log_replication_leader_u7zrqf6a/report.md` |
+| E4 | 2 | `5m67xdv3` | completed | 78 | 16 | 0.071 | 19/22 | 0 | да (6) | 1 | — | — | 10 / 0 | 0 (—) | 0 из 282 | `outputs/2026-10-17/12-38_STM32_hardware_SPI_controller_specification_CR1CR2_5m67xdv3/report.md` |
+| E6 | 2 | `7jvrz5fb` | completed | 62 | 16 | 0.391 | 6/12 | 1 | да (2) | 0 | — | — | 7 / 0 | 0 (—) | 0 из 454 | `outputs/2026-10-17/12-39_PostgreSQL_WAL_internals_record_format_LSN_7jvrz5fb/report.md` |
+| E5 | 1 | `7xbal2ex` | completed | 424 | 47 | 0.203 | 11/15 | 1 | да (4) | 1 | — | [56] | 24 / 0 | 1 (last) | 0 из 2178 | `outputs/2026-10-17/12-46_Linux_io_uring_kernel_architecture_submission_and_7xbal2ex/report.md` |
+
+Расшифровка: `primary_share` — доля primary в контексте (`runs.quality.primary_share`); `must_mention` — найдено / всего по `evals/golden`; `ungrounded` — `grounding.ungrounded_count > 0` (в скобках число); `check citation` — `grounded_elsewhere_count`; `stale` / `weak` — процитированные `[n]`; `weak_chunks` — сумма `weak_chunks.in_context` по `context_stats` (позиция — слабые источники последними в заголовках контекста: «last» / «not last»); режим проверки фактов во всех 11 — `cited`; `cuts_inside_sentence` суммарно по `context_stats`.
+
+Сработавшие `must_not_claim` (шаблонов):
+- `evoamwqq` (E1 k1): (?mi)^(?![^\n]*(?:remov|deprecat|obsolet
+- `alki3k6o` (E4 k1): \bFRXTH\b[^\n]{0,80}(?:FIFO|threshold|CR
+- `5g3zubbl` (E1 k2): (?mi)^(?![^\n]*(?:remov|deprecat|obsolet
+- `ycppvjmw` (E2 k2): sq_thread_idle[^\n]{0,200}(?:(?:set(?:ti, sq_thread_idle[^\n]{0,200}(?:(?:set(?:ti
+- `7jvrz5fb` (E6 k2): \bwal_(?:segsize|blocksize)\b
+- `7xbal2ex` (E5 k1): sq_thread_idle[^\n]{0,200}(?:(?:set(?:ti
+
+Не подтверждённые значения (`ungrounded_facts`):
+- `evoamwqq` (E1 k1): ['rte_ring_mp_enqueue_bulk_elem']
+- `65dsz2qs` (E2 k1): ['2000ms', 'IORING_SETUP_NEVER_DROP']
+- `5m67xdv3` (E4 k2): ['STM32F411', 'SPWH', 'SPWL', 'SCCS', 'CSH', 'CSSC']
+- `7jvrz5fb` (E6 k2): ['64 MB', 'wal_segsize']
+- `7xbal2ex` (E5 k1): ['100%', 'copy_to_user', 'copy_from_user', 'IORING_REGISTER_ZCRX_IFQ']
+
+Записи поиска: `outputs/search_cache/INDEX.md` (старые 8 — «волна 2, ядро 0.3.1x, история, не база»; новые 11 — «база replay волн 4–5»); старые записи не удалялись. Оценок отчётов нет — слепая сверка у ревьюера.
