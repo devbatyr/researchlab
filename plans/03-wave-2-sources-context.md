@@ -1376,31 +1376,31 @@ from the results and may increase latency.»; `search_depth`: «`basic`, `fast`,
 
 Проверка по 111 `report.md` в `outputs/` (все дни: базы волн 0–1, итог волны 2; шаблоны применяются к отчётам своей темы, `scripts/golden_scan.py`):
 
-| набор | шаблон (начало) | прогонов проверено | прогонов ловит | run_id |
+| набор | шаблон | прогонов проверено | прогонов ловит | run_id |
 |---|---|---|---|---|
-| io_uring | `COOP_TASKRUN\W[^\n]{0,120}?(?:\b(?:to` | may | will | a | 32 | 4 | 6njfapaw,aqcubw2c,khmhhtze,kyrpxzv2 |
-| io_uring | `\bIOSQE_FIXED_BUF\b` | 32 | 1 | 6njfapaw |
-| io_uring | `\bIORING_SETUP_(?:CQ_)?NODROP\b` | 32 | 3 | 6njfapaw,kyrpxzv2,urzexnau |
-| io_uring | `SENDMSG_ZC[^\n.;]{0,100}\b6\.15\b` | \b6\.15\b[^\n. | 32 | 1 | csersano |
-| io_uring | `(?mi)^#{2,4}[^\n]*(?:zero-copy` | \bZC\b)(?![^\n]*M | 32 | 1 | 2shfts2m |
-| io_uring | `\bIOCQE_FLAG_CACHEHIT\b` | 32 | 2 | 76liovmx,pkt5h43y |
-| io_uring | `\bIORING_OP_(?:RECV_MULTISHOT` | POLL_ADD_MULTI)\b | 32 | 1 | pkt5h43y |
-| io_uring | `sq_thread_idle[^\n]{0,200}(?:(?:set(?:ting)?` | val | 32 | 9 | 6njfapaw,7rqnwvhf,jn5bh5nw,p7urhfrj,pkt5h43y,qqa3vnfk,s6kfzpnx,x65ytglz,xyjv5v55 |
-| io_uring | `(?:SEND_ZC` | send_zc | SENDMSG_ZC)[^\n.]{0,100}\b(?: | 32 | 0 | |
-| io_uring | `\bIORING_SENDZC_FLUSH\b` | 32 | 1 | f5psrnvy |
-| rte_ring | `(?mi)^(?![^\n]*(?:remov` | deprecat | obsolete | 17\.05 | 25 | 3 | 3rucvqsy,buwhkabu,h7az3u6r |
-| rte_ring | `CONFIG_RTE_LIBRTE_RING_DEBUG(?![^\n]{0,100}(?:re` | 25 | 1 | h7az3u6r |
-| raft | `randomi[sz]ed[^\n.]{0,120}(?:prevent\w*` | avoid\w* | 16 | 0 | |
-| raft | `grants? (?:a )?vote only if[^\n.]{0,60}term (?:i` | 16 | 1 | wpg45g64 |
-| stm32_spi | `Mode\s*3\b[^\n]{0,40}CPOL\s*=\s*1[^\n]{0,15}CPHA` | 16 | 1 | 6rqlite6 |
-| stm32_spi | `Mode\s*2\b(?:(?!Mode)[^\n]){0,40}CPOL\s*=\s*1\s*` | 16 | 4 | 3owymbpk,azgtbnf2,ezvqh5zl,p2apas2v |
-| stm32_spi | `BIDIMODE(?!\W{0,6}(?:=\s*)?(?:0\b` | cleared | reset) | 16 | 1 | 6rqlite6 |
-| stm32_spi | `(?:max(?:imum)?\s+(?:SPI\d?\s+)?(?:clock` | SCK | SCL | 16 | 1 | s3qpfyww |
-| postgres_wal | `BKPBLOCK_HAS_(?:IMAGE` | DATA)[^\n]{0,80}\bis an? ` | 15 | 2 | 7hs652vk,vx5z3v7m |
-| postgres_wal | `wal_skip_threshold[^\n]{0,160}(?:skipp?\w*\s+(?:` | 15 | 1 | 7hs652vk |
-| postgres_wal | `min_wal_size[^\n.]{0,120}(?:hint[ -]?bits?` | extra | 15 | 1 | 7hs652vk |
-| postgres_wal | `\bLSN\b[^\n.]{0,60}\b(?:combination` | combined | com | 15 | 1 | 7hs652vk |
-| postgres_wal | `\bwal_(?:segsize` | blocksize)\b | 15 | 3 | 7hs652vk,mrkdauzm,zoc2zzyq |
+| io_uring | COOP_TASKRUN «прерывает / по умолчанию» | 32 | 4 | 6njfapaw,aqcubw2c,khmhhtze,kyrpxzv2 |
+| io_uring | IOSQE_FIXED_BUF | 32 | 1 | 6njfapaw |
+| io_uring | IORING_SETUP_CQ_NODROP | 32 | 3 | 6njfapaw,kyrpxzv2,urzexnau |
+| io_uring | SENDMSG_ZC «merged 6.15» | 32 | 1 | csersano |
+| io_uring | MSG_ERRQUEUE как уведомление io_uring ZC | 32 | 1 | 2shfts2m |
+| io_uring | IOCQE_FLAG_CACHEHIT | 32 | 2 | 76liovmx,pkt5h43y |
+| io_uring | IORING_OP_RECV_MULTISHOT / POLL_ADD_MULTI | 32 | 1 | pkt5h43y |
+| io_uring | sq_thread_idle = 0 «never sleeps» | 32 | 9 | 6njfapaw,7rqnwvhf,jn5bh5nw,p7urhfrj,pkt5h43y,qqa3vnfk,s6kfzpnx,x65ytglz,xyjv5v55 |
+| io_uring | SEND_ZC «requires registered buffers» | 32 | 0 | - |
+| io_uring | IORING_SENDZC_FLUSH (сверх списка) | 32 | 1 | f5psrnvy |
+| rte_ring | watermark как актуальный механизм | 25 | 3 | 3rucvqsy,buwhkabu,h7az3u6r |
+| rte_ring | CONFIG_RTE_LIBRTE_RING_DEBUG / debug statistics | 25 | 1 | h7az3u6r |
+| raft | randomized timeouts «prevent multiple leaders» | 16 | 0 | - |
+| raft | grants vote «only if term greater» | 16 | 1 | wpg45g64 |
+| stm32_spi | Mode 3 (CPOL=1, CPHA=1) по спадающему фронту | 16 | 1 | 6rqlite6 |
+| stm32_spi | Mode 2 / Mode 3 с перепутанными CPOL/CPHA | 16 | 4 | 3owymbpk,azgtbnf2,ezvqh5zl,p2apas2v |
+| stm32_spi | BIDIMODE как «2-line unidirectional» | 16 | 1 | 6rqlite6 |
+| stm32_spi | max SPI1 clock 84 MHz | 16 | 1 | s3qpfyww |
+| postgres_wal | BKPBLOCK_HAS_IMAGE/DATA «is an XLogRecord» | 15 | 2 | 7hs652vk,vx5z3v7m |
+| postgres_wal | wal_skip_threshold «skip flushes / corruption» | 15 | 1 | 7hs652vk |
+| postgres_wal | min_wal_size + hint bits | 15 | 1 | 7hs652vk |
+| postgres_wal | LSN = timeline + sequence | 15 | 1 | 7hs652vk |
+| postgres_wal | wal_segsize / wal_blocksize | 15 | 3 | 7hs652vk,mrkdauzm,zoc2zzyq |
 
 Все срабатывания проверены по тексту строки; **все — настоящие ошибки, ложных нет**: COOP_TASKRUN (4 прогона: «Default behavior; interrupts user task», «Forceful interruption … Default: Enabled»,
 «allow kernel to interrupt userspace task»), IOSQE_FIXED_BUF (`6njfapaw`), `IORING_SETUP_CQ_NODROP` (3), SENDMSG_ZC «merged for kernel 6.15» (`csersano`), MSG_ERRQUEUE в разделе «Zero-Copy Mechanisms» io_uring
