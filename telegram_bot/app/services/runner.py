@@ -8,7 +8,11 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
-from ..domain.context_analysis import analyze_contexts, gap_search_summary, quality_context
+from ..domain.context_analysis import (
+    analyze_contexts,
+    gap_search_summary,
+    quality_context,
+)
 from ..domain.coverage import (
     apply_fact_status,
     check_coverage,
@@ -17,7 +21,14 @@ from ..domain.coverage import (
     pct_from_statuses,
     strip_coverage,
 )
-from ..domain.facts import all_facts, collect_distribution, collect_sheets, facts_json, llm_seconds, summarize
+from ..domain.facts import (
+    all_facts,
+    collect_distribution,
+    collect_sheets,
+    facts_json,
+    llm_seconds,
+    summarize,
+)
 from ..domain.grounding import (
     analyze_citations,
     annotate_report_with_grounding,
@@ -28,7 +39,15 @@ from ..domain.grounding import (
     remove_sources_sections,
     verify_grounding,
 )
-from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunStatus, Stage, generate_run_id
+from ..domain.library import LIBRARY_FILE, LibraryPlan, load_library, resolve
+from ..domain.models import (
+    ProgressSnapshot,
+    ResearchRequest,
+    RunResult,
+    RunStatus,
+    Stage,
+    generate_run_id,
+)
 from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
 from .aspects import resolve_aspects
@@ -94,6 +113,9 @@ def format_yaml_metadata(
         for k, v in quality.items():
             if k != "grounding":
                 lines.append(f"  {k}: {json.dumps(v, ensure_ascii=False)}")
+    library_version = ((quality or {}).get("library") or {}).get("version") if isinstance(quality, dict) else None
+    if library_version:  # MP-62: the card line «Library: …»
+        lines.append(f"library: {json.dumps(library_version, ensure_ascii=False)}")
     lines.extend([
         "---",
         "",
@@ -114,6 +136,16 @@ class ResearchRunner:
         self.waiting_queue: List[int] = []
         self.active_tasks: Dict[int, asyncio.Task] = {}
         self.is_shutting_down = False
+
+    def _library_plan(self, req: "ResearchRequest") -> LibraryPlan:
+        """MP-62: the plan of the run from my-docs/library.yaml; a broken file is logged and the run goes on as the user chose it."""
+        my_docs = self.settings.my_docs_dir
+        try:
+            entries = load_library(os.path.join(my_docs, LIBRARY_FILE))
+            return resolve(req.query, req.report_source, entries, my_docs)
+        except Exception as e:
+            logger.warning(f"Library not used: {type(e).__name__}: {e}")
+            return LibraryPlan(report_source="local" if req.report_source == "my_docs" else req.report_source)
 
     def is_running(self, user_id: int) -> bool:
         task = self.active_tasks.get(user_id)
@@ -189,7 +221,8 @@ class ResearchRunner:
                 logger.warning(f"Could not resolve aspects: {type(e).__name__}: {e}")
         if len(req.aspects) < 2:  # one aspect is no list: no coverage table is asked for or checked
             req.aspects = []
-        payload = req.to_gptr_payload(profile=profile, language=lang)
+        library_plan = self._library_plan(req)  # MP-62: the library of primary sources (my-docs/library.yaml)
+        payload = req.to_gptr_payload(profile=profile, language=lang, plan=library_plan)
 
         try:
             async with self.semaphore:
@@ -405,6 +438,8 @@ class ResearchRunner:
                 # MP-31: aspects, coverage_pct, the rows the validator added; no section = degraded (not failed)
                 if req.aspects:
                     quality_dict["aspects"] = list(req.aspects)
+                    if library_plan.library is not None:  # MP-62: version, files, missing (and the card line `library:`)
+                        quality_dict["library"] = library_plan.library
                     quality_dict["coverage_pct"] = coverage_info.get("coverage_pct")
                     quality_dict["coverage"] = {k: coverage_info.get(k) for k in ("has_section", "position", "position_before", "position_after", "matched",
                                                                                   "added", "extra", "unknown_status", "overridden")}

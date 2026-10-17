@@ -50,6 +50,15 @@ def docs_budget(total_chars: int) -> int:
     return int(total_chars * min(max(share, 0.0), 1.0))
 
 
+def doc_source(headers: Any, doc_path: str) -> Any:
+    """MP-62: what the document loader reads. The bot sends the files of a run in headers.document_files (relative to the documents folder:
+    the user's documents and the files of the library); without the list, the whole folder as before."""
+    files = headers.get("document_files") if isinstance(headers, dict) else None
+    if isinstance(files, list):
+        return [os.path.join(doc_path, str(f)) for f in files if isinstance(f, str) and f]
+    return doc_path
+
+
 def threshold() -> float:
     try:
         return float(os.environ.get("SIMILARITY_THRESHOLD", 0.35))

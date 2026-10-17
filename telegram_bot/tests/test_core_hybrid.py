@@ -141,3 +141,23 @@ def test_patch_4f_takes_the_budget_as_a_parameter():
     start = src.index("res_new_local_method = '''")
     block = src[start:src.index('apply(researcher_path, "patch_4f_p32_local_method"', start)]
     assert "budget_chars: int | None = None" in block and "budget_chars or int(" in block
+
+
+# ---- MP-62: the files of a run ----------------------------------------------------------------------------------------------------------------------------
+
+
+def test_the_loader_reads_the_files_of_the_run_and_the_whole_folder_without_a_list():
+    assert rp.doc_source({"document_files": ["library/st/RM0090.pdf", "notes.md"]}, "./my-docs") == [
+        "./my-docs/library/st/RM0090.pdf", "./my-docs/notes.md"]
+    assert rp.doc_source({}, "./my-docs") == "./my-docs"
+    assert rp.doc_source(None, "./my-docs") == "./my-docs"
+
+
+def test_patches_4e_and_4i_read_the_list_of_the_run():
+    src = _patch_src()
+    e_start = src.index("res_new_local_call = ")
+    e_block = src[e_start:src.index('apply(researcher_path, "patch_4e_p32_local_call"', e_start)]
+    assert "DocumentLoader(_doc_source(self.researcher.headers, self.researcher.cfg.doc_path))" in e_block
+    i_start = src.index("res_new_hybrid = ")
+    i_block = src[i_start:src.index('apply(researcher_path, "patch_4i_hybrid_branch"', i_start)]
+    assert "DocumentLoader(_doc_source(self.researcher.headers, self.researcher.cfg.doc_path))" in i_block

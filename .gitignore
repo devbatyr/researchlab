@@ -3,6 +3,8 @@ outputs/*
 !outputs/.gitkeep
 my-docs/*
 !my-docs/.gitkeep
+!my-docs/library.yaml
+my-docs/library/
 
 # Environment secrets
 .env

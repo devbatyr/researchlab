@@ -306,7 +306,8 @@ res_old_local_call = """        elif self.researcher.report_source == ReportSour
 
 res_new_local_call = """        elif self.researcher.report_source == ReportSource.Local.value:
             self.logger.info("Using local search")
-            document_data = await DocumentLoader(self.researcher.cfg.doc_path).load()
+            from ..researchlab_pdf import doc_source as _doc_source  # MP-62: the files of the run (headers.document_files)
+            document_data = await DocumentLoader(_doc_source(self.researcher.headers, self.researcher.cfg.doc_path)).load()
             self.logger.info(f"Loaded {len(document_data)} documents")
             if self.researcher.vector_store:
                 self.researcher.vector_store.load(document_data)
@@ -396,12 +397,12 @@ res_old_hybrid = """        elif self.researcher.report_source == ReportSource.H
 """
 res_new_hybrid = """        elif self.researcher.report_source == ReportSource.Hybrid.value:
             # MP-61: the documents go first in the context (their numbers come first), with their share of the budget; the web follows
-            from ..researchlab_pdf import docs_budget as _docs_budget
+            from ..researchlab_pdf import docs_budget as _docs_budget, doc_source as _doc_source  # MP-62: the files of the run
             try:
                 if self.researcher.document_urls:
                     document_data = await OnlineDocumentLoader(self.researcher.document_urls).load()
                 else:
-                    document_data = await DocumentLoader(self.researcher.cfg.doc_path).load()
+                    document_data = await DocumentLoader(_doc_source(self.researcher.headers, self.researcher.cfg.doc_path)).load()
             except Exception as e:  # no documents in the folder: the report is the web only
                 self.logger.info(f"No local documents for the hybrid report: {e}")
                 document_data = []

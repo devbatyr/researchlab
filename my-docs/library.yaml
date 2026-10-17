@@ -1,0 +1,11 @@
+# Библиотека первоисточников (MP-62). Файлы кладёт владелец в my-docs/library/<вендор>/ (вне git).
+# match — слова темы (любое совпадение; слово темы совпадает, если равно или является семейным префиксом, от 5 символов);
+# files — пути относительно my-docs/library/; отсутствующий файл пропускается и попадает в quality.library.missing;
+# version — что пишется в шапку отчёта (строка «library: …»).
+entries:
+  - match: [STM32F4]
+    files: [st/RM0090.pdf]
+    version: RM0090
+  - match: [DPDK, rte_ring]
+    files: [dpdk/prog_guide_ring_lib.md]
+    version: prog_guide_ring_lib
