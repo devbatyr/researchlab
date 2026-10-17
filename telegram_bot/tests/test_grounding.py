@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from app.domain.grounding import (
     FactType,
     annotate_report_with_grounding,
@@ -152,9 +154,10 @@ def test_b5_baseline_regression_fixtures():
     res_stm = verify_grounding(stm_report, stm_ctx)
     # Must be marked as ungrounded:
     assert "cken" in res_stm.ungrounded_facts, "cken must be marked in utuglsa3"
-    assert "MSTR" in res_stm.ungrounded_facts, "MSTR must be marked in utuglsa3"
-    assert "SSM" in res_stm.ungrounded_facts, "SSM must be marked in utuglsa3"
-    assert "CPHA" in res_stm.ungrounded_facts, "CPHA must be marked in utuglsa3"
+    # MP-44: MSTR, SSM, CPHA stand in this context as SPI_CR1_MSTR / SPI_CR1_SSM / SPI_CR1_CPHA (suffix after `_`): found, not marked
+    # (before MP-44 they were marked: the fixture was written from the false positives of the substring-by-\b match)
+    for token in ("MSTR", "SSM", "CPHA"):
+        assert token not in res_stm.ungrounded_facts and token in res_stm.verified_facts, f"{token} is a segment of SPI_CR1_{token} in utuglsa3"
 
     # Must NOT be marked:
     assert "polarity" not in res_stm.ungrounded_facts, "polarity must not be marked"
@@ -428,3 +431,70 @@ def test_p33_numbered_and_varied_sources_headings_from_real_runs():
     assert "## Sources and References" in res_src_and_refs
 
 
+
+
+# ---- MP-44: whole segments, noise dictionary, code blocks, units ------------------------------------------------------------
+
+
+def _ungrounded(report: str, ctx: str) -> list:
+    return verify_grounding(report, ctx).ungrounded_facts
+
+
+def test_mp44_identifier_is_found_as_suffix_after_underscore():
+    ctx = "#define STM32FX_SPI_CR1_SPE BIT(6)\n#define SPI_CR1_BIDIMODE BIT(15)"
+    assert _ungrounded("The `SPE` bit and the `CR1_SPE` pair, `BIDIMODE` too.", ctx) == []
+
+
+def test_mp44_identifier_is_found_as_prefix_before_underscore():
+    assert _ungrounded("The `SPI_CR1` register.", "see SPI_CR1_SPE and SPI_CR1_MSTR") == []
+    assert _ungrounded("The `STM32FX` family.", "STM32FX_SPI_CR1 BIT(1)") == []
+
+
+def test_mp44_identifier_is_found_as_a_separate_token():
+    assert _ungrounded("The `CPOL` bit.", "the CPOL bit selects the idle level") == []
+
+
+def test_mp44_a_substring_is_not_a_match():
+    ctx = "the SPEED is set; SPI_CR1_BAUDRATE; MSTRING"
+    assert set(_ungrounded("`SPE` and `MSTR` and `BAUD`.", ctx)) == {"SPE", "MSTR", "BAUD"}
+    assert not is_fact_in_context("SPE", FactType.REGISTER_BIT, ctx)
+
+
+def test_mp44_regression_invented_identifiers_are_still_caught():
+    ctx = "The SPI_CR1 register has BR, CPOL, CPHA and SPE. i2c_set_clock sets the speed. MSTR is not here."
+    bad = _ungrounded("| cken | gate | x |\n| MSTR | master | y |\nUse `i2c_set_filter()` and `SPE`.", ctx.replace("MSTR is not here.", ""))
+    assert {"cken", "MSTR", "i2c_set_filter"} <= set(bad) and "SPE" not in bad
+
+
+@pytest.mark.parametrize("word", ["P99", "P50", "CAS", "NIC", "CQE", "SQE", "SPSC", "MPMC", "ARM64", "RFO", "SSD", "NVMe", "RAII", "GC", "x86_64", "Parameter", "Field"])
+def test_mp44_noise_words_are_not_verifiable_facts(word):
+    text = f"The p99 latency is low; `{word}` and {word.upper()} are used.\n\n| {word} | a | b |\n"
+    assert word.upper() not in {t.upper() for t, _ in extract_verifiable_facts(text)}
+
+
+def test_mp44_nothing_is_extracted_from_code_blocks():
+    text = "Text.\n```c\nuint32_t x = 0xDEADBEEF; // SPE_BITS 12 MHz\nCRCNEXT = 5;\n```\nAfter the block `SPE` stays."
+    facts = {t for t, _ in extract_verifiable_facts(text)}
+    assert facts == {"SPE"}
+
+
+def test_mp44_an_unclosed_code_block_runs_to_the_end():
+    assert extract_verifiable_facts("```\nCRCNEXT 0xDEADBEEF") == []
+
+
+def test_mp44_table_rule_rows_are_not_read():
+    text = "| Bit | Name |\n|---|:---:|\n| 0 | `CPHA` |\n"
+    assert {t for t, _ in extract_verifiable_facts(text)} == {"Bit", "CPHA"}  # `Bit`: first column of the header row (B1), as before
+
+
+@pytest.mark.parametrize("report,ctx", [("clock of 5 MHZ", "clock of 5 mhz"), ("size 10 KB", "size 10 kb"), ("rate 10 mbps", "rate 10 MBPS"), ("1000 hz", "1000 HZ")])
+def test_mp44_units_are_compared_without_case(report, ctx):
+    assert _ungrounded(report, ctx) == []
+
+
+def test_mp44_the_english_word_can_is_not_an_anchor():
+    report = "Timeouts can be randomized (e.g., 150ms-300ms)."
+    ctx = "typically 150ms-300ms for the election timeout, far from anything else " + "x" * 400 + " the CAN bus"
+    assert _ungrounded(report, ctx) == []
+    report_bus = "The CAN controller runs at 150ms."
+    assert _ungrounded(report_bus, ctx) == ["150ms"]  # capitals: the bus is an anchor and is 400 characters away

@@ -40,6 +40,10 @@ STOP_WORDS: Set[str] = {
     # Documentation & meta markers
     "NOTE", "IMPORTANT", "WARNING", "TIP", "CAUTION", "TODO", "FIXME",
     "URL", "URI", "MD", "PDF", "DOCX", "CSV", "TSV", "TXT", "RGB", "IEEE",
+    # MP-44: performance and hardware jargon the model writes from its own knowledge (compared in upper case)
+    "P99", "P50", "CAS", "NIC", "CQE", "SQE", "SPSC", "MPMC", "X86_64", "ARM64", "RFO", "SSD", "NVME", "RAII", "GC",
+    # MP-44: header words of table rows (rule B1 takes a single first-column word as an identifier): `| Parameter | ... |`, `| Bit/Field | ... |`
+    "PARAMETER", "FIELD",
 }
 
 # Mapping of Russian/English engineering units to context search regex patterns
@@ -168,6 +172,8 @@ _MEASUREMENT_REGEX = re.compile(
 )
 _CJK_FRAG_REGEX = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]+")
 
+CASE_SENSITIVE_ANCHORS: Set[str] = {"CAN"}
+
 CHIP_OR_SYSTEM_ANCHORS: Set[str] = {
     "STM32", "ESP32", "ESP8266", "DPDK", "I2C", "SPI", "UART", "USART",
     "CAN", "USB", "DMA", "GPIO", "RING", "RTE_RING", "MCU", "CR1", "CR2",
@@ -238,6 +244,25 @@ def strip_grounding_annotations(text: str) -> str:
     return cleaned
 
 
+_TABLE_RULE_LINE = re.compile(r"^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$")
+
+
+def strip_non_prose(text: str) -> str:
+    """MP-44: fenced code blocks (``` ... ```, an unclosed one runs to the end) and table rule rows (`|---|:---:|`) carry no
+    claims of the report; their lines are blanked so that nothing is extracted from them."""
+    out: List[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            out.append("")
+        elif in_fence or _TABLE_RULE_LINE.match(line):
+            out.append("")
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 def extract_verifiable_facts_with_context(
     text: str,
 ) -> List[Tuple[str, FactType, List[str]]]:
@@ -245,7 +270,7 @@ def extract_verifiable_facts_with_context(
 
     Returns list of (fact_token, FactType, nearby_line_identifiers).
     """
-    cleaned_text = strip_grounding_annotations(text)
+    cleaned_text = strip_non_prose(strip_grounding_annotations(text))
     seen: Set[str] = set()
     facts: List[Tuple[str, FactType, List[str]]] = []
 
@@ -271,7 +296,9 @@ def extract_verifiable_facts_with_context(
             if len(tok) >= 3 and tok.upper() not in STOP_WORDS:
                 line_ids.append(tok)
         for anchor in CHIP_OR_SYSTEM_ANCHORS:
-            if re.search(rf"\b{anchor}\b", line, re.IGNORECASE) and anchor not in line_ids:
+            # MP-44: `CAN` (the bus) is an anchor only in capitals; the English word "can" made `150ms` wait for a neighbour in the context
+            flags = 0 if anchor in CASE_SENSITIVE_ANCHORS else re.IGNORECASE
+            if re.search(rf"\b{anchor}\b", line, flags) and anchor not in line_ids:
                 line_ids.append(anchor)
 
         # Rule C5: Hex addresses / values in this line
@@ -366,7 +393,9 @@ def is_fact_in_context(
         return _check_anchor_proximity(spans)
 
     if ftype == FactType.REGISTER_BIT:
-        pattern = rf"\b{re.escape(fact)}\b"
+        # MP-44: a whole segment between `_` and the borders: SPE is found in SPI_CR1_SPE (suffix) and SPI_CR1 in SPI_CR1_SPE
+        # (prefix), but not in SPEED (the neighbours of a match are not letters or digits)
+        pattern = rf"(?<![A-Za-z0-9]){re.escape(fact)}(?![A-Za-z0-9])"
         return bool(re.search(pattern, context_text, re.IGNORECASE))
 
     if ftype == FactType.MEASUREMENT:
