@@ -93,6 +93,7 @@
 | 2026-10-17 | ревьюер | Волна начата по решению владельца, с поправками (раздел 0.1). База переигрывания — 11 записей А3. Первый шаг — MP-31. |
 | 2026-10-17 | рабочий агент | **MP-31 (Б1)**: аспекты темы (детерминированный разбор + модель при < 2), `headers.aspects` / `content.aspects`, правило `## Coverage` в промпте писателя (ядро 0.3.25), проверка таблицы ботом и `coverage_pct` (бот 0.6.19); переигрывание шести записей А3 (revision 56 `replay` → 57 `off`): Tavily 0, все `completed`. «MP-31: результаты» (§4). |
 | 2026-10-17 | ревьюер | MP-31 ✅ с замечанием по diff `a205f06..a431dbd` (бот 0.6.19, ядро 0.3.25; revision 55 → 56 `replay` → 57 `off`); тесты по отчёту 1099 / 4. Аспекты детерминированные, на E1–E6 2–4 аспекта, модель не понадобилась; таблица со всеми аспектами в 6 из 6, `coverage_pct` в quality, Tavily 0. must_mention на переигрывании 6→9 (E1), 5→10 (E2), 10→8 (E3), 12→12, 11→9, 9→9 — один прогон, разброс письма; оценка — после MP-30. Замечание **R-4.1**: в 4 из 6 `## Coverage` стоит после `## Conclusion` — бот переставляет раздел перед `## Conclusion` детерминированно (позиция до/после — в quality). Статусы `covered` сейчас самооценка модели (100 % на 4 темах) — в MP-30 статус считается по листу фактов. Находка: `FAST_LLM` указывает на отсутствующую `qwen3.5:9b` — backlog. |
+| 2026-10-17 | рабочий агент | **MP-30 + R-4.1 (Б2)**: лист фактов (вызов 1, SMART, T=0,1, think=false, `num_predict` 5000) с проверкой цитат, писатель с листом и правилом «значения только из листа», статус Coverage по листу, перестановка Coverage перед Conclusion; ядро 0.3.26, бот 0.6.20 (digest в отчёте); A/B на переигрывании 12 + 12 прогонов, Tavily 0; helm revision 58–61. «MP-30: результаты» (§5). |
 
 ## 4. Результаты
 
@@ -130,3 +131,76 @@
 
 Все шесть — `completed`, без `degraded_reasons`; аспекты в `trace.json` совпадают с таблицей. Дописывания валидатором в этих прогонах не потребовалось (писатель назвал все аспекты); путь дописывания проверен тестами на синтетических таблицах.
 В четырёх из шести отчётов (E1, E2, E3, E6) модель поставила `## Coverage` **после** `## Conclusion` (перед `## References`), в E4 и E5 — перед; бот положение фиксирует (`coverage.position`), но не переставляет раздел. must_mention считан по `score_report.py` на тех же `evals/golden`; прогоны переигрывания не детерминированы по тексту писателя (запись поиска та же, письмо — заново).
+
+## 5. Результаты
+
+### MP-30: результаты
+
+Коммиты: `1f55352` (код, тесты, helm, теги), далее `helm: config checksum on the bot pod`. Бот `localhost:5000/researchlab/telegram-bot:0.6.20` (sha256:4e33ed21…), ядро `localhost:5000/researchlab/gpt-researcher:0.3.26` (sha256:a496baca…), оба в registry. Тесты 1118 passed, 4 skipped (было 1099); ruff и mypy чисты.
+Развёртывания (`--reset-then-reuse-values`): revision **57** (до) → **58** (`replay`, `factSheetEnabled=false` через `--set`: Helm разобрал `false` как булево, `default "true"` вернул «true», флаг остался включённым — прогонов на этой revision нет) → **59** (`replay`, `--set-string config.factSheetEnabled=false`, проверено `printenv` в ядре и боте) →
+**60** (`replay`, `factSheetEnabled=true`) → **61** (`searchCache=off`, `FACT_SHEET_ENABLED=true`, `printenv SEARCH_CACHE` = `off`). Поды не перезапускались вне rollout. К шаблону бота добавлена аннотация `checksum/config` (у ядра была): без неё бот не перечитывал ConfigMap при смене `FACT_SHEET_ENABLED`.
+
+**R-4.1.** `move_coverage_before_conclusion`: раздел `## Coverage` после `## Conclusion` переносится целиком перед ним; в `quality.coverage` — `position_before` / `position_after` (`after_conclusion` → `before_conclusion`, `moved`). Тест (перенос, повтор без изменений, нет раздела, нет Conclusion).
+
+**Лист фактов.** Вызов 1 (`researchlab_facts.py`, патч 26): SMART `gemma4:12b`, T = 0,1, `think` по `OLLAMA_THINK` (false), `format=json`, `num_predict` 5000, `num_ctx` 32768, таймаут 300 с; вход — нумерованный контекст так, как его видит писатель, и аспекты; выход `{"facts": [{aspect, claim, value, unit, source, quote}]}`, ≤ `FACT_SHEET_MAX` (по умолчанию 60, максимум 80), инструкция «только из источников, механизм — claim без value, quote дословно ≤ 200 симв.».
+Для research_report аспекты — `headers.aspects`; для **detailed** лист строится **на каждый подотчёт** по его собственному контексту (вызов в `generate_report` для `subtopic_report`, аспект листа — название подтемы), листы лежат в `content.fact_sheets` по порядку.
+Проверка цитаты: `quote` — подстрока текста источника `source` после нормализации (NFKC, один пробел, прямые кавычки и тире, без учёта регистра); отбрасывается и считается в `facts_dropped`: `no_source` (нет такого `n` в контексте), `empty_quote`, `no_quote_match`, `over_limit`. Лист → `facts.json` рядом с `report.md` и `trace.json` → `content.fact_sheets`; в `quality`: `facts_count`, `facts_dropped`, `fact_sheet` {sheets, failed, errors, seconds, raw_count, shown, quotes_in_prompt}.
+Писатель (вызов 2): к промпту добавляется правило из плана и лист (`- [n] аспект: утверждение = значение единица | "цитата"`).
+**Бюджет промпта:** место под лист = `(num_ctx − 7000) × CHARS_PER_TOKEN (3,0) − длина уже собранного промпта`; не влезает — лист укорачивается, контекст не трогается: сначала из строк листа уходят цитаты (`quotes: false`), затем факты с конца (аспекты идут в порядке списка); меньше ≈ 700 симв. — листа в промпте нет. `max_prompt_tokens` берётся из `llm_calls` (включая вызов 1).
+**Coverage по листу:** статус считает бот — ≥ 2 фактов по аспекту (по совпадению слов `fact.aspect` с аспектом) `covered`, 1 `partial`, 0 `not in sources`; колонка Status перезаписывается, расхождения — `quality.coverage.overridden` [{aspect, model, sheet}]; `coverage_pct` пересчитывается.
+**Сбой вызова 1:** упал, таймаут или пустой/нечитаемый ответ — письмо идёт без листа, `degraded_reasons: no_fact_sheet`, статус `degraded` (не `failed`). Для detailed — если хотя бы один лист подотчёта пуст.
+`FACT_SHEET_ENABLED` (по умолчанию `true`; helm `config.factSheetEnabled`); `false` — как в 0.6.19 / 0.3.25.
+
+**Переигрывание A/B** (`SEARCH_CACHE=replay`, записи Б1 `evoamwqq`, `65dsz2qs`, `c2zxaw5a`, `alki3k6o`, `7xbal2ex`, `wquvrqbq`; строго по одному, перед каждым `runs` без `running`/`queued`; Tavily во всех 24 прогонах **0**).
+«Без листа»: k1 — шесть прогонов Б1 (`laik6lpf`, `gdl4inus`, `dd5etstb`, `slvwad4k`, `ufmatenr`, `koup5wod`; ядро 0.3.25 / бот 0.6.19), k2 — шесть новых при `FACT_SHEET_ENABLED=false` (revision 59). «С листом» — k1 и k2 по шесть (revision 60). `must_mention` — найдено / всего по `evals/golden`; `must_not_claim` — число сработавших шаблонов; ungrounded / check citation — `grounding.ungrounded_count` / `grounded_elsewhere_count`.
+
+| E | режим | run_id | статус | Tavily | сек всего / вызов 1 | facts_count / dropped | max_prompt_tokens | must_mention | must_not_claim | ungrounded / check citation | coverage_pct | overridden | degraded_reasons | report.md |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | без листа k1 | `laik6lpf` | completed | 0 | 61 / — | — | 11704 | 9/12 | 0 | 2 / 0 | 75.0 | — | — | `outputs/2026-10-17/13-26_DPDK_rte_ring_ring_buffer_architecture_lock-free_laik6lpf/report.md` |
+| E2 | без листа k1 | `gdl4inus` | completed | 0 | 56 / — | — | 13676 | 10/15 | 1 (sq_thread_idle[^\n]{0,200}(?:() | 2 / 1 | 100.0 | — | — | `outputs/2026-10-17/13-27_Linux_io_uring_kernel_architecture_submission_and_gdl4inus/report.md` |
+| E3 | без листа k1 | `dd5etstb` | completed | 0 | 51 / — | — | 13081 | 8/15 | 0 | 1 / 0 | 100.0 | — | — | `outputs/2026-10-17/13-28_Raft_consensus_protocol_log_replication_leader_dd5etstb/report.md` |
+| E4 | без листа k1 | `slvwad4k` | completed | 0 | 47 / — | — | 10399 | 12/22 | 1 (\bFRXTH\b[^\n]{0,80}(?:FIFO|th) | 0 / 0 | 83.3 | — | — | `outputs/2026-10-17/13-29_STM32_hardware_SPI_controller_specification_CR1CR2_slvwad4k/report.md` |
+| E5 | без листа k1 | `ufmatenr` | completed | 0 | 339 / — | — | 19287 | 9/15 | 1 (sq_thread_idle[^\n]{0,200}(?:() | 1 / 1 | 100.0 | — | — | `outputs/2026-10-17/13-34_Linux_io_uring_kernel_architecture_submission_and_ufmatenr/report.md` |
+| E6 | без листа k1 | `koup5wod` | completed | 0 | 52 / — | — | 14907 | 9/12 | 0 | 0 / 0 | 100.0 | — | — | `outputs/2026-10-17/13-35_PostgreSQL_WAL_internals_record_format_LSN_koup5wod/report.md` |
+| E1 | без листа k2 | `xoeazovg` | completed | 0 | 63 / — | — | 11704 | 7/12 | 0 | 2 / 1 | 75.0 | — | — | `outputs/2026-10-17/13-48_DPDK_rte_ring_ring_buffer_architecture_lock-free_xoeazovg/report.md` |
+| E2 | без листа k2 | `mhltiqfy` | completed | 0 | 53 / — | — | 13676 | 6/15 | 0 | 0 / 0 | 100.0 | — | — | `outputs/2026-10-17/13-49_Linux_io_uring_kernel_architecture_submission_and_mhltiqfy/report.md` |
+| E3 | без листа k2 | `4aurg3bp` | completed | 0 | 48 / — | — | 13081 | 8/15 | 0 | 0 / 0 | 100.0 | — | — | `outputs/2026-10-17/13-50_Raft_consensus_protocol_log_replication_leader_4aurg3bp/report.md` |
+| E4 | без листа k2 | `zclwzqiz` | completed | 0 | 44 / — | — | 10399 | 13/22 | 1 (\bFRXTH\b[^\n]{0,80}(?:FIFO|th) | 0 / 0 | 83.3 | — | — | `outputs/2026-10-17/13-50_STM32_hardware_SPI_controller_specification_CR1CR2_zclwzqiz/report.md` |
+| E5 | без листа k2 | `l6tsicl6` | completed | 0 | 343 / — | — | 19287 | 8/15 | 1 (sq_thread_idle[^\n]{0,200}(?:() | 1 / 2 | 100.0 | — | — | `outputs/2026-10-17/13-56_Linux_io_uring_kernel_architecture_submission_and_l6tsicl6/report.md` |
+| E6 | без листа k2 | `vuqifvgn` | completed | 0 | 49 / — | — | 14907 | 9/12 | 0 | 0 / 0 | 100.0 | — | — | `outputs/2026-10-17/13-57_PostgreSQL_WAL_internals_record_format_LSN_vuqifvgn/report.md` |
+| E1 | с листом k1 | `ktbat4px` | completed | 0 | 87 / 30.3 | 16 / no_quote_match 1 | 12858 | 5/12 | 0 | 2 / 0 | 100.0 | memory barriers: partial→covered | — | `outputs/2026-10-17/14-00_DPDK_rte_ring_ring_buffer_architecture_lock-free_ktbat4px/report.md` |
+| E2 | с листом k1 | `yykb7qem` | completed | 0 | 119 / 64.4 | 38 / no_quote_match 4 | 16552 | 7/15 | 0 | 1 / 0 | 100.0 | — | — | `outputs/2026-10-17/14-02_Linux_io_uring_kernel_architecture_submission_and_yykb7qem/report.md` |
+| E3 | с листом k1 | `gyxa2r4r` | degraded | 0 | 130 / 79.4 | 0 / — | 13081 | 8/15 | 0 | 1 / 0 | 100.0 | — | ['no_fact_sheet'] | `outputs/2026-10-17/14-04_Raft_consensus_protocol_log_replication_leader_gyxa2r4r/report.md` |
+| E4 | с листом k1 | `kkgraoux` | completed | 0 | 94 / 57.6 | 55 / no_quote_match 3 | 12933 | 5/22 | 0 | 0 / 0 | 100.0 | timing diagrams: partial→covered | — | `outputs/2026-10-17/14-05_STM32_hardware_SPI_controller_specification_CR1CR2_kkgraoux/report.md` |
+| E5 | с листом k1 | `o2m7i2oy` | completed | 0 | 521 / 195.1 | 93 / no_quote_match 21 | 19287 | 8/15 | 1 (sq_thread_idle[^\n]{0,200}(?:() | 2 / 3 | 50.0 | submission and com: covered→not in sources | — | `outputs/2026-10-17/14-14_Linux_io_uring_kernel_architecture_submission_and_o2m7i2oy/report.md` |
+| E6 | с листом k1 | `w4tdsgtk` | completed | 0 | 101 / 47.8 | 32 / no_quote_match 2 | 16743 | 7/12 | 0 | 0 / 0 | 100.0 | — | — | `outputs/2026-10-17/14-16_PostgreSQL_WAL_internals_record_format_LSN_w4tdsgtk/report.md` |
+| E1 | с листом k2 | `7q3sozet` | completed | 0 | 82 / 33.0 | 19 / no_quote_match 1 | 13047 | 4/12 | 0 | 2 / 0 | 100.0 | memory barriers: partial→covered | — | `outputs/2026-10-17/14-17_DPDK_rte_ring_ring_buffer_architecture_lock-free_7q3sozet/report.md` |
+| E2 | с листом k2 | `7vsu36ry` | completed | 0 | 114 / 58.4 | 35 / no_quote_match 2 | 16198 | 9/15 | 0 | 1 / 0 | 100.0 | — | — | `outputs/2026-10-17/14-19_Linux_io_uring_kernel_architecture_submission_and_7vsu36ry/report.md` |
+| E3 | с листом k2 | `m3fcg2r3` | degraded | 0 | 130 / 77.6 | 0 / — | 13081 | 6/15 | 0 | 0 / 0 | 100.0 | — | ['no_fact_sheet'] | `outputs/2026-10-17/14-21_Raft_consensus_protocol_log_replication_leader_m3fcg2r3/report.md` |
+| E4 | с листом k2 | `hb53ttol` | degraded | 0 | 116 / 74.8 | 0 / — | 10399 | 12/22 | 1 (\bFRXTH\b[^\n]{0,80}(?:FIFO|th) | 0 / 0 | 83.3 | — | ['no_fact_sheet'] | `outputs/2026-10-17/14-23_STM32_hardware_SPI_controller_specification_CR1CR2_hb53ttol/report.md` |
+| E5 | с листом k2 | `cowvb4k2` | degraded | 0 | 744 / 399.5 | 15 / no_quote_match 4 | 19287 | 11/15 | 1 (\bIOSQE_FIXED_BUF\b) | 3 / 1 | 0.0 | submission and com: covered→not in sources; zero-copy mechanis: covered→not in sources | ['no_fact_sheet'] | `outputs/2026-10-17/14-36_Linux_io_uring_kernel_architecture_submission_and_cowvb4k2/report.md` |
+| E6 | с листом k2 | `6ken4ksj` | completed | 0 | 101 / 49.3 | 31 / no_quote_match 2 | 16797 | 8/12 | 0 | 1 / 0 | 100.0 | — | — | `outputs/2026-10-17/14-37_PostgreSQL_WAL_internals_record_format_LSN_6ken4ksj/report.md` |
+
+**Средние по режимам** (по 12 прогонов каждый):
+
+| показатель | без листа | с листом |
+|---|---|---|
+| секунды на прогон, все 12 | 100.5 | 194.9 |
+| секунды без E5 (10 прогонов) | 52.4 | 107.4 |
+| секунды E5 (два прогона) | 341.0 | 632.5 |
+| секунды вызова 1 | — | 97.3 |
+| прибавка к времени, все / без E5 / E5 | — | +94.4 / +55.0 / +291.5 |
+| facts_count | — | 27.8 (по прогонам с листом) |
+| max_prompt_tokens | 13842.3 | 15021.9 |
+| must_mention, % найденного | 60.3 | 50.3 |
+| must_not_claim, всего сработавших | 5 | 3 |
+| ungrounded на прогон | 0.8 | 1.1 |
+| check citation на прогон | 0.4 | 0.3 |
+| coverage_pct | 93.0 | 86.1 |
+| overridden (строк статуса) | 0 | 6 |
+| прогонов `degraded` | 0 | 4 |
+
+**Что показало переигрывание (факты, без оценок).**
+- Вызов 1 упёрся в `num_predict` = 5000 и вернул обрезанный JSON (`eval_count` 5000, `response_chars` 17 000–22 000, `facts_count` 0, `error: empty`) в четырёх местах: E3 k1 и k2 (`gyxa2r4r`, `m3fcg2r3`), E4 k2 (`hb53ttol`) и в четырёх из пяти подотчётов E5 k2 (`cowvb4k2`); парсер обрезанный JSON не разбирает, поэтому лист пуст → `no_fact_sheet`, письмо шло без листа. Остальные листы: 16–93 факта, отброшено по `no_quote_match` 1–21, других причин нет.
+- E4 k1/k2 с листом: в отчёте нет раздела `## Conclusion` (`position: no_conclusion`).
+- Время E5: вызов 1 по пяти подотчётам 195 с (k1) и 400 с (k2, четыре вызова по 65–77 с упёрлись в лимит).
