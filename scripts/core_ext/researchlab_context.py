@@ -386,12 +386,13 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
         unique.append(c)
     dup_chunks = len(kept) - len(unique)
 
-    # 4. at most K chunks per URL (in page order)
+    # 4. at most K chunks per web URL (in page order); a local document (MP-60) is one source whose chunks were already chosen by
+    # their embeddings, so K does not cut it (the budget of step 6 still does)
     per_url_count: dict[str, int] = {}
     limited = []
     for c in unique:
         per_url_count[c["url"]] = per_url_count.get(c["url"], 0) + 1
-        if not max_per_source or per_url_count[c["url"]] <= max_per_source:
+        if not max_per_source or meta.get(c["url"], {}).get("local") or per_url_count[c["url"]] <= max_per_source:
             limited.append(c)
     dropped_k = len(unique) - len(limited)
 

@@ -357,76 +357,10 @@ res_new_local_method = '''        return context
                 docs_formatted.append(f"Source: {url}\\nContent:\\n{content}")
             return "\\n\\n".join(docs_formatted)
 
-        # Case 2: Document exceeds budget -> slice by markdown headers with breadcrumbs and deduplicate
-        if self.researcher.verbose:
-            await stream_output(
-                "logs",
-                "planning_research",
-                "🤔 Local documents exceed context budget; slicing by markdown sections with breadcrumbs...",
-                self.researcher.websocket,
-            )
-
-        all_chunks = []
-        heading_re = re.compile(r"^(#{1,6})\\s+(.+)$")
-        for doc_idx, doc in enumerate(document_data):
-            src = doc.get("url", f"doc_{doc_idx}")
-            lines = doc.get("raw_content", "").splitlines()
-            stack = []
-            cur_lines = []
-
-            def flush_section():
-                if not cur_lines:
-                    return
-                body = "\\n".join(cur_lines).strip()
-                if not body:
-                    return
-                bpath = " > ".join(t for _, t in stack) if stack else src
-                if len(body) > 1500:
-                    paras = body.split("\\n\\n")
-                    cur_p = []
-                    cur_l = 0
-                    for p in paras:
-                        if cur_l + len(p) > 1500 and cur_p:
-                            all_chunks.append({
-                                "doc_idx": doc_idx,
-                                "source": src,
-                                "breadcrumb": bpath,
-                                "text": f"Source: {src}\\nSection: {bpath} >\\n" + "\\n\\n".join(cur_p).strip()
-                            })
-                            cur_p = [p]
-                            cur_l = len(p)
-                        else:
-                            cur_p.append(p)
-                            cur_l += len(p)
-                    if cur_p:
-                        all_chunks.append({
-                            "doc_idx": doc_idx,
-                            "source": src,
-                            "breadcrumb": bpath,
-                            "text": f"Source: {src}\\nSection: {bpath} >\\n" + "\\n\\n".join(cur_p).strip()
-                        })
-                else:
-                    all_chunks.append({
-                        "doc_idx": doc_idx,
-                        "source": src,
-                        "breadcrumb": bpath,
-                        "text": f"Source: {src}\\nSection: {bpath} >\\n{body}"
-                    })
-                cur_lines.clear()
-
-            for line in lines:
-                m = heading_re.match(line)
-                if m:
-                    flush_section()
-                    lvl = len(m.group(1))
-                    title = m.group(2).strip()
-                    while stack and stack[-1][0] >= lvl:
-                        stack.pop()
-                    stack.append((lvl, title))
-                else:
-                    cur_lines.append(line)
-            flush_section()
-
+        # Case 2: Document exceeds budget -> MP-60 (researchlab_pdf.py): sections (PDF outline, headings or Markdown), chunks of at most
+        # 1000 characters with breadcrumbs, selection by the embeddings of the sub-queries (threshold, whole chunks in the budget);
+        # an empty selection is an empty context (never the start of the document)
+        from ..researchlab_pdf import local_context as _local_context
         sub_queries = await self.plan_research(self.researcher.query, self.researcher.query_domains)
         if self.researcher.verbose:
             await stream_output(
@@ -437,40 +371,24 @@ res_new_local_method = '''        return context
                 True,
                 sub_queries,
             )
-
-        selected_chunk_indices = set()
-        chunk_docs = [{"raw_content": c["text"], "url": c["source"]} for c in all_chunks]
-
-        for sub_q in sub_queries:
-            if self.researcher.verbose:
-                await stream_output(
-                    "logs",
-                    "running_subquery_research",
-                    f"\\n🔍 Searching local sections for '{sub_q}'...",
-                    self.researcher.websocket,
-                )
-            sim_content = await self.researcher.context_manager.get_similar_content_by_query(sub_q, chunk_docs)
-            for idx, c in enumerate(all_chunks):
-                if idx not in selected_chunk_indices and c["text"] in sim_content:
-                    selected_chunk_indices.add(idx)
-
-        if not selected_chunk_indices:
-            selected_chunk_indices = set(range(len(all_chunks)))
-
-        sorted_indices = sorted(list(selected_chunk_indices))
-        final_chunks = []
-        cur_chars = 0
-        for idx in sorted_indices:
-            c_text = all_chunks[idx]["text"]
-            if cur_chars + len(c_text) > max_ctx_chars and final_chunks:
-                break
-            final_chunks.append(c_text)
-            cur_chars += len(c_text)
-
-        return "\\n\\n".join(final_chunks)
+        text, local_stats = await _local_context(document_data, sub_queries, self.researcher.memory.get_embeddings(), max_ctx_chars)
+        if self.researcher.websocket and hasattr(self.researcher.websocket, "send_json"):
+            try:
+                await self.researcher.websocket.send_json({"context_stats": {"kind": "local_docs", "label": self.researcher.query, "local_docs": local_stats}})
+            except Exception:
+                pass
+        return text
 
     async def _get_context_by_web_search(self, query, scraped_data: list | None = None, query_domains: list | None = None):'''
 apply(researcher_path, "patch_4f_p32_local_method", res_old_anchor, res_new_local_method)
+
+# 4g. MP-60: the document loader keeps the path of a file (the sections of a PDF are read from the file by PyMuPDF)
+doc_old_path = """                        "url": os.path.basename(page.metadata['source'])
+                    })"""
+doc_new_path = """                        "url": os.path.basename(page.metadata['source']),
+                        "path": page.metadata['source']
+                    })"""
+apply(doc_path, "patch_4g_document_loader_path", doc_old_path, doc_new_path)
 
 # 5. Patch query_processing.py to pass role, headers, and apply C1 & C6 filtering
 qp_path = "/usr/src/app/gpt_researcher/actions/query_processing.py"
@@ -2220,6 +2138,7 @@ apply(wm_path, "patch_25e_aspects_to_handler",
 # 26. MP-30: the fact sheet. Call 1 (SMART, T=0.1) extracts verified atomic facts from the numbered context; the writer prompt gets the sheet
 #     (shortened to the prompt budget, never the context) with the rule "prefer the sheet; other values from the sources with [n]"; the sheet goes to trace.json (content.fact_sheets).
 install_file(f"{CORE_EXT_DIR}/researchlab_facts.py", f"{pkg_dir}/researchlab_facts.py", "patch_26a_facts_module")
+install_file(f"{CORE_EXT_DIR}/researchlab_pdf.py", f"{pkg_dir}/researchlab_pdf.py", "patch_4h_local_pdf_module")  # MP-60
 apply(rg_path, "patch_26b_base_len",
       '''    instructions = headers.get("report_instructions") if isinstance(headers, dict) else None
     instructions, _grounding_block = _researchlab_directives(instructions, report_type)
