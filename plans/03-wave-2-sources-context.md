@@ -992,4 +992,69 @@ PDF не скрапился с волны 0) — главная находка �
 
 ### Итог по критериям (без оценки качества отчётов)
 К1 — не выполнен на E1 (primary 42,2 → 17,5; причина: правило `doxygen_reference` + состав выдачи), на остальных темах выше базы, stale и deny 0; К2 — только E2 (10/10/10), на остальных по множеству 6–9 из 10, порядок 0–1; К3 — ниже базы E1, E4, E5, среднее 60,7 → 58,0, пометки 3,4 → 2,7; К4 — E4 1,76× (PDF `st.com`, таймаут 60 с), остальные в пределе; К5 — тесты есть. Чинить не пытался.
+| 2026-10-17 | рабочий агент | **R-5.1, R-5.2** (после приёмки): PDF-скачивание — connect 5 / read 15 / всего 25 с (`PDF_TIMEOUT_S`), E4 сбор 64–68 → 17–21 с, прогон 118 → 77 с (1,15×); потеря primary на E1 — ошибка скрапера MP-15 (обёртки с `nav`/`sidebar` в имени класса удаляли страницу целиком, 12 из 88 страниц теряли > 50 % текста), исправлена; правила фильтра для primary не менялись; ядро `0.3.19`, revision 52; перепрогон E1 × 2, E4 × 2 (54 запроса): E1 primary 17,5 → 21,7 %, E4 77 с. «R-5: результаты» (§15). |
+
+## 15. R-5: результаты
+
+**К2 — решение ревьюера (запись):** порядок первых 10 источников на живой выдаче не воспроизводим; мера критерия 2 — совпадение множества первых 10 в паре k1 / k2: E2 10, E4 9, E3 8, E6 7, E1 6. К3 — оценка слепой сверкой ревьюера (база E1 91,7 — шум: в фазе 2 было 58,3; среднее 60,7 → 58,0 в пределах шума).
+
+Ядро `0.3.19`, бот `0.6.15`, helm revision **51** (воспроизведение записи) и **52** (`SEARCH_CACHE=off`, `SIMILARITY_THRESHOLD` 0,35, `PDF_TIMEOUT_S` 25, `MAX_CHUNKS_PER_SOURCE` 4, `MAX_ITERATIONS` 6; поды Ready). Тесты 890 passed / 4 skipped, ruff и mypy чистые.
+
+### R-5.1 (К4, E4): таймаут PDF
+`download_pdf` (`researchlab_scrape.py`, патч 20c): connect 5 с, read 15 с за ожидание, общий предел на скачивание одного PDF `PDF_TIMEOUT_S` = 25 с (ConfigMap `pdfTimeoutS`, `values.yaml` — явно; предел проверяется на каждом куске, поэтому «капающий» хост тоже ограничен; connect и read не больше общего предела). Тесты: `test_mp15.py::test_pdf_download_total_limit_stops_a_trickling_host`, `::test_a_silent_host_is_bounded_by_the_read_timeout`. Результат на E4: сбор **64–68 с → 17,5 и 21,2 с**, прогон 118 → 72 и 82 с (среднее 77 с при пределе 81; база 67 с, 1,15×). В обоих прогонах PDF `www.st.com/content/ccc/…SPI.pdf` по-прежнему попал в выдачу и по-прежнему не скачивается — теперь за ≤ 25 с.
+
+### R-5.2 (К1, E1): разбор — основная потеря в скраперe MP-15, не в правилах фильтра
+
+Первоисточники (`primary`) в контексте базы E1 (`h7az3u6r`, `zxnso2zv`) и их судьба в приёмке (`i6ew4uw2`, `cwpfsnlr`); «скрапер» = `Content too short or empty` в логе ядра сразу после `Added source url to research`:
+
+| primary-URL базы | где в базе (симв.) | приёмка `i6ew4uw2` | приёмка `cwpfsnlr` |
+|---|---|---|---|
+| `doc.dpdk.org/api/rte__ring_8h.html` | оба (3239, 2139) | в контексте (1022; два чанка отбросил `doxygen_reference`) | в контексте (1022) |
+| `doc.dpdk.org/api/rte__ring__rts_8h.html` | `h7az3u6r` (4387) | не пришёл из поиска | в контексте (2416) |
+| `doc.dpdk.org/guides/prog_guide/ring_lib.html` | оба (6716, 4375) | пришёл из поиска, **скрапер вернул пусто** | пришёл из поиска, **скрапер вернул пусто** |
+| `doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html` | `h7az3u6r` (10 492) | пришёл, **скрапер: пусто** | не пришёл |
+| `doc.dpdk.org/guides-25.11/prog_guide/ring_lib.html` | `zxnso2zv` (9972) | не пришёл | пришёл, **скрапер: пусто** |
+
+Причина: `remove_furniture` (патч 20b, фаза 3) удалял элементы, у которых в имени класса была часть `nav` или `sidebar` по границе дефиса: на сайте `doc.dpdk.org` (тема Read the Docs) это `wy-grid-for-nav`, `wy-nav-content-wrap`, `wy-nav-content` — то есть вся обёртка контента; те же страницы дали ноль на `stormatics.tech` (`content-has-sidebar`) и почти ноль на `controllerstech.com` (`for_sidebar`). Офлайн-оценка фазы 3 это не показала: суммарные символы -18 %, а три страницы DPDK с нулём терялись среди 88. Пересчёт скрапера на тех же страницах показал 12 из 88 страниц с потерей > 50 % текста (три DPDK-справочника, `stormatics`, `mindfruit`, `controllerstech`, `liburing man`). Поиск (Tavily) и порог сходства потерь не дали: URL были в `Added source url…`; бюджет 0 (`budget: 0`), лимит 4 на URL срезал по 16–18 чанков, правила — 3 и 4 чанка на прогон (`doxygen_reference` 2 + `page_stub` 1–2), из них primary — только `doxygen_reference` на `rte_ring_8h.html`.
+
+Правка (в коде скрапера, не в правилах): признак furniture — только точное слово класса/идентификатора (`nav`, `sidebar`, `menu`, `footer`, `breadcrumb(s)`, `cookie…`, `consent…`, `gdpr…`, `skip-link`, `navbar`, `newsletter`), а не часть имени; элемент, держащий больше 40 % текста страницы, никогда не удаляется (`MAX_FURNITURE_SHARE`). Тесты: `test_mp15.py::test_content_wrappers_with_nav_or_sidebar_in_a_class_name_are_kept`, `::test_an_exact_furniture_class_is_cut_but_not_when_it_holds_most_of_the_page`. Скрапер на тех же 87 страницах: страниц с потерей > 50 % — **4** (`lwn.net/Articles/879724` и `776703` — ветки комментариев; `akmalkhaniub.github.io` и `initnode.dev` — повторяющиеся блоки), символов 1 474 716 → 1 321 028, доля служебных строк 77 % → 31 %.
+
+**Правила фильтра для яруса primary не менял.** Проверка воспроизведением записи E1 `22stxiz7` (Tavily 0, `SIMILARITY_THRESHOLD` 0,35):
+
+| набор | primary % | primary-URL (симв.) |
+|---|---|---|
+| запись `22stxiz7` (`0.3.17`, до MP-15) | 30,9 | `rte_ring_8h` 3846, `rte_ring__rts_8h` 4033, `guides/ring_lib` 4296, `api-19.05/rte_ring_8h_source` 1164 |
+| воспроизведение `0.3.18` (скрапер с ошибкой) | 18,5 | `rte_ring_8h` 3019, `rte_ring__rts_8h` 3785 |
+| воспроизведение `0.3.19` (`puxo2n7e`) | **28,7** | `rte_ring_8h` 3019, `rte_ring__rts_8h` 3785, `guides/prog_guide/ring_lib` 4368 |
+
+Правила MP-15 на primary в воспроизведении `0.3.19` затронули один чанк (`doxygen_reference` на `rte_ring_8h.html`, ≈ 830 симв., ≈ 2 п.п. доли); остальные 4 отброшенных — `page_stub` на сторонних сайтах и архиве рассылки. Условие ревьюера («основную потерю дают правила на primary») не выполнено, поэтому исключение для primary не вводилось; добавлено `context_stats.junk_urls` (url, ярус, правило) для таких проверок.
+
+### Перепрогон E1 и E4 (`SEARCH_CACHE=off`, 54 запроса Tavily: 12, 15, 12, 15; ошибок нет)
+
+run_id: **E1 `r6pdqqg6`, `2ybh6qi5`; E4 `s3qpfyww`, `6rqlite6`.**
+
+| тема | набор | прогоны | primary %: по прогонам | среднее | stale | deny | must_mention % (среднее) | пометки (среднее) | время, с (по прогонам) | сбор, с | max prompt | Conclusion | junk (по правилам, сумма) | URL в контексте | tavily |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | база | h7az3u6r, zxnso2zv | [50.7, 33.6] | 42.2 | 24 | 12 | 91.7 ([91.7, 91.7]) | 1.5 ([1, 2]) | [65, 60] (ср. 62.5) | [8.2, 10.3] | [13600, 14736] | [True, True] | - | [11, 12] | [None, None] |
+| E1 | приёмка (фаза 5) | i6ew4uw2, cwpfsnlr | [10.7, 24.4] | 17.5 | 0 | 0 | 62.5 ([58.3, 66.7]) | 3 ([4, 2]) | [62, 56] (ср. 59) | [10.9, 9.8] | [8922, 10796] | [True, True] | {'doxygen_reference': 4, 'page_stub': 3} | [10, 12] | [12, 12] |
+| E1 | после R-5 | r6pdqqg6, 2ybh6qi5 | [18.8, 24.6] | 21.7 | 0 | 0 | 79.2 ([75.0, 83.3]) | 2.5 ([3, 2]) | [122, 64] (ср. 93) | [13.4, 13.9] | [15068, 14038] | [True, True] | {'page_stub': 4, 'doxygen_reference': 1, 'numbered_listing': 3} | [20, 20] | [12, 12] |
+| E4 | база | ezvqh5zl, kalaf62y | [0.0, 0.0] | 0.0 | 0 | 4 | 84.1 ([86.4, 81.8]) | 12.5 ([13, 12]) | [71, 63] (ср. 67) | [16.8, 14.8] | [16666, 15950] | [True, True] | - | [8, 13] | [None, None] |
+| E4 | приёмка (фаза 5) | lvbqlsyf, apixvkxc | [2.1, 1.5] | 1.8 | 0 | 0 | 68.2 ([54.5, 81.8]) | 2 ([3, 1]) | [118, 118] (ср. 118) | [67.6, 64.4] | [13496, 14593] | [True, True] | {'numbered_listing': 3, 'page_chrome': 4} | [18, 16] | [16, 17] |
+| E4 | после R-5 | s3qpfyww, 6rqlite6 | [0.4, 0.0] | 0.2 | 0 | 0 | 65.9 ([59.1, 72.7]) | 6.5 ([5, 8]) | [72, 82] (ср. 77) | [17.5, 21.2] | [13999, 15452] | [True, True] | {'page_chrome': 1, 'numbered_listing': 4} | [17, 16] | [15, 15] |
+
+Первоисточники E1 по прогонам (URL, симв. в контексте):
+
+```
+база h7az3u6r: doc.dpdk.org/api/rte__ring_8h.html 3239; doc.dpdk.org/api/rte__ring__rts_8h.html 4387; doc.dpdk.org/guides-21.02/prog_guide/ring_lib.html 10492; doc.dpdk.org/guides/prog_guide/ring_lib.html 6716
+база zxnso2zv: doc.dpdk.org/api/rte__ring_8h.html 2139; doc.dpdk.org/guides-25.11/prog_guide/ring_lib.html 9972; doc.dpdk.org/guides/prog_guide/ring_lib.html 4375
+приёмка (фаза 5) i6ew4uw2: doc.dpdk.org/api/rte__ring_8h.html 1022; doc.dpdk.org/api/structrte__ring.html 1915
+приёмка (фаза 5) cwpfsnlr: doc.dpdk.org/api/rte__ring_8h.html 1022; doc.dpdk.org/api/rte__ring__hts_8h.html 2860; doc.dpdk.org/api/rte__ring__rts_8h.html 2416; doc.dpdk.org/api/structrte__ring.html 1915
+после R-5 r6pdqqg6: doc.dpdk.org/api-21.05/structrte__ring.html 1010; doc.dpdk.org/api/rte__ring_8h.html 2955; doc.dpdk.org/guides/mempool/ring.html 1672; doc.dpdk.org/guides/prog_guide/ring_lib.html 3295
+после R-5 2ybh6qi5: doc.dpdk.org/api-20.08/rte__ring__elem_8h_source.html 1144; doc.dpdk.org/api/rte__ring_8h.html 1022; doc.dpdk.org/api/rte__ring__rts_8h.html 3974; doc.dpdk.org/guides/mempool/ring.html 1672; doc.dpdk.org/guides/prog_guide/ring_lib.html 3334
+```
+
+- **К1, E1:** primary 42,2 (база) → 17,5 (фаза 5) → **21,7** (после R-5: 18,8 и 24,6). `guides/prog_guide/ring_lib.html` вернулся (3295 и 3334 симв.). До базы не дотягивает по структуре: в базе доля создавалась дублями одной страницы в старых версиях (`guides-21.02` 10 492 симв., `guides-25.11` 9972 симв. вместе с актуальной), которые теперь отбрасывает выбор версии (MP-11); в контексте стало 20 URL вместо 11–12, т.е. тот же объём первоисточников делится на больший контекст. Stale и deny — 0.
+- **К1, E4:** primary 0 → 1,8 → 0,2 %: `www.st.com` недоступен (PDF не скачиваются), остальное — форум `community.st.com`.
+- **К3:** `must_mention` E1 91,7 (база) → 62,5 → **79,2** (75,0 и 83,3); E4 84,1 → 68,2 → **65,9** (59,1 и 72,7). Пометки валидатора E1 1,5 → 3 → 2,5; E4 12,5 → 2 → 6,5. По критерию решает слепая сверка ревьюера.
+- **К4:** E4 67 → 118 → **77 с** (1,15×, предел 81); E1 62,5 → 59 → **93 с** — первый прогон `r6pdqqg6` 122 с из-за стадии планирования 64,6 с (первый прогон после перезапуска пода ядра: холодная загрузка; второй прогон — 64 с, планирование 3,3 с); без выброса E1 ≈ 64 с.
 
