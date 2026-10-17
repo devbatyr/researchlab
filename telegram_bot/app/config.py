@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     strategic_llm_model: str = "gemma4:12b"
     ollama_embedding_model: str = "nomic-embed-text"
 
+    # MP-41: claim judge (an experiment, off by default; plans/04 section 7)
+    judge_enabled: bool = False
+    judge_model: str = "gemma4:12b"
+    judge_think: bool = False
+    judge_timeout_s: float = 180.0
+
     # Paths
     outputs_dir: str = "/app/outputs"
     my_docs_dir: str = "/app/my-docs"

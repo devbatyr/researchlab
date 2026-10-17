@@ -35,6 +35,10 @@ data:
   RUN_IDLE_TIMEOUT_S: {{ .Values.config.runIdleTimeoutS | default "1800" | quote }}
   RUN_TOTAL_TIMEOUT_S: {{ .Values.config.runTotalTimeoutS | default "14400" | quote }}
   MAX_CONCURRENT_RUNS: {{ .Values.config.maxConcurrentRuns | default "1" | quote }}
+  JUDGE_ENABLED: {{ .Values.config.judgeEnabled | default "false" | quote }}
+  JUDGE_MODEL: {{ .Values.config.judgeModel | default "gemma4:12b" | quote }}
+  JUDGE_THINK: {{ .Values.config.judgeThink | default "false" | quote }}
+  JUDGE_TIMEOUT_S: {{ .Values.config.judgeTimeoutS | default "180" | quote }}
   MIN_REPORT_CHARS: {{ .Values.config.minReportChars | default "500" | quote }}
   REPORT_LANGUAGE: {{ .Values.config.reportLanguage | default "english" | quote }}
   MAX_ITERATIONS: {{ .Values.config.maxIterations | default "4" | quote }}

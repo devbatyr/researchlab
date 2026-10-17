@@ -18,6 +18,18 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import aiohttp
 
+from ..domain.grounding import (
+    analyze_citations,
+    extract_citations,
+    remove_sources_sections,
+    report_units,
+    source_texts,
+    strip_grounding_annotations,
+    strip_non_prose,
+)
+from ..domain.source_meta import is_old_marker, source_type, tier, version
+from .quality import parse_source_headers
+
 VERDICTS = ("supported", "not_supported", "contradicted", "cannot_tell", "proposal_or_outdated")
 MAX_CLAIMS_PER_CALL = 20
 MAX_SOURCE_CHARS = 14000  # per call, over all cited sources: chunks that share words with the claims are kept
@@ -234,3 +246,56 @@ async def judge_claims(sources: Mapping[int, Source], claims: Sequence[Claim], *
 def is_error_verdict(verdict: str) -> bool:
     """The classes that become a mark in the report: everything but supported / cannot_tell."""
     return verdict in ("not_supported", "contradicted", "proposal_or_outdated")
+
+
+def make_source(n: int, url: str, text: str, headers: Mapping[str, Mapping[str, Any]], profile: Optional[Mapping[str, Any]]) -> Source:
+    """Header fields from the context header when it has them, else from the URL and the text (traces before core 0.3.15)."""
+    h = headers.get(url)
+    if h:
+        return Source(n, url, text, h["tier"], h["type"], h["version"], bool(h["old"]))
+    ver = version(url, "")
+    typ = source_type(url, "", text)
+    if re.match(r"^https?://(?:www\.)?lwn\.net/Articles/\d+", url, re.I):
+        typ = "article"
+    return Source(n, url, text, tier(url, profile), typ, ver, is_old_marker(url, ver))
+
+
+async def judge_report(report_md: str, context_chunks: Sequence[str], source_map: Mapping[int, str], *, base_url: str, model: str,
+                       think: bool = False, timeout_s: float = JUDGE_TIMEOUT_S, profile: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """One judge pass over a report (MP-41 step 2, wiring): every sentence or table row with `[n]` against the chunks of the sources it cites.
+
+    Returns the `quality.judge` block: model, claims, verdict counts, flagged [{id, verdict, reason, quote, cited, claim}], seconds, timeout,
+    skipped_gap and `unsupported` (not_supported + contradicted + proposal_or_outdated). The report text is never changed.
+    """
+    text, _ = remove_sources_sections(strip_grounding_annotations(report_md))
+    cited = set(analyze_citations(text, source_map)["cited"])
+    texts = source_texts("\n\n".join(context_chunks), source_map) if source_map else {}
+    headers = parse_source_headers(list(context_chunks))
+    sources = {n: make_source(n, source_map[n], t, headers, profile) for n, t in texts.items() if n in cited}
+    claims: List[Claim] = []
+    for u in report_units(strip_non_prose(text)):
+        cites = tuple(sorted({n for n in extract_citations(u) if n in source_map}))
+        if cites and not u.strip().startswith("citations"):
+            claims.append(Claim(len(claims) + 1, re.sub(r"^[\-\*]\s+", "", u.strip()), cites))
+    started = time.monotonic()
+    verdicts, stats = await judge_claims(sources, claims, base_url=base_url, model=model, think=think, deadline_s=timeout_s,
+                                         num_predict=6144 if think else 2048)
+    flagged = [{"id": c.id, "verdict": verdicts[c.id]["verdict"], "reason": verdicts[c.id]["reason"], "quote": verdicts[c.id]["quote"],
+                "cited": list(c.cited), "claim": c.text[:300]}
+               for c in claims if c.id in verdicts and is_error_verdict(verdicts[c.id]["verdict"])]
+    counts: Dict[str, int] = {}
+    for v in verdicts.values():
+        counts[v["verdict"]] = counts.get(v["verdict"], 0) + 1
+    return {"model": model, "think": think, "claims": len(claims), "judged": len(verdicts), "verdicts": counts, "flagged": flagged,
+            "unsupported": len(flagged), "seconds": round(time.monotonic() - started, 1), "timeout": stats.timeout,
+            "failed_calls": stats.failed_calls, "skipped_gap": stats.skipped_gap_statements}
+
+
+def judge_banner_line(judge: Mapping[str, Any], max_items: int = 5) -> str:
+    """`⚖️ судья: N пометок` and a short list; '' when nothing was flagged."""
+    flagged = judge.get("flagged") or []
+    if not flagged:
+        return ""
+    items = "; ".join(f"#{f['id']} {f['verdict']} " + ",".join(f"[{n}]" for n in f["cited"]) + f" «{f['claim'][:50].strip()}»" for f in flagged[:max_items])
+    more = f" (+{len(flagged) - max_items})" if len(flagged) > max_items else ""
+    return f"> ⚠️ **Warning: judge.** ⚖️ судья: {len(flagged)} пометок — {items}{more}"

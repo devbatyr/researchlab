@@ -62,7 +62,7 @@ telegramBot:
   enabled: true
   image:
     repository: "researchlab/telegram-bot"
-    tag: "0.6.17"
+    tag: "0.6.18"
   replicaCount: 1
   resources:
     requests:
@@ -135,6 +135,10 @@ config:
   ollamaBaseUrl: "http://192.168.1.20:11434"
   ollamaNumCtx: "32768"
   ollamaThink: "false"
+  judgeEnabled: "false"  # MP-41 claim judge: an experiment, off (plans/04 section 7)
+  judgeModel: "gemma4:12b"
+  judgeThink: "false"
+  judgeTimeoutS: "180"
   fastLlm: "ollama:qwen3.5:9b"
   fastLlmProvider: "ollama"
   fastLlmModel: "qwen3.5:9b"

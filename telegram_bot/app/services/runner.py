@@ -23,6 +23,7 @@ from ..domain.models import ProgressSnapshot, ResearchRequest, RunResult, RunSta
 from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
 from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
+from .judge import judge_banner_line, judge_report
 from .progress import apply_event
 from .quality import (
     add_prompt_truncation_banner,
@@ -357,6 +358,19 @@ class ResearchRunner:
                         run_status = RunStatus.DEGRADED
                 except Exception as e:
                     logger.warning(f"Could not compute quality v2: {e}")
+
+                # MP-41: claim judge, an experiment behind JUDGE_ENABLED (off by default); never changes the text of the report, never fails the run
+                if self.settings.judge_enabled and source_map:
+                    try:
+                        judge = await judge_report(
+                            report_md_content, context_chunks, source_map, base_url=self.settings.ollama_base_url, model=self.settings.judge_model,
+                            think=self.settings.judge_think, timeout_s=self.settings.judge_timeout_s, profile=get_profile(req.profile_id))
+                        quality_dict["judge"] = judge
+                        quality_dict["judge_unsupported"] = judge["unsupported"]
+                        report_md_content = add_sources_banner(report_md_content, judge_banner_line(judge))
+                    except Exception as e:  # Ollama down, bad answer: the report goes out as it is
+                        logger.warning(f"Judge failed: {type(e).__name__}: {e}")
+                        quality_dict["judge"] = {"model": self.settings.judge_model, "error": f"{type(e).__name__}: {e}"[:300]}
 
                 # Prepend YAML frontmatter if not already present (only for validated reports)
                 if report_md_path and os.path.exists(report_md_path):
