@@ -42,12 +42,44 @@ def run(coro):
 def test_gaps_are_not_in_sources_first_then_partial_and_limited(monkeypatch):
     facts = [fact("CR1/CR2 registers", 1, "a"), fact("CR1/CR2 registers", 1, "b"), fact("configuration bits", 2, "c")]
     got = g.select_gaps(ASPECTS, facts, 3)
-    assert [(x["aspect"], x["status"]) for x in got] == [("timing diagrams", "not in sources"), ("DMA requests", "not in sources"), ("configuration bits", "partial")]
+    assert [(x["aspect"], x["reason"]) for x in got] == [("timing diagrams", "no_facts"), ("DMA requests", "no_facts"), ("configuration bits", "one_fact")]
     assert [x["aspect"] for x in g.select_gaps(ASPECTS, facts, 1)] == ["timing diagrams"]
     monkeypatch.delenv("GAP_SEARCH_MAX_QUERIES", raising=False)
     assert len(g.select_gaps(ASPECTS, [])) == 3 and g.select_gaps(ASPECTS, [fact(a, 1, a) for a in ASPECTS for _ in (1, 2)]) == []
     monkeypatch.setenv("GAP_SEARCH_MAX_QUERIES", "bogus")
     assert g.max_queries() == 3
+
+
+NUMBERED = ("[1] Source: https://www.st.com/rm | Tier: primary | Type: docs\nTitle: T\nContent: x\n\n"
+            "[2] Source: https://blog.example/b | Tier: community | Type: article\nTitle: T\nContent: y\n\n"
+            "[3] Source: https://forum.example/c | Tier: community | Type: other\nTitle: T\nContent: z\n")
+
+
+def test_tiers_are_read_from_the_headers_of_the_numbered_context():
+    assert g.tiers_of_numbered(NUMBERED) == {1: "primary", 2: "community", 3: "community"} and g.tiers_of_numbered("") == {}
+
+
+def test_an_aspect_with_enough_facts_but_none_from_a_primary_source_is_a_gap_last():
+    tiers = g.tiers_of_numbered(NUMBERED)
+    facts = [fact("CR1/CR2 registers", 2, "a"), fact("CR1/CR2 registers", 3, "b"),  # two facts, no primary source
+             fact("configuration bits", 1, "c"), fact("configuration bits", 2, "d"),  # two facts, one primary: not a gap
+             fact("timing diagrams", 3, "e")]  # one fact (and not primary): one_fact, not no_primary
+    got = g.select_gaps(ASPECTS, facts, 5, tiers, True)
+    assert [(x["aspect"], x["reason"]) for x in got] == [("DMA requests", "no_facts"), ("timing diagrams", "one_fact"), ("CR1/CR2 registers", "no_primary")]
+    assert [x["aspect"] for x in g.select_gaps(ASPECTS, facts, 2, tiers, True)] == ["DMA requests", "timing diagrams"]  # the limit cuts from the end
+    # the rule needs primary domains in the profile and known tiers; without them two facts are enough
+    assert [x["reason"] for x in g.select_gaps(ASPECTS, facts, 5, tiers, False)] == ["no_facts", "one_fact"]
+    assert [x["reason"] for x in g.select_gaps(ASPECTS, facts, 5, {}, True)] == ["no_facts", "one_fact"]
+    assert g.aspect_stats(ASPECTS, facts, tiers)[1] == ("configuration bits", 2, 1)
+
+
+def test_the_gap_pass_gets_the_tiers_from_the_numbered_context_and_names_the_reason():
+    facts = [fact(a, 2, a + str(i)) for a in ASPECTS[:3] for i in (1, 2)] + [fact("DMA requests", 1, "d1"), fact("DMA requests", 1, "d2")]
+    res = run(g.gap_pass(Conductor(), TOPIC, HEADERS, ASPECTS, facts, Ws(), NUMBERED))
+    assert [x["reason"] for x in res["gaps"]] == ["no_primary"] * 3 and res["stats"]["queries"] == 3
+    assert [x["reason"] for x in res["stats"]["gaps"]] == ["no_primary"] * 3
+    no_primary_domains = {"profile_id": "systems", "source_tiers": {"primary_domains": [], "secondary_domains": [], "deny_domains": []}}
+    assert run(g.gap_pass(Conductor(), TOPIC, no_primary_domains, ASPECTS, facts, Ws(), NUMBERED))["stats"]["queries"] == 0
 
 
 def test_queries_use_the_subject_before_the_colon_and_the_profile_suffix():
@@ -236,7 +268,7 @@ def test_gap_pass_is_off_without_a_conductor_or_by_the_flag(monkeypatch):
     assert run(g.gap_pass(None, TOPIC, HEADERS, ASPECTS, facts)) is None
     res = run(g.gap_pass(Conductor(), TOPIC, HEADERS, ASPECTS, facts, Ws()))
     assert res["stats"]["query_texts"] == [f"STM32 hardware SPI controller specification {a} register map" for a in ("configuration bits", "timing diagrams", "DMA requests")]
-    assert [x["status"] for x in res["gaps"]] == ["not in sources"] * 3
+    assert [x["reason"] for x in res["gaps"]] == ["no_facts"] * 3 and "status" not in res["gaps"][0]
     monkeypatch.setenv("GAP_SEARCH_ENABLED", "false")
     assert run(g.gap_pass(Conductor(), TOPIC, HEADERS, ASPECTS, facts)) is None
     monkeypatch.setenv("GAP_SEARCH_ENABLED", "true")
@@ -290,3 +322,13 @@ def test_patch_27_runs_after_the_sheet_and_rebuilds_the_context_once_with_the_fu
     assert "_researchlab_conductor" in p["patch_27b_keep_conductor"][1]
     _, e = p["patch_26e_main_fact_sheet"]
     assert "number=_researchlab_number_sources" in e
+
+
+def test_the_numbered_context_reaches_the_gap_pass_in_both_places():
+    assert '_gap_pass(getattr(websocket, "_researchlab_conductor", None), query, headers, _asp, _fs["facts"], websocket, _numbered_ctx)' in _patches()["patch_27d_gap_pass"][1]
+    assert "res[\"facts\"], websocket, numbered_context)" in (EXT / "researchlab_facts.py").read_text(encoding="utf-8")
+
+
+def test_dry_run_script_prints_aspects_gaps_queries_domains_and_the_credit_bound():
+    src = (ROOT / "scripts" / "gap_dry_run.py").read_text(encoding="utf-8")
+    assert "include_domains of the primary pass" in src and "credits upper bound" in src and "g.select_gaps(aspects, facts, 3, tiers" in src

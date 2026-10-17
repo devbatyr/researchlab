@@ -1,8 +1,8 @@
 """MP-14: the second search pass on the gaps of the fact sheet (one iteration).
 
-Installed into gpt_researcher/ by scripts/patch_server_utils.py (patch 27a). After the fact sheet (MP-30) an aspect of the topic with no fact
-is `not in sources`, with one fact `partial`. For each such aspect (not in sources first, then partial; at most GAP_SEARCH_MAX_QUERIES) one
-query `<subject of the topic> <aspect> <specification | register map | documentation>` is searched: the primary pass first (include_domains =
+Installed into gpt_researcher/ by scripts/patch_server_utils.py (patch 27a). After the fact sheet (MP-30) a gap is an aspect of the topic with no fact, with one fact, or (R-4.3) with no fact from a primary
+source (reasons no_facts, one_fact, no_primary, in this order; at most GAP_SEARCH_MAX_QUERIES): for each
+gap one query `<subject of the topic> <aspect> <specification | register map | documentation>` is searched, the primary pass first (include_domains =
 primary domains of the profile), the open pass only when the primary pass gave no URL; the deny filter, the primary-only filter of the primary
 pass and the visited-URL filter are those of the main search. The new pages are scraped and compressed against the gap query as in the main
 research; the new chunks go into the context (new primary chunks first, then the MP-21 budget decides), and the fact sheet gets the facts of the
@@ -50,10 +50,21 @@ def _norm(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", (text or "").lower()).split())
 
 
-def aspect_counts(aspects: Sequence[str], facts: Sequence[Mapping[str, Any]]) -> List[Tuple[str, int]]:
-    """[(aspect, number of facts of it)]; a fact belongs to the aspect with the same words (or one containing the other)."""
+def tiers_of_numbered(numbered_ctx: str) -> Dict[int, str]:
+    """n -> tier of the source, read from the headers `[n] Source: <url> | Tier: <tier> | ...` of the numbered context."""
+    out: Dict[int, str] = {}
+    for m in HEADER_RE.finditer(numbered_ctx or ""):
+        t = re.search(r"\| Tier: ([^|\n]+)", m.group(3) or "")
+        if m.group(1) and t:
+            out[int(m.group(1))] = t.group(1).strip()
+    return out
+
+
+def aspect_stats(aspects: Sequence[str], facts: Sequence[Mapping[str, Any]], tiers: Optional[Mapping[int, str]] = None) -> List[Tuple[str, int, int]]:
+    """[(aspect, facts, facts whose source is of the primary tier)]; a fact belongs to the aspect with the same words (or one containing the other)."""
     keys = [_norm(a) for a in aspects]
     counts = [0] * len(aspects)
+    primary = [0] * len(aspects)
     for f in facts:
         k = _norm(str(f.get("aspect") or ""))
         if not k:
@@ -61,17 +72,25 @@ def aspect_counts(aspects: Sequence[str], facts: Sequence[Mapping[str, Any]]) ->
         for i, a in enumerate(keys):
             if a and (a == k or a in k or k in a):
                 counts[i] += 1
+                try:
+                    primary[i] += (tiers or {}).get(int(f.get("source"))) == "primary"
+                except (TypeError, ValueError):
+                    pass
                 break
-    return list(zip(aspects, counts))
+    return list(zip(aspects, counts, primary))
 
 
-def select_gaps(aspects: Sequence[str], facts: Sequence[Mapping[str, Any]], limit: Optional[int] = None) -> List[Dict[str, str]]:
-    """[{"aspect", "status"}]: aspects with status `not in sources` (no fact) then `partial` (one fact), at most `limit`."""
+def select_gaps(aspects: Sequence[str], facts: Sequence[Mapping[str, Any]], limit: Optional[int] = None, tiers: Optional[Mapping[int, str]] = None,
+                need_primary: bool = False) -> List[Dict[str, str]]:
+    """[{"aspect", "reason"}], at most `limit`: no_facts (no fact), one_fact, then no_primary (two facts or more, none from a primary source;
+    only when the profile has primary domains and the tiers of the sources are known). The Coverage status stays "two facts = covered"."""
     limit = max_queries() if limit is None else limit
-    counts = aspect_counts(aspects, facts)
-    missing = [{"aspect": a, "status": "not in sources"} for a, n in counts if n == 0]
-    partial = [{"aspect": a, "status": "partial"} for a, n in counts if n == 1]
-    return (missing + partial)[:limit]
+    stats = aspect_stats(aspects, facts, tiers)
+    out = [{"aspect": a, "reason": "no_facts"} for a, n, _ in stats if n == 0]
+    out += [{"aspect": a, "reason": "one_fact"} for a, n, _ in stats if n == 1]
+    if need_primary and tiers:
+        out += [{"aspect": a, "reason": "no_primary"} for a, n, p in stats if n >= 2 and p == 0]
+    return out[:limit]
 
 
 def subject(topic: str) -> str:
@@ -243,12 +262,13 @@ async def run_gap_search(conductor: Any, queries: Sequence[str], headers: Option
 
 
 async def gap_pass(conductor: Any, topic: str, headers: Optional[Mapping[str, Any]], aspects: Sequence[str], facts: Sequence[Mapping[str, Any]],
-                   websocket: Any = None) -> Optional[Dict[str, Any]]:
+                   websocket: Any = None, numbered_ctx: str = "") -> Optional[Dict[str, Any]]:
     """The whole search side of the pass: gaps of the sheet -> queries -> search. None when the pass is off or there is nobody to search
     (no conductor); otherwise {"text", "stats", "gaps"} (text is empty when nothing was found)."""
     if not enabled() or conductor is None or max_queries() == 0:
         return None
-    gaps = select_gaps(aspects, facts)
+    tiers_cfg = headers.get("source_tiers") if isinstance(headers, Mapping) else None
+    gaps = select_gaps(aspects, facts, tiers=tiers_of_numbered(numbered_ctx), need_primary=bool((tiers_cfg or {}).get("primary_domains")))
     profile_id = headers.get("profile_id") if isinstance(headers, Mapping) else None
     queries = build_queries(topic, gaps, profile_id)
     if not queries:

@@ -252,7 +252,7 @@ async def run_main_fact_sheet(numbered_context: str, built: Dict[str, Any], head
                 from . import researchlab_gaps as gaps
             except ImportError:  # pragma: no cover - outside the image
                 import researchlab_gaps as gaps  # type: ignore[no-redef]
-            gp = await gaps.gap_pass(getattr(websocket, "_researchlab_conductor", None), query, headers, asp, res["facts"], websocket)
+            gp = await gaps.gap_pass(getattr(websocket, "_researchlab_conductor", None), query, headers, asp, res["facts"], websocket, numbered_context)
             if gp is not None:
                 gap_stats = gp["stats"]
                 if gp["text"]:

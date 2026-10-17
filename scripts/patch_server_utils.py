@@ -2262,7 +2262,7 @@ apply(rg_path, "patch_27d_gap_pass",
                     from ..researchlab_gaps import gap_pass as _gap_pass, merge_context as _gap_merge, add_facts as _gap_add_facts, merge_stats as _gap_merge_stats
                     _gs = None
                     try:
-                        _gp = await _gap_pass(getattr(websocket, "_researchlab_conductor", None), query, headers, _asp, _fs["facts"], websocket)
+                        _gp = await _gap_pass(getattr(websocket, "_researchlab_conductor", None), query, headers, _asp, _fs["facts"], websocket, _numbered_ctx)
                         if _gp is not None:
                             _gs = _gp["stats"]
                             if _gp["text"]:
