@@ -91,3 +91,41 @@
 |---|---|---|
 | 2026-10-15 | мозг проекта | Волна открыта. |
 | 2026-10-17 | ревьюер | Волна начата по решению владельца, с поправками (раздел 0.1). База переигрывания — 11 записей А3. Первый шаг — MP-31. |
+| 2026-10-17 | рабочий агент | **MP-31 (Б1)**: аспекты темы (детерминированный разбор + модель при < 2), `headers.aspects` / `content.aspects`, правило `## Coverage` в промпте писателя (ядро 0.3.25), проверка таблицы ботом и `coverage_pct` (бот 0.6.19); переигрывание шести записей А3 (revision 56 `replay` → 57 `off`): Tavily 0, все `completed`. «MP-31: результаты» (§4). |
+
+## 4. Результаты
+
+### MP-31: результаты
+
+Коммит кода `e663811`. Бот `localhost:5000/researchlab/telegram-bot:0.6.19` (sha256:07edec2a…), ядро `localhost:5000/researchlab/gpt-researcher:0.3.25` (sha256:28308997…), оба в registry. Развёртывание для переигрывания: helm revision **55 → 56** (`--reset-then-reuse-values --set config.searchCache=replay`), после — **57** (`searchCache=off`, `printenv SEARCH_CACHE` = `off`). Поды не перезапускались. Тесты 1099 passed, 4 skipped (было 1076); ruff и mypy чисты.
+
+**Разбор аспектов** (`domain/coverage.py`, `parse_topic_aspects`): тема режется по первому двоеточию (без него — целиком); остаток делится по `;` и ` / ` (слэш с пробелами: `CR1/CR2`, `single/multi` остаются целыми), по `,`; если запятые есть, ` and ` / ` и ` делит только последний пункт
+(`submission and completion queue ring buffers, zero-copy mechanisms` сохраняет первый `and`), без запятых делит каждый. Пункты: пробелы схлопываются, ведущие `and` / `or` и знаки по краям снимаются, пункты без букв отбрасываются, дубли без учёта регистра убираются, не больше 8. Меньше 2 аспектов — запрос к модели (`services/aspects.py`: JSON `{aspects: [...]}`, 3–5 штук, `think=false`, `num_predict` 300, таймаут 60 с); одна строка аспекта — не список: таблица покрытия не требуется и не проверяется.
+Модель: `/api/tags` сервера `192.168.1.20` — `qwen3.5:9b` **нет** (есть `gemma4:12b`, `qwen3:14b`, `nimble-v3:9b`, `llama3.1:8b`, embedding-модели), поэтому берётся SMART `gemma4:12b`; выбор — `pick_model(tags, fast, smart)`. Строка в backlog «FAST_LLM указывает на отсутствующую модель»: ядро вызовов FAST не делает (только разбирает конфиг), бот использует имя в проверке здоровья и в YAML.
+
+| тема | аспекты |
+|---|---|
+| E1 DPDK rte_ring | `lock-free single/multi producer-consumer mechanics`; `memory barriers` |
+| E2 / E5 Linux io_uring (research / detailed) | `submission and completion queue ring buffers`; `zero-copy mechanisms` |
+| E3 Raft | `log replication`; `leader election`; `split-brain safety guarantees` |
+| E4 STM32 SPI | `CR1/CR2 registers`; `configuration bits`; `timing diagrams` |
+| E6 PostgreSQL WAL | `record format`; `LSN`; `checkpoints`; `fsync durability guarantees` |
+
+**Писатель** (ядро 0.3.25, патч 25): `headers.aspects` → правило «перед `## Conclusion` написать `## Coverage`: таблица `Aspect | Status | Sources`, по одной строке на каждый аспект, в этом порядке, статус covered / partial / not in sources, без новых фактов» добавляется к промпту `research_report`; для detailed то же правило идёт в вызов заключения (ответ начинается с таблицы, затем `## Conclusion`; аспекты передаёт обработчик прогона). Аспекты пишутся в `trace.json` → `content.aspects` и в `runs.quality.aspects`.
+**Проверка таблицы** (бот): раздел `## Coverage` ищется по заголовку; строка таблицы относится к аспекту, если не менее 60 % слов аспекта (нижний регистр, без знаков, без служебных слов, без множественного `s`) есть в первой ячейке и не менее 40 % слов ячейки есть в аспекте, либо один набор слов целиком внутри другого (при ≥ 2 словах в меньшем); одна строка — один аспект, лучшее совпадение первым. Не найденные аспекты дописываются
+строкой `| <аспект> (added by validator) | not in sources | — |` в конец таблицы; лишние строки остаются. `coverage_pct` = (covered + 0,5 · partial) / число аспектов (неопознанный статус — 0). Нет раздела — `coverage_pct` 0, `degraded_reasons: no_coverage`, статус `degraded` (не `failed`). Раздел не читается проверкой фактов (в проверку идёт отчёт без него).
+В `quality`: `aspects`, `coverage_pct`, `coverage` {has_section, position, matched, added, extra, unknown_status}; в YAML — те же ключи.
+
+**Переигрывание** (`cli_research.py --replay`, `SEARCH_CACHE=replay`, по одному прогону, перед каждым `runs` без `running`/`queued`):
+
+| тема | запись | новый run_id | Tavily | длительность, с (запись → новый) | `## Coverage` | положение | аспектов | coverage_pct | дописано валидатором | must_mention (запись → новый) | report.md |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | `evoamwqq` | `laik6lpf` | 0 | 70 → 61 | есть | после `## Conclusion` | 2 | 75,0 (covered, partial) | — | 6/12 → 9/12 | `outputs/2026-10-17/13-26_DPDK_rte_ring_ring_buffer_architecture_lock-free_laik6lpf/report.md` |
+| E2 | `65dsz2qs` | `gdl4inus` | 0 | 70 → 56 | есть | после `## Conclusion` | 2 | 100,0 | — | 5/15 → 10/15 | `outputs/2026-10-17/13-27_Linux_io_uring_kernel_architecture_submission_and_gdl4inus/report.md` |
+| E3 | `c2zxaw5a` | `dd5etstb` | 0 | 63 → 51 | есть | после `## Conclusion` | 3 | 100,0 | — | 10/15 → 8/15 | `outputs/2026-10-17/13-28_Raft_consensus_protocol_log_replication_leader_dd5etstb/report.md` |
+| E4 | `alki3k6o` | `slvwad4k` | 0 | 75 → 47 | есть | перед `## Conclusion` | 3 | 83,3 (covered, covered, partial) | — | 12/22 → 12/22 | `outputs/2026-10-17/13-29_STM32_hardware_SPI_controller_specification_CR1CR2_slvwad4k/report.md` |
+| E5 | `7xbal2ex` | `ufmatenr` | 0 | 424 → 339 | есть | перед `## Conclusion` | 2 | 100,0 | — | 11/15 → 9/15 | `outputs/2026-10-17/13-34_Linux_io_uring_kernel_architecture_submission_and_ufmatenr/report.md` |
+| E6 | `wquvrqbq` | `koup5wod` | 0 | 65 → 52 | есть | после `## Conclusion` | 4 | 100,0 | — | 9/12 → 9/12 | `outputs/2026-10-17/13-35_PostgreSQL_WAL_internals_record_format_LSN_koup5wod/report.md` |
+
+Все шесть — `completed`, без `degraded_reasons`; аспекты в `trace.json` совпадают с таблицей. Дописывания валидатором в этих прогонах не потребовалось (писатель назвал все аспекты); путь дописывания проверен тестами на синтетических таблицах.
+В четырёх из шести отчётов (E1, E2, E3, E6) модель поставила `## Coverage` **после** `## Conclusion` (перед `## References`), в E4 и E5 — перед; бот положение фиксирует (`coverage.position`), но не переставляет раздел. must_mention считан по `score_report.py` на тех же `evals/golden`; прогоны переигрывания не детерминированы по тексту писателя (запись поиска та же, письмо — заново).
