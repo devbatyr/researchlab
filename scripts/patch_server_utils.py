@@ -1939,24 +1939,18 @@ apply(pdf_path, "patch_20c_pdf_scraper_returns_text",
             print(f"Download timed out. Please check the link : {self.link}")
         except Exception as e:
             print(f"Error loading PDF : {self.link} {e}")""",
-      """        from ...researchlab_scrape import pdf_to_text
+      """        from ...researchlab_scrape import pdf_to_text, download_pdf, PdfDownloadTimeout
         max_pages = int(os.environ.get("PDF_MAX_PAGES", 60))
         max_chars = int(os.environ.get("PDF_MAX_CHARS", 150000))
         max_bytes = int(float(os.environ.get("PDF_MAX_MB", 30)) * 1024 * 1024)
+        total_s = float(os.environ.get("PDF_TIMEOUT_S", 25))
         temp_filename = None
         try:
             if self.is_url():
-                response = (self.session or requests).get(self.link, timeout=(10, 60), stream=True)
-                response.raise_for_status()
-
-                size = 0
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as temp_file:
                     temp_filename = temp_file.name  # Get the temporary file name
-                    for chunk in response.iter_content(chunk_size=8192):
-                        size += len(chunk)
-                        if size > max_bytes:
-                            raise ValueError(f"PDF is larger than {max_bytes} bytes")
-                        temp_file.write(chunk)  # Write the downloaded content to the temporary file
+                    # connect 5 s, read 15 s, the whole download at most PDF_TIMEOUT_S (a silent host must not hold the stage)
+                    download_pdf((self.session or requests).get, self.link, temp_file, max_bytes, total_s)
                 path = temp_filename
             else:
                 path = self.link
@@ -1966,7 +1960,7 @@ apply(pdf_path, "patch_20c_pdf_scraper_returns_text",
             # the Scraper unpacks (content, image_urls, title): text with `# Page N` lines, capped (PDF_MAX_PAGES / PDF_MAX_CHARS)
             return pdf_to_text([d.page_content for d in doc], title, max_pages, max_chars)
 
-        except requests.exceptions.Timeout:
+        except (requests.exceptions.Timeout, PdfDownloadTimeout):
             print(f"Download timed out. Please check the link : {self.link}")
         except Exception as e:
             print(f"Error loading PDF : {self.link} {e}")

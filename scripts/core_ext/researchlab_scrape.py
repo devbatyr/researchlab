@@ -14,7 +14,12 @@ from bs4 import BeautifulSoup, NavigableString, Tag  # type: ignore[import-not-f
 
 DROP_TAGS = ("script", "style", "noscript", "template", "svg", "iframe", "aside", "footer", "header", "nav", "menu", "form", "button", "dialog")
 DROP_ROLES = ("navigation", "banner", "contentinfo", "complementary", "search")
-DROP_CLASS_ID = re.compile(r"(?:^|[-_ ])(?:cookie|cookies|consent|gdpr|breadcrumbs?|sidebar|skip-?link|skiplink|navbar|nav|menu|footer|newsletter)(?:$|[-_ ])", re.I)
+# a class token is furniture only when it is one of these words (or starts with cookie / consent / gdpr / breadcrumb); a substring match
+# removed the whole page of RTD / WordPress themes (`wy-nav-content-wrap`, `content-has-sidebar`, `for_sidebar`)
+FURNITURE_TOKENS = {"cookie", "cookies", "consent", "gdpr", "breadcrumb", "breadcrumbs", "sidebar", "skip-link", "skiplink", "navbar", "nav", "menu",
+                    "footer", "newsletter"}
+FURNITURE_PREFIXES = ("cookie-", "cookies-", "cookie_", "consent-", "gdpr-", "breadcrumb-", "breadcrumbs-", "cc-window", "cmp-")
+MAX_FURNITURE_SHARE = 0.4  # an element holding more than this share of the page text is a wrapper of the content, never furniture
 BLOCK_TAGS = ("p", "div", "li", "ul", "ol", "tr", "table", "section", "article", "pre", "blockquote", "dt", "dd", "dl", "figure",
               "figcaption", "details", "summary", "main", "h5", "h6", "address", "hr", "thead", "tbody", "caption")
 CELL_TAGS = ("td", "th")
@@ -25,25 +30,25 @@ MENU_MAX_WORDS = 4
 _CODE_CHARS = re.compile(r"[(){}\[\];=<>*&_/\\:#]")
 
 
-def _tag_attrs(tag: Tag) -> str:
+def _is_furniture_attr(tag: Tag) -> bool:
     attrs = getattr(tag, "attrs", None)
-    if attrs is None:  # a tag removed with its parent
-        return ""
-    classes = attrs.get("class") or []
-    return " ".join(list(classes) + [attrs.get("id") or ""])
+    if attrs is None:
+        return False
+    if (attrs.get("role") or "").lower() in DROP_ROLES:
+        return True
+    tokens = [t.lower() for t in list(attrs.get("class") or []) + [attrs.get("id") or ""] if t]
+    return any(t in FURNITURE_TOKENS or t.startswith(FURNITURE_PREFIXES) for t in tokens)
 
 
 def remove_furniture(soup: BeautifulSoup) -> None:
     for tag in soup.find_all(DROP_TAGS):
         tag.decompose()
+    total = len((soup.body or soup).get_text())
     for tag in soup.find_all(True):
-        attrs = getattr(tag, "attrs", None)
-        if attrs is None:
+        if getattr(tag, "attrs", None) is None or tag.name in ("html", "body", "main", "article"):
             continue
-        role = (attrs.get("role") or "").lower()
-        if role in DROP_ROLES or (_tag_attrs(tag) and DROP_CLASS_ID.search(_tag_attrs(tag))):
-            if tag.name not in ("html", "body", "main", "article"):
-                tag.decompose()
+        if _is_furniture_attr(tag) and len(tag.get_text()) <= MAX_FURNITURE_SHARE * total:
+            tag.decompose()
 
 
 def drop_repeated_menu_lines(lines: list[str]) -> list[str]:
@@ -105,3 +110,29 @@ def pdf_to_text(pages: list[str], title: str = "", max_pages: int = 60, max_char
         parts.append(piece)
         total += len(piece) + 1
     return "\n".join(parts), [], title or ""
+
+
+class PdfDownloadTimeout(Exception):
+    """The PDF did not arrive within the total limit (a host that accepts the connection and does not answer, or trickles)."""
+
+
+def download_pdf(get, url: str, dest, max_bytes: int, total_s: float = 25.0, connect_s: float = 5.0, read_s: float = 15.0, clock=None) -> int:
+    """R-5.1: write the PDF at `url` to the open file `dest` and return its size. connect <= 5 s, read <= 15 s per wait, and the whole
+    download at most `total_s` (PDF_TIMEOUT_S): a silent host cannot hold the collecting stage for more than that."""
+    import time
+
+    clock = clock or time.monotonic
+    started = clock()
+    response = get(url, timeout=(min(connect_s, total_s), min(read_s, total_s)), stream=True)
+    response.raise_for_status()
+    size = 0
+    for chunk in response.iter_content(chunk_size=8192):
+        if clock() - started > total_s:
+            raise PdfDownloadTimeout(f"PDF download exceeded {total_s:g} s: {url}")
+        size += len(chunk)
+        if size > max_bytes:
+            raise ValueError(f"PDF is larger than {max_bytes} bytes")
+        dest.write(chunk)
+    if clock() - started > total_s:
+        raise PdfDownloadTimeout(f"PDF download exceeded {total_s:g} s: {url}")
+    return size

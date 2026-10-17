@@ -39,6 +39,7 @@ data:
   REPORT_LANGUAGE: {{ .Values.config.reportLanguage | default "english" | quote }}
   MAX_ITERATIONS: {{ .Values.config.maxIterations | default "4" | quote }}
   MAX_SEARCH_RESULTS_PER_QUERY: {{ .Values.config.maxSearchResultsPerQuery | default "5" | quote }}
+  PDF_TIMEOUT_S: {{ .Values.config.pdfTimeoutS | default "25" | quote }}
   SEARCH_CACHE: {{ .Values.config.searchCache | default "off" | quote }}
   MAX_CHUNKS_PER_SOURCE: {{ .Values.config.maxChunksPerSource | default "4" | quote }}
   SIMILARITY_THRESHOLD: {{ .Values.config.similarityThreshold | default "0.35" | quote }}

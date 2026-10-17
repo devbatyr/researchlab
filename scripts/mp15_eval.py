@@ -127,11 +127,13 @@ def eval_scraper(run_dirs: list[str]) -> None:
     print("| url | old chars | new chars | old lines | new lines | old service % | new service % | old # headings | new # headings |\n|---|---|---|---|---|---|---|---|---|")
     tot = collections.Counter()
     shown = None
+    lost_pages = []
     for u, html in pages.items():
         if not html:
             continue
         old = get_text_from_soup(clean_soup(BeautifulSoup(html, "lxml")))
         new = soup_to_text(clean_soup(BeautifulSoup(html, "lxml")))
+        lost_pages.append((u, old, new))
         (lo, so), (ln, sn) = service_share(old), service_share(new)
         ho, hn = 0, sum(1 for x in new.splitlines() if x.startswith("#"))
         print(f"| {u[:70]} | {len(old)} | {len(new)} | {lo} | {ln} | {so*100:.0f} | {sn*100:.0f} | {ho} | {hn} |")
@@ -141,6 +143,10 @@ def eval_scraper(run_dirs: list[str]) -> None:
         if "doc.dpdk.org/api/rte__ring_8h" in u:
             shown = new
     n = tot["pages"]
+    short = [(u, len(o), len(w)) for u, o, w in lost_pages if len(w) < 0.5 * len(o)]
+    print(f"\npages where the new text is under half of the old one: {len(short)} of {n}")
+    for u, o, w in sorted(short, key=lambda x: x[2] / max(x[1], 1)):
+        print(f"  {o} -> {w}  {u}")
     print(f"\npages {n}: chars old {tot['old_chars']} new {tot['new_chars']}; lines old {tot['old_lines']} new {tot['new_lines']}; "
           f"service lines old {tot['old_service']} ({100*tot['old_service']/max(tot['old_lines'],1):.0f} %) new {tot['new_service']} "
           f"({100*tot['new_service']/max(tot['new_lines'],1):.0f} %); headings in new text {tot['new_headings']}; failed downloads {len(pages) - n}")

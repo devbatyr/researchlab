@@ -273,16 +273,18 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
 
     # 5b. MP-15: chunks that are page furniture (line-number listings, page chrome, doxygen signatures, comment threads, stubs)
     junk_by_rule: dict[str, int] = {}
+    junk_urls: list[dict[str, str]] = []
     useful = []
     for c in cleaned:
         body_text = c["body"].split("\nContent:", 1)[1] if "\nContent:" in c["body"] else c["body"]
         reason = None if meta[c["url"]]["local"] else junk_reason(_title_of(c["body"]), body_text)
         if reason:
             junk_by_rule[reason] = junk_by_rule.get(reason, 0) + 1
+            junk_urls.append({"url": c["url"], "tier": meta[c["url"]]["tier"], "rule": reason})
         else:
             useful.append(c)
     if not useful:  # never hand the writer an empty context because of the filter
-        useful, junk_by_rule = cleaned, {}
+        useful, junk_by_rule, junk_urls = cleaned, {}, []
     dropped_junk = len(cleaned) - len(useful)
     cleaned = useful
 
@@ -323,6 +325,7 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
         "dropped": {"old_versions": dropped_old_chunks, "duplicate_chunks": dup_chunks, "per_source_limit": dropped_k,
                     "duplicate_paragraphs": cut_pars, "empty_after_dedup": dropped_empty, "junk": dropped_junk, "budget": over_budget},
         "junk_by_rule": junk_by_rule,
+        "junk_urls": junk_urls,
         "duplicate_paragraph_chars": cut_par_chars,
     }
     return {"text": text, "stats": stats, "dropped_old_versions": dropped_old, "built": True}

@@ -178,3 +178,99 @@ def test_patch_20_applies_once_and_is_idempotent(tmp_path, patch_id):
     assert once != "x = 1\n" + old + "\n" and ("pdf_to_text" in once or "soup_to_text" in once)
     ns["apply"](str(f), patch_id, old, new)
     assert f.read_text(encoding="utf-8") == once
+
+
+# ---- R-5.1 / R-5.2: PDF download limit, content wrappers that look like furniture --------------------------------------------
+
+RTD = """<html><head><title>Ring Library</title></head><body class="wy-body-for-nav">
+<div class="wy-grid-for-nav"><nav class="wy-nav-side"><a>Contents</a></nav>
+<section class="wy-nav-content-wrap"><div class="wy-nav-content"><div role="main"><h1>Ring Library</h1>
+<p>The ring allows the management of queues. It is lockless and supports multiple producers and multiple consumers, with bulk operations.</p>
+<h2>Producer Head and Tail</h2><p>The producer head is advanced with a compare-and-set before the objects are copied into the ring and published.</p></div></div></section></div>
+</body></html>"""
+
+WP = """<html><body><div class="content-area content-has-sidebar float-left"><h1>WAL in PostgreSQL</h1>
+<p>The write-ahead log records every change before it reaches the data files, so a crash can be repaired by replaying the log.</p></div>
+<section class="l-section for_sidebar at_right"><p>Page text next to a sidebar that is part of the layout class name only, but long enough to matter for the reader.</p></section>
+<div class="sidebar"><a>Archive</a></div><div id="cookie-notice">We use cookies</div></body></html>"""
+
+
+def test_content_wrappers_with_nav_or_sidebar_in_a_class_name_are_kept(bs):
+    text = rsc.soup_to_text(bs(RTD, "lxml"))
+    assert "# Ring Library" in text.splitlines() and "## Producer Head and Tail" in text.splitlines()
+    assert "The ring allows the management of queues" in text and "Contents" not in text.splitlines()  # nav.wy-nav-side is still cut
+    wp = rsc.soup_to_text(bs(WP, "lxml"))
+    assert "# WAL in PostgreSQL" in wp.splitlines() and "Page text next to a sidebar" in wp
+    assert "Archive" not in wp.splitlines() and "We use cookies" not in wp
+
+
+def test_an_exact_furniture_class_is_cut_but_not_when_it_holds_most_of_the_page(bs):
+    html = '<html><body><div class="menu"><p>' + "all the text of the page " * 40 + "</p></div><div class=\"footer\">tiny</div></body></html>"
+    text = rsc.soup_to_text(bs(html, "lxml"))
+    assert "all the text of the page" in text and "tiny" not in text  # the wrapper keeps the page, the small footer goes
+
+
+class _Resp:
+    def __init__(self, chunks, clock, step):
+        self._chunks, self._clock, self._step = chunks, clock, step
+
+    def raise_for_status(self):
+        pass
+
+    def iter_content(self, chunk_size=8192):
+        for c in self._chunks:
+            self._clock["t"] += self._step  # every chunk takes `step` seconds
+            yield c
+
+
+class _Sink:
+    def __init__(self):
+        self.data = b""
+
+    def write(self, b):
+        self.data += b
+
+
+def test_pdf_download_total_limit_stops_a_trickling_host():
+    clock = {"t": 0.0}
+    calls = []
+
+    def get(url, **kw):
+        calls.append(kw)
+        return _Resp([b"x" * 10] * 100, clock, 1.0)
+
+    sink = _Sink()
+    with pytest.raises(rsc.PdfDownloadTimeout):
+        rsc.download_pdf(get, "https://host/x.pdf", sink, 10**6, total_s=25.0, clock=lambda: clock["t"])
+    assert 20 <= len(sink.data) <= 260 and calls[0]["timeout"] == (5.0, 15.0) and calls[0]["stream"] is True
+    # a fast download is written whole and returns its size
+    clock["t"] = 0.0
+    sink = _Sink()
+    assert rsc.download_pdf(lambda u, **kw: _Resp([b"ab"] * 5, clock, 0.1), "u", sink, 10**6, 25.0, clock=lambda: clock["t"]) == 10 and sink.data == b"ab" * 5
+    # the size cap and the short limits
+    with pytest.raises(ValueError):
+        rsc.download_pdf(lambda u, **kw: _Resp([b"x" * 100], clock, 0.0), "u", _Sink(), 50, 25.0, clock=lambda: clock["t"])
+    seen = []
+    rsc.download_pdf(lambda u, **kw: (seen.append(kw["timeout"]), _Resp([], clock, 0.0))[1], "u", _Sink(), 50, total_s=3.0, clock=lambda: clock["t"])
+    assert seen == [(3.0, 3.0)]  # connect / read never exceed the total
+
+
+def test_a_silent_host_is_bounded_by_the_read_timeout():
+    """The connection is accepted and no byte comes: the request's own read timeout (15 s) ends the wait, below the 25 s total."""
+    def get(url, **kw):
+        assert kw["timeout"][1] <= 15.0 and kw["timeout"][0] <= 5.0
+        raise TimeoutError("read timed out")
+
+    with pytest.raises(TimeoutError):
+        rsc.download_pdf(get, "https://www.st.com/x.pdf", _Sink(), 10**6)
+
+
+def test_build_context_lists_the_urls_of_dropped_junk_chunks_with_tier_and_rule():
+    P = get_profile("systems")
+    tiers = {k: P[k] for k in ("primary_domains", "secondary_domains", "deny_domains")}
+    listing = "\n".join(f"{n}\nint x{n} = {n};" for n in range(100, 130))
+    ctx = _chunk("https://man7.org/a", "A", PROSE * 3) + "\n" + _chunk("https://doc.dpdk.org/api/x.html", "DPDK: x.h File Reference", "Functions\n" + "ssize_t\nrte_ring_function_name\n(unsigned int count)\n" * 14)
+    ctx += "\n" + _chunk("https://codebrowser.dev/x.c.html", "x.c", listing)
+    r = rc.build_context(ctx, tiers, {}, 49152, 4)
+    assert {(j["url"], j["tier"], j["rule"]) for j in r["stats"]["junk_urls"]} == {
+        ("https://doc.dpdk.org/api/x.html", "primary", "doxygen_reference"), ("https://codebrowser.dev/x.c.html", "community", "numbered_listing")}

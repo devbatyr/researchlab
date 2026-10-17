@@ -166,6 +166,7 @@ config:
   maxIterations: "6"
   maxSearchResultsPerQuery: "5"
   maxChunksPerSource: "4"
+  pdfTimeoutS: "25"  # one PDF download: connect 5 s, read 15 s, whole download at most this
   searchCache: "off"  # off | record | replay (development tool, see plans/03 section 11)
   similarityThreshold: "0.35"
   curateSources: "false"
