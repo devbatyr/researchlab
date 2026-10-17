@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import re
 from typing import Any, Mapping, Optional
+from urllib.parse import urlparse
 
 try:  # inside the image the module sits next to its package siblings; the tests load it from scripts/core_ext
     from .researchlab_chunking import abrupt_end, take_counts
@@ -29,6 +30,19 @@ MIN_PARAGRAPH = 40
 MAILING_LIST_NOTE = " (proposal, may not be merged)"  # R-1.2 / 2.1-c: the model ignored a bare `mailing-list`
 TYPE_NOTES = {"mailing-list": MAILING_LIST_NOTE, "article": " (may describe unmerged proposals)"}
 WEAK_TYPES = ("mailing-list", "article")  # 2.1-c / R-2.1.1: proposals; IETF standards are not weak
+# 2.2: archives of mailing lists that source_meta does not know (postgresql.org/message-id/..., google groups, sourceware inboxes, ...)
+_MAIL_HOSTS = ("archives.postgresql.org", "groups.google.com", "public-inbox.org", "inbox.sourceware.org", "lkml.iu.edu", "yhbt.net",
+               "lists.freebsd.org", "mail.python.org", "mailman.nginx.org")
+_MAIL_PATH = re.compile(r"/(?:message-id|msgid|pipermail|hypermail|mailman/listinfo|archives?/(?:list|dev|users?|hackers|stable)[^/]*)/", re.I)
+_MAIL_PG_PATH = re.compile(r"^/(?:message-id|list)/", re.I)
+
+# 2.2: the release of a document named in its text ("Programmer's Guide, Release 2.0.0", "Release 2.0.0 April 24, 2015") when the URL has none
+_TEXT_VERSION = (
+    re.compile(r"\b(?:Guide|Manual|Documentation|Reference|Handbook)\s*,?\s+(?:Release|Version)\s+v?(\d+(?:\.\d+){1,3})\b"),
+    re.compile(r"\bRelease\s+(\d+(?:\.\d+){1,3})\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},\s+\d{4}\b"),
+)
+# a copy of a product's manual on another host is judged by the cut of its product (the same cut as the official documentation)
+_FAMILY_HINTS = (("dpdk", "https://doc.dpdk.org/guides/"), ("postgres", "https://www.postgresql.org/docs/"))
 _LWN_ARTICLE = re.compile(r"^https?://(?:www\.)?lwn\.net/Articles/\d+", re.I)
 STRONG_TYPES = ("docs", "source")
 WEAK_PER_RUN = 1  # with docs / source on the topic: at most this many weak chunks in the whole run
@@ -165,6 +179,38 @@ def cap_subtopics_context(data: Any, cap: Optional[int] = None) -> Any:
     return text
 
 
+def is_mail_archive(url: str) -> bool:
+    """A page of a mailing-list archive (2.2): the hosts and paths source_meta does not cover."""
+    parsed = urlparse(url if "://" in url else "//" + url)
+    host = (parsed.hostname or "").lower()
+    if any(host == h or host.endswith("." + h) for h in _MAIL_HOSTS):
+        return True
+    if host == "postgresql.org" or host.endswith(".postgresql.org"):
+        return bool(_MAIL_PG_PATH.match(parsed.path))
+    return bool(_MAIL_PATH.search(parsed.path))
+
+
+def text_version(text: str) -> Optional[str]:
+    """The release number a document names for itself (first match), None if it names none."""
+    best: Optional[tuple[int, str]] = None
+    for rx in _TEXT_VERSION:
+        m = rx.search(text)
+        if m and (best is None or m.start() < best[0]):
+            best = (m.start(), m.group(1))
+    return best[1] if best else None
+
+
+def family_old(url: str, ver: Optional[str]) -> bool:
+    """A numeric version below the cut of the product named in the URL (DPDK < 17, PostgreSQL < 14) on a host that is not the product's own."""
+    if not ver:
+        return False
+    low = url.lower()
+    for word, official in _FAMILY_HINTS:
+        if word in low:
+            return is_old_marker(official, ver)
+    return False
+
+
 def budget_for(kind: str, budget_chars: int, subtopic_cap: int = 0) -> int:
     """2.1-d: the context of a detailed-report subtopic gets its own, lower ceiling (DETAILED_SUBTOPIC_CONTEXT_CHARS; 0 = none);
     the introduction, the conclusion and the other kinds keep the common budget."""
@@ -265,16 +311,20 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
             continue
         title = _title_of(items[0]["body"])
         ver = version(url, title)
+        if ver is None:  # 2.2: the release named in the text of the page
+            ver = text_version("\n".join(i["body"] for i in items))
         if type_registry is not None and url in type_registry:
             utype = type_registry[url]
         else:
             utype = source_type(url, title, "\n".join(i["body"] for i in items))
             if type_registry is not None:
                 type_registry[url] = utype
+        if is_mail_archive(url):  # 2.2: archives of mailing lists
+            utype = "mailing-list"
         if _LWN_ARTICLE.match(url):  # R-2.1.1: LWN articles (776703, 879724) describe proposals as often as merged work
             utype = "article"
         meta[url] = {"local": False, "tier": tier(url, profile), "type": utype,
-                     "version": ver, "old": is_old_marker(url, ver), "doc_key": doc_key(url)}
+                     "version": ver, "old": is_old_marker(url, ver) or family_old(url, ver), "doc_key": doc_key(url)}
 
     def rank(url: str) -> int:
         return 0 if meta[url]["local"] else TIER_RANK[meta[url]["tier"]]
