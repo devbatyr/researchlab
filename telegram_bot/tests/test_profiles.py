@@ -260,7 +260,7 @@ def test_profiles_carry_tiers_as_in_mp12():
 
 def test_deny_list_is_shared_and_loaded_from_its_own_file():
     deny = load_deny_domains()
-    assert {"otvertka.kz", "chipdip.ru", "youtube.com", "pinterest.*", "facebook.com"} <= set(deny)
+    assert {"otvertka.kz", "chipdip.ru", "youtube.com", "pinterest.*", "facebook.com", "medium.com", "aws.plainenglish.io"} <= set(deny)
     for p in (SYSTEMS, HARDWARE, LOCAL_AI, DD, GENERAL):
         assert p["deny_domains"] == deny
     from app.domain.profiles import PROFILE_ORDER, get_all_profiles

@@ -97,13 +97,13 @@ def test_source_type_is_decided_once_per_run_and_is_the_same_in_every_context():
     types: dict = {}
     first = rc.build_context(chunk(url, title, body="the third RFC posting of the patch set " + "a" * 100), TIERS, {}, 49152, 4, "intro", "introduction", types)
     later = rc.build_context(chunk(url, title, body="plain article text " + "b" * 100), TIERS, {}, 49152, 4, "sub", "subtopic_report", types)
-    assert "Type: mailing-list" in first["text"] and "Type: mailing-list" in later["text"]
-    assert types == {url: "mailing-list"}
-    # the other way round: decided as `other` first, stays `other` although a later chunk mentions an RFC
+    assert "Type: article" in first["text"] and "Type: article" in later["text"]
+    assert types == {url: "mailing-list"}  # the registry keeps the type of source_meta; the header shows LWN articles as `article` (R-2.1.1)
+    # the other way round: decided as `other` first (registry), stays so in the registry although a later chunk mentions an RFC
     types2: dict = {}
     a = rc.build_context(chunk(url, title, body="plain article text " + "b" * 100), TIERS, {}, 49152, 4, "intro", "introduction", types2)
     b = rc.build_context(chunk(url, title, body="the third RFC posting of the patch set " + "a" * 100), TIERS, {}, 49152, 4, "sub", "subtopic_report", types2)
-    assert "Type: other" in a["text"] and "Type: other" in b["text"]
+    assert types2 == {url: "other"} and "Type: article" in a["text"] and "Type: article" in b["text"]  # header: LWN articles are `article`
     # without a registry each context decides by itself (the old behaviour, used by tools)
     assert "mailing-list" not in rc.build_context(chunk(url, title, body="plain " + "b" * 100), TIERS, {}, 49152, 4)["text"]
 
@@ -146,10 +146,10 @@ def test_order_is_tier_then_newer_version_then_url_and_never_random():
     r = build(*[chunk(u) for u in urls])
     got = [ln.split("Source: ")[1].split(" | ")[0] for ln in headers(r["text"])]
     tiers = [ln.split("Tier: ")[1].split(" | ")[0] for ln in headers(r["text"])]
-    assert tiers == ["primary", "primary", "primary", "secondary", "community", "community", "deny"]
+    assert tiers == ["primary", "primary", "primary", "community", "community", "deny", "secondary"]  # the LWN article (secondary) is weak: last
     assert got[0] == "https://man7.org/x"  # unversioned counts as the newest
     assert got[1:3] == expected[:2]
-    assert got[4:6] == ["https://alpha.example.com/a", "https://zeta.example.com/a"]
+    assert got[3:5] == ["https://alpha.example.com/a", "https://zeta.example.com/a"]
     again = build(*[chunk(u) for u in reversed(urls)])
     assert [ln.split(" | ")[0].split("Source: ")[1] for ln in headers(again["text"])] == got  # independent of the input order
 
@@ -223,7 +223,7 @@ def test_lwn_type_is_decided_once_per_url_from_all_its_chunks():
         chunk("https://lwn.net/Articles/879724", "Zero-copy network transmission with io_uring [LWN.net]", body="intro text " + "a" * 100),
         chunk("https://lwn.net/Articles/879724", "Zero-copy network transmission with io_uring [LWN.net]", body="the third RFC posting of the patch set " + "b" * 100),
     )
-    assert headers(r["text"]) == ["[1] Source: https://lwn.net/Articles/879724 | Tier: secondary | Type: mailing-list (proposal, may not be merged)"]
+    assert headers(r["text"]) == ["[1] Source: https://lwn.net/Articles/879724 | Tier: secondary | Type: article (may describe unmerged proposals)"]
 
 
 def test_context_without_source_headers_is_returned_with_the_old_slice():

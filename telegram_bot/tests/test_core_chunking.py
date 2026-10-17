@@ -189,8 +189,25 @@ def test_c_mailing_list_goes_last_in_the_budget_even_when_its_tier_is_higher():
 
 
 def test_c_header_says_the_proposal_may_not_be_merged():
-    r = rc.build_context(_lwn(), TIERS, {}, 49152, 4)
+    mail = _chunk("https://mails.dpdk.org/archives/dev/2019-January/123477.html", "[dpdk-dev] [PATCH v2 2/5] ring: add a non-blocking implementation", PROSE * 2)
+    r = rc.build_context(mail, TIERS, {}, 49152, 4)
     assert "| Type: mailing-list (proposal, may not be merged)" in r["text"]
+
+
+@pytest.mark.parametrize("url,title", [("https://lwn.net/Articles/776703", "Ringing in a new asynchronous I/O API [LWN.net]"), (LWN, LWN_TITLE)])
+def test_r211_lwn_articles_are_weak_with_their_own_header(url, title):
+    docs = _chunk("https://man7.org/linux/man-pages/man2/io_uring_enter.2.html", "io_uring_enter(2) - Linux manual page", PROSE * 3)
+    ctx = _chunk(url, title, PROSE * 2) + "\n" + _chunk(url, title, "second part. " + PROSE * 2) + "\n" + docs
+    r = rc.build_context(ctx, TIERS, {}, 49152, 4, "intro", "introduction", rc.RunTypes())
+    heads = [ln for ln in r["text"].splitlines() if ln.startswith("[")]
+    assert heads[0].startswith("[1] Source: https://man7.org") and heads[1].endswith("| Type: article (may describe unmerged proposals)")
+    assert r["text"].count("second part") == 0 and r["stats"]["dropped"]["weak_limit"] == 1  # last, and one weak chunk per run with docs
+    assert r["stats"]["weak_chunks"]["in_context"] == 1
+
+
+def test_r211_lwn_article_without_docs_keeps_its_chunks():
+    r = rc.build_context(_chunk(LWN, LWN_TITLE, PROSE * 2) + "\n" + _chunk(LWN, LWN_TITLE, "second part. " + PROSE * 2), TIERS, {}, 49152, 4)
+    assert "second part" in r["text"] and "Type: article" in r["text"]
 
 
 def test_c_with_docs_on_the_topic_only_one_weak_chunk_per_run():
@@ -228,6 +245,14 @@ def _patch_bodies():
     return out
 
 
+@pytest.mark.parametrize("pid", ["patch_23b_tavily_raw_request", "patch_23c_tavily_raw_keep", "patch_23d_scraper_raw_fallback"])
+def test_patch_23_has_an_anchor_and_a_replacement_that_keeps_it(pid):
+    old, new = _patch_bodies()[pid]
+    assert old.strip() and new != old and ("raw" in new)
+    if pid == "patch_23d_scraper_raw_fallback":
+        assert new.startswith(old)  # appended after the cache wrapper, so patch 21f stays idempotent
+
+
 @pytest.mark.parametrize("pid,ctor", [("patch_22b_context_splitter", "SearchAPIRetriever"), ("patch_22c_written_splitter", "SectionRetriever")])
 def test_patch_22_replaces_the_splitter_once_and_is_idempotent(pid, ctor, tmp_path):
     old, new = _patch_bodies()[pid]
@@ -237,3 +262,99 @@ def test_patch_22_replaces_the_splitter_once_and_is_idempotent(pid, ctor, tmp_pa
     assert "RecursiveCharacterTextSplitter(" not in patched and old not in patched
     assert new in patched  # a second run finds `new` and stops (apply: "Already applied")
     ast.parse(patched.replace("pages=self.documents)", "pages=self.documents)"))
+
+
+# ---- R-2.1.2: cuts inside a sentence ----------------------------------------------------------------------------------------
+
+
+def test_r212_cut_between_sentences_is_not_inside_a_sentence():
+    text = "\n".join(PROSE * 4 + "Next sentence number %d is here." % i for i in range(12))
+    ck.take_counts()
+    chunks = ck.split_text(text)
+    c = ck.take_counts()
+    assert c["cuts"] == len(chunks) - 1 > 0 and c["cuts_inside_sentence"] == 0
+
+
+def test_r212_hard_cut_of_a_long_sentence_is_inside_a_sentence():
+    ck.take_counts()
+    ck.split_text("word " * 500)
+    c = ck.take_counts()
+    assert c["cuts"] == 2 and c["cuts_inside_sentence"] == 2
+
+
+def test_r212_cut_between_page_lines_is_not_inside_a_paragraph():
+    ck.take_counts()
+    ck.split_text("\n".join(f"line {i} without a full stop " * 8 for i in range(20)))
+    c = ck.take_counts()
+    assert c["cuts"] > 0 and c["cuts_inside_sentence"] == 0  # the next text is in another paragraph (another line)
+
+
+def test_r212_builder_reports_cuts_and_share():
+    ck.take_counts()
+    ck.split_text("word " * 500)
+    r = rc.build_context(_chunk("https://man7.org/a", "A", PROSE * 3), TIERS, {}, 49152, 4)
+    s = r["stats"]
+    assert s["chunk_cuts"] == 2 and s["cuts_inside_sentence"] == 2 and s["cuts_inside_sentence_share"] == 1.0
+
+
+# ---- 2.1-d: ceiling of a detailed-report subtopic ---------------------------------------------------------------------------
+
+
+def test_d_subtopic_budget_is_lower_and_the_others_keep_the_common_one(monkeypatch):
+    assert rc.budget_for("subtopic_report", 49152, 40000) == 40000
+    assert rc.budget_for("subtopic_report", 30000, 40000) == 30000
+    assert rc.budget_for("subtopic_report", 49152, 0) == 49152
+    assert rc.budget_for("introduction", 49152, 40000) == rc.budget_for("conclusion", 49152, 40000) == rc.budget_for("research_report", 49152, 40000) == 49152
+    ctx = "\n".join(_chunk(f"https://man7.org/p{i}", "T", f"Page {i}. " + PROSE * 4) for i in range(30))
+    monkeypatch.setenv("DETAILED_SUBTOPIC_CONTEXT_CHARS", "6000")
+    sub = rc.build_context(ctx, TIERS, {}, 49152, 4, "q", "subtopic_report")
+    intro = rc.build_context(ctx, TIERS, {}, 49152, 4, "q", "introduction")
+    assert sub["stats"]["budget_chars"] == 6000 and len(sub["text"]) <= 6000 < len(intro["text"])
+
+
+# ---- 2.1-g: Tavily raw_content as the fallback --------------------------------------------------------------------------------
+
+raw = _load("researchlab_raw")
+
+
+def _extract(content):
+    async def orig(self, link, session):
+        return {"url": link, "raw_content": content, "image_urls": [], "title": "t"}
+
+    return raw.wrap_raw_fallback(orig)
+
+
+def _run(coro):
+    import asyncio
+
+    return asyncio.run(coro)
+
+
+def test_g_raw_content_replaces_an_empty_scrape_and_is_recorded(monkeypatch):
+    raw.take_fallbacks()
+    raw.remember([{"url": "https://www.st.com/x", "raw_content": "# RM0090\n" + "text " * 80}, {"url": "https://a.org/short", "raw_content": "tiny"}])
+    out = _run(_extract(None)(None, "https://www.st.com/x", None))
+    assert out["raw_content"].startswith("# RM0090") and out["title"] == "t"
+    assert _run(_extract(None)(None, "https://a.org/short", None))["raw_content"] is None  # below the scraper's own minimum
+    used = raw.take_fallbacks()
+    assert [(u["host"], u["reason"]) for u in used] == [("www.st.com", "scraper_empty")]
+    r = rc.build_context(_chunk("https://man7.org/a", "A", PROSE * 3), TIERS, {}, 49152, 4)
+    assert r["stats"]["raw_fallback"] == []  # taken above
+
+
+def test_g_a_scraped_page_is_left_alone_and_a_replay_has_no_raw_text():
+    raw.take_fallbacks()
+    raw.remember([{"url": "https://a.org/p", "raw_content": "x" * 300}])
+    assert _run(_extract("scraped text")(None, "https://a.org/p", None))["raw_content"] == "scraped text"
+    assert _run(_extract(None)(None, "https://never-searched.org/p", None))["raw_content"] is None  # nothing stored: replay
+    assert raw.take_fallbacks() == []
+
+
+def test_g_raw_text_is_capped_and_the_mode_comes_from_env(monkeypatch):
+    raw.remember([{"url": "https://a.org/big", "raw_content": "y" * 400000}])
+    assert len(_run(_extract(None)(None, "https://a.org/big", None))["raw_content"]) == raw.RAW_MAX_CHARS
+    for v, want in (("markdown", "markdown"), ("text", "text"), ("off", False), ("", False), ("bogus", False)):
+        monkeypatch.setenv("TAVILY_RAW_FALLBACK", v)
+        assert raw.raw_mode() == want
+    monkeypatch.delenv("TAVILY_RAW_FALLBACK")
+    assert raw.raw_mode() is False

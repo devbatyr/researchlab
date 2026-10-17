@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "0.3.20"
+    tag: "0.3.21"
   replicaCount: 1
   command:
     - uvicorn
@@ -168,6 +168,8 @@ config:
   maxChunksPerSource: "4"
   pdfTimeoutS: "25"  # one PDF download: connect 5 s, read 15 s, whole download at most this
   searchCache: "off"  # off | record | replay (development tool, see plans/03 section 11)
+  detailedSubtopicContextChars: "40000"  # context ceiling of a detailed-report subtopic, characters (2.1-d); the introduction and conclusion keep the common budget
+  tavilyRawFallback: "markdown"  # off | markdown | text: Tavily raw_content as the text of a page the scraper returned empty (2.1-g)
   similarityThreshold: "0.35"
   curateSources: "false"
   temperature: "0.4"

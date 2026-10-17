@@ -51,7 +51,7 @@ flowchart TB
 
 | Что | Значение |
 |---|---|
-| Образы | Собираются на `voyager`, пушатся в `localhost:5000/researchlab/*`. `pullPolicy: Always`; версия — тегом (`telegram-bot:0.6.15`, `gpt-researcher:0.3.20`) |
+| Образы | Собираются на `voyager`, пушатся в `localhost:5000/researchlab/*`. `pullPolicy: Always`; версия — тегом (`telegram-bot:0.6.15`, `gpt-researcher:0.3.21`) |
 | Хранилище отчётов | `hostPath` — папка `outputs/` прямо в этом репозитории на `voyager`. Отчёты видны в рабочей копии без копирования |
 | База | PVC `local-path` 5 Gi (данные на диске `voyager`) |
 | Доступ снаружи кластера | Только NodePort `30880` к ядру (веб-интерфейс GPT-Researcher и `/ws` для CLI). Бот входящих портов не имеет |

@@ -29,7 +29,7 @@ _SENT_END = re.compile(r"(?<=[.!?])[\"')\]»]?\s+(?=[\"'(\[`«#A-ZА-ЯЁ])")
 _ABRUPT_OK_END = ".!?:)»\"`|"
 
 _lock = threading.Lock()
-_counts = {"chunks": 0, "hard_cut": 0, "blocks_split": 0}
+_counts = {"chunks": 0, "hard_cut": 0, "blocks_split": 0, "cuts": 0, "cuts_inside_sentence": 0}
 
 
 def take_counts() -> dict[str, int]:
@@ -142,20 +142,32 @@ def _units(text: str) -> list[tuple[str, bool]]:
     return units
 
 
+def inside_sentence(prev_chunk: str, next_on_same_line: bool) -> bool:
+    """R-2.1.2: a cut between two chunks is inside a sentence when the sentence goes on in the page text: the text before the cut does
+    not end a sentence, a table row, a list item or a code block, and the text after it is in the same paragraph (the same line:
+    the page text has one paragraph per line)."""
+    return next_on_same_line and abrupt_end(prev_chunk)
+
+
 def split_text(text: str, ceiling: int = CEILING) -> list[str]:
     """Chunks of whole sentences / blocks, soft ceiling `ceiling`; a block or sentence above it stands alone."""
     chunks: list[str] = []
     cur = ""
+    cuts = inside = 0
     for unit, new_line in _units(text):
         atomic = "\n" in unit
         sep = "" if not cur else ("\n" if new_line else " ")
         if cur and (len(cur) + len(sep) + len(unit) > ceiling or atomic and len(unit) > ceiling):
             chunks.append(cur)
+            cuts += 1
+            inside += inside_sentence(cur, not new_line)
             cur, sep = "", ""
         cur += sep + unit
     if cur:
         chunks.append(cur)
     _bump("chunks", len(chunks))
+    _bump("cuts", cuts)
+    _bump("cuts_inside_sentence", inside)
     return chunks
 
 

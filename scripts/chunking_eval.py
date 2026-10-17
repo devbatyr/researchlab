@@ -9,6 +9,7 @@
            selection (the embedding filter is not re-run: that is a simulation); the context is built by researchlab_context.
            PDF pages are not in the recording and stay out of the "after" side.
 
+  scripts/chunking_eval.py splitters|lwn RECORDING_ID ...   # R-2.1.2 table of cuts; LWN articles of the recordings
   docker run --rm -v $PWD:/w -e PYTHONPATH=/usr/src/app -w /w --entrypoint python localhost:5000/researchlab/gpt-researcher:0.3.20 \\
       scripts/chunking_eval.py RUN_DIR [RUN_DIR ...]
 """
@@ -45,7 +46,10 @@ def _page_texts(cache: Path, url: str) -> list[str]:
     from gpt_researcher.scraper.utils import clean_soup, get_text_from_soup
     from researchlab_scrape import soup_to_text
 
-    html = base64.b64decode(json.loads(f.read_text())["content_b64"]).decode("utf-8", "replace")
+    rec = json.loads(f.read_text())
+    if not rec.get("content_b64"):
+        return []
+    html = base64.b64decode(rec["content_b64"]).decode("utf-8", "replace")
     return [get_text_from_soup(clean_soup(BeautifulSoup(html, "lxml"))), soup_to_text(clean_soup(BeautifulSoup(html, "lxml")))]
 
 
@@ -113,8 +117,78 @@ def run(path: Path) -> dict:
     return res
 
 
+# ---- R-2.1.2: cuts inside a sentence, old splitter against the new one, on the pages of the recordings ------------------------
+
+
+def cuts_of(text: str, spans: list[tuple[int, int]]) -> tuple[int, int]:
+    """(cuts, cuts inside a sentence) for chunks given as [start, end) spans in the page text: at the end of each chunk but the last, the
+    sentence goes on when the chunk does not end a sentence / row / item / block and the next text is on the same line."""
+    inside = 0
+    for start, end in spans[:-1]:
+        tail = text[end:]
+        gap = len(tail) - len(tail.lstrip())
+        if ck.abrupt_end(text[start:end]) and "\n" not in tail[:gap] and tail.strip():
+            inside += 1
+    return max(len(spans) - 1, 0), inside
+
+
+def splitters(rids: list[str], idx: int = 1) -> None:
+    from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+    old_split = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100, add_start_index=True)
+    print("| запись | страниц | чанков старый | разрезов | внутри предложения | на 1000 чанков | чанков новый | разрезов | внутри предложения | на 1000 чанков |\n|---|---|---|---|---|---|---|---|---|---|")
+    tot = [0] * 9
+    for rid in rids:
+        cache = ROOT / "outputs" / "search_cache" / rid
+        row = [0] * 9
+        garbage = 0
+        for f in sorted((cache / "pages").glob("*.json")):
+            url = json.loads(f.read_text())["url"]
+            texts = _page_texts(cache, url)
+            if len(texts) < 2 or len(texts[1]) < 200:
+                continue
+            text = texts[idx]  # 1: the text of the current scraper (MP-15), 0: the text the recorded runs had (old bs scraper)
+            if text.count("\ufffd") > 0.02 * len(text):  # a PDF served as a page and decoded as text: not a page
+                garbage += 1
+                continue
+            row[0] += 1
+            docs = old_split.create_documents([text])
+            spans = [(d.metadata["start_index"], d.metadata["start_index"] + len(d.page_content)) for d in docs]
+            c, i = cuts_of(text, spans)
+            row[1] += len(spans); row[2] += c; row[3] += i
+            new = ck.split_text(text)
+            pos, nspans = 0, []
+            for n in new:
+                k = text.find(n[:40], pos)
+                k = pos if k < 0 else k
+                tail = n[-40:]
+                e = text.find(tail, k)  # the end is looked up: the chunk has its whitespace collapsed, so len(n) is not the span
+                e = k + len(n) if e < 0 else e + len(tail)
+                nspans.append((k, e))
+                pos = e
+            c, i = cuts_of(text, nspans)
+            row[4] += len(nspans); row[5] += c; row[6] += i
+        tot = [a + b for a, b in zip(tot, row)]
+        print(f"| {rid} ({garbage} binary pages out) | {row[0]} | {row[1]} | {row[2]} | {row[3]} | {1000 * row[3] / max(row[1], 1):.0f} | {row[4]} | {row[5]} | {row[6]} | {1000 * row[6] / max(row[4], 1):.0f} |")
+    print(f"| всего | {tot[0]} | {tot[1]} | {tot[2]} | {tot[3]} | {1000 * tot[3] / max(tot[1], 1):.0f} | {tot[4]} | {tot[5]} | {tot[6]} | {1000 * tot[6] / max(tot[4], 1):.0f} |")
+
+
+def lwn_articles(rids: list[str]) -> None:
+    for rid in rids:
+        cache = ROOT / "outputs" / "search_cache" / rid
+        urls = sorted({json.loads(f.read_text())["url"] for f in (cache / "pages").glob("*.json")} | set(re.findall(r"https?://(?:www\.)?lwn\.net/Articles/\d+", (cache / "urls.json").read_text())))
+        print(rid, [u for u in urls if re.match(r"https?://(?:www\.)?lwn\.net/Articles/\d+", u)])
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    for r in (run(Path(p)) for p in sys.argv[1:]):
-        print(json.dumps(r, ensure_ascii=False, default=str))
+    if sys.argv[1] == "splitters":
+        splitters(sys.argv[2:])
+    elif sys.argv[1] == "splitters-old-text":
+        splitters(sys.argv[2:], 0)
+    elif sys.argv[1] == "lwn":
+        lwn_articles(sys.argv[2:])
+    else:
+        for r in (run(Path(p)) for p in sys.argv[1:]):
+            print(json.dumps(r, ensure_ascii=False, default=str))

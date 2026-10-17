@@ -21,6 +21,9 @@ deny_domains:
   - scribd.com
   - lobste.rs
   - news.ycombinator.com
+  # blog platforms with mostly empty or paywalled pages (2.1-g: 13 % of scraped pages were empty)
+  - medium.com
+  - aws.plainenglish.io
   # mirrors of other sites
   - dreamy-noether-22777e.netlify.app
   # video

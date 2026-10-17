@@ -2080,5 +2080,29 @@ apply(cmp_path, "patch_22c_written_splitter",
         )
         base_retriever = SectionRetriever(""", add_marker=False)
 
+# 23. 2.1-g: Tavily raw_content as the fallback text of a page the scraper could not read (TAVILY_RAW_FALLBACK=markdown|text).
+install_file(f"{CORE_EXT_DIR}/researchlab_raw.py", f"{pkg_dir}/researchlab_raw.py", "patch_23a_raw_module")
+tv_path = f"{pkg_dir}/retrievers/tavily/tavily_search.py"
+apply(tv_path, "patch_23b_tavily_raw_request",
+      """            results = self._search(
+                self.query,
+                search_depth="basic",""",
+      """            from ...researchlab_raw import raw_mode, remember
+            results = self._search(
+                self.query,
+                search_depth="basic",
+                include_raw_content=raw_mode(),""", add_marker=False)
+apply(tv_path, "patch_23c_tavily_raw_keep",
+      """            sources = results.get("results", [])
+            if not sources:""",
+      """            sources = results.get("results", [])
+            remember(sources)  # raw_content by url, the fallback of the scraper
+            if not sources:""", add_marker=False)
+apply(sc_path, "patch_23d_scraper_raw_fallback",
+      """Scraper.extract_data_from_url = wrap_extract(Scraper.extract_data_from_url)""",
+      """Scraper.extract_data_from_url = wrap_extract(Scraper.extract_data_from_url)
+from ..researchlab_raw import wrap_raw_fallback  # 2.1-g: Tavily raw_content when the scraper returns nothing
+Scraper.extract_data_from_url = wrap_raw_fallback(Scraper.extract_data_from_url)""", add_marker=False)
+
 print("All patches successfully processed.")
 

@@ -12,19 +12,24 @@ numbers n are run-wide (registry url -> n), and the statistics of what was cut.
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any, Mapping, Optional
 
 try:  # inside the image the module sits next to its package siblings; the tests load it from scripts/core_ext
     from .researchlab_chunking import abrupt_end, take_counts
+    from .researchlab_raw import take_fallbacks
     from .researchlab_source_meta import doc_key, is_old_marker, source_type, tier, version, version_key
 except ImportError:  # pragma: no cover - exercised by the tests
     from researchlab_chunking import abrupt_end, take_counts
+    from researchlab_raw import take_fallbacks
     from researchlab_source_meta import doc_key, is_old_marker, source_type, tier, version, version_key
 
 MIN_PARAGRAPH = 40
 MAILING_LIST_NOTE = " (proposal, may not be merged)"  # R-1.2 / 2.1-c: the model ignored a bare `mailing-list`
-WEAK_TYPES = ("mailing-list",)  # 2.1-c: proposals; RFC patch threads are typed mailing-list by source_meta, IETF standards are not weak
+TYPE_NOTES = {"mailing-list": MAILING_LIST_NOTE, "article": " (may describe unmerged proposals)"}
+WEAK_TYPES = ("mailing-list", "article")  # 2.1-c / R-2.1.1: proposals; IETF standards are not weak
+_LWN_ARTICLE = re.compile(r"^https?://(?:www\.)?lwn\.net/Articles/\d+", re.I)
 STRONG_TYPES = ("docs", "source")
 WEAK_PER_RUN = 1  # with docs / source on the topic: at most this many weak chunks in the whole run
 
@@ -115,6 +120,14 @@ def junk_reason(title: str, text: str) -> Optional[str]:
     return None
 
 
+def budget_for(kind: str, budget_chars: int, subtopic_cap: int = 0) -> int:
+    """2.1-d: the context of a detailed-report subtopic gets its own, lower ceiling (DETAILED_SUBTOPIC_CONTEXT_CHARS; 0 = none);
+    the introduction, the conclusion and the other kinds keep the common budget."""
+    if kind == "subtopic_report" and subtopic_cap > 0:
+        return min(budget_chars, subtopic_cap) if budget_chars else subtopic_cap
+    return budget_chars
+
+
 def _is_web(url: str) -> bool:
     return url.startswith(("http://", "https://"))
 
@@ -144,8 +157,7 @@ def header_line(n: int, url: str, meta: Optional[Mapping[str, Any]]) -> str:
     if not meta:
         return f"[{n}] Source: {url}"
     parts = f"[{n}] Source: {url} | Tier: {meta['tier']} | Type: {meta['type']}"
-    if meta["type"] == "mailing-list":
-        parts += MAILING_LIST_NOTE
+    parts += TYPE_NOTES.get(meta["type"], "")
     if meta.get("version"):
         parts += f" | Version: {meta['version']}" + (" (old)" if meta.get("old") else "")
     return parts
@@ -180,6 +192,11 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
     type_registry (url -> type) lives as long as the run: the type of a URL is decided once, from its title and the text of its
     chunks in the first context where it appears, and is the same in every later context of the run (R-1.1).
     """
+    try:
+        subtopic_cap = int(os.environ.get("DETAILED_SUBTOPIC_CONTEXT_CHARS", 0))
+    except ValueError:
+        subtopic_cap = 0
+    budget_chars = budget_for(kind, budget_chars, subtopic_cap)
     if isinstance(context, (list, tuple)):
         context = "\n\n".join(str(c) for c in context if c)
     if not isinstance(context, str):
@@ -209,6 +226,8 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
             utype = source_type(url, title, "\n".join(i["body"] for i in items))
             if type_registry is not None:
                 type_registry[url] = utype
+        if _LWN_ARTICLE.match(url):  # R-2.1.1: LWN articles (776703, 879724) describe proposals as often as merged work
+            utype = "article"
         meta[url] = {"local": False, "tier": tier(url, profile), "type": utype,
                      "version": ver, "old": is_old_marker(url, ver), "doc_key": doc_key(url)}
 
@@ -361,7 +380,10 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
         "junk_urls": junk_urls,
         "junk_flagged_primary": flagged_primary,
         "weak_chunks": {"in_context": weak_taken, "run_total": weak_before + weak_taken, "has_docs_or_source": has_strong},
-        "chunks_hard_cut": cuts["hard_cut"], "blocks_split": cuts["blocks_split"],  # since the previous build in this process
+        "chunks_hard_cut": cuts["hard_cut"], "blocks_split": cuts["blocks_split"],
+        "chunk_cuts": cuts["cuts"], "cuts_inside_sentence": cuts["cuts_inside_sentence"],
+        "cuts_inside_sentence_share": round(cuts["cuts_inside_sentence"] / cuts["cuts"], 3) if cuts["cuts"] else 0.0,
+        "raw_fallback": take_fallbacks(),  # since the previous build in this process
         "duplicate_paragraph_chars": cut_par_chars,
     }
     return {"text": text, "stats": stats, "dropped_old_versions": dropped_old, "built": True}
