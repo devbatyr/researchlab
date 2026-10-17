@@ -333,3 +333,56 @@ def test_patch_21_applies_once_and_is_idempotent(tmp_path, patch_id):
     assert once != "x = 1\n" + old + "\n"
     ns["apply"](str(f), patch_id, old, new, add_marker=markers)
     assert f.read_text(encoding="utf-8") == once
+
+
+# ---- R-2.1.3: raw_content in the recording --------------------------------------------------------------------------------------
+
+raw = importlib.import_module("researchlab_raw")
+
+
+class RawTavily(Tavily):
+    """A live search that remembers raw_content for its results, as the patched TavilySearch.search does."""
+
+    def search(self, max_results=10):
+        Tavily.live += 1
+        rows = [{"href": f"https://example.org/{self.query}/{i}", "body": "b"} for i in range(max_results)]
+        raw.remember([{"url": rows[0]["href"], "raw_content": "page text " * 30}, {"url": rows[1]["href"], "raw_content": "tiny"}])
+        return rows
+
+
+RawTavily.search = rc.wrap_tavily_search(RawTavily.search)
+
+
+def test_record_keeps_raw_content_in_search_json_and_replay_hands_it_to_the_fallback(tmp_path):
+    import json
+
+    raw._raw.clear()
+    rc.configure("record", str(tmp_path / "rec"))
+    live = RawTavily("q").search(3)
+    assert all("raw_content" not in r for r in live)  # the answer of the search is unchanged
+    saved = json.loads((tmp_path / "rec" / "search.json").read_text(encoding="utf-8"))
+    rows = next(iter(saved.values()))["calls"][0]["results"]
+    assert rows[0]["raw_content"].startswith("page text") and "raw_content" not in rows[1] and "raw_content" not in rows[2]  # too short: not kept
+    raw._raw.clear()
+    raw.take_fallbacks()
+    rc.configure("replay", str(tmp_path / "rec"))
+    again = RawTavily("q").search(3)
+    assert again == live and raw.raw_for(live[0]["href"]).startswith("page text")
+    out = asyncio.run(raw.wrap_raw_fallback(_empty_scrape)(None, live[0]["href"], None))
+    assert out["raw_content"].startswith("page text") and raw.take_fallbacks()[0]["host"] == "example.org"
+
+
+def test_an_old_recording_without_raw_content_replays_as_before(tmp_path):
+    raw._raw.clear()
+    rc.configure("record", str(tmp_path / "rec"))
+    live = WrappedTavily("a").search(3)  # the stand-in never remembers raw text
+    import json
+
+    saved = json.loads((tmp_path / "rec" / "search.json").read_text(encoding="utf-8"))
+    assert all("raw_content" not in r for e in saved.values() for c in e["calls"] for r in c["results"])
+    rc.configure("replay", str(tmp_path / "rec"))
+    assert WrappedTavily("a").search(3) == live and not raw._raw
+
+
+async def _empty_scrape(self, link, session):
+    return {"url": link, "raw_content": None, "image_urls": [], "title": ""}

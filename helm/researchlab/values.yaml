@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "0.3.21"
+    tag: "0.3.22"
   replicaCount: 1
   command:
     - uvicorn

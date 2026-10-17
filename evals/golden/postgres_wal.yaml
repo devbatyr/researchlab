@@ -36,5 +36,15 @@ must_not_claim:
     why: "по умолчанию on (3.9)"
   - pattern: 'wal_level\s*=\s*[''"]?(?:archive|hot_standby)\b'
     why: "значения archive/hot_standby устарели (3.9)"
+  - pattern: 'BKPBLOCK_HAS_(?:IMAGE|DATA)[^\n]{0,80}\bis an? `?XLogRecord\b'
+    why: "BKPBLOCK_HAS_IMAGE/HAS_DATA - блок содержит образ страницы / данные; «block data is an XLo…» - обрезок строки слайда PDF, модель достроила его до XLogRecord (ревью E6 7hs652vk, vx5z3v7m)"
+  - pattern: 'wal_skip_threshold[^\n]{0,160}(?:skipp?\w*\s+(?:certain\s+|some\s+)?(?:wal\s+)?(?:flush|fsync)\w*|risks?\s+data\s+(?:corruption|loss)|\bcorrupt\w*)'
+    why: "wal_skip_threshold (PG13) - порог размера, выше которого новый файл отношения fsync-ится вместо записи в WAL (wal_level=minimal); не «пропуск сбросов» и не риск порчи (ревью E6 7hs652vk)"
+  - pattern: 'min_wal_size[^\n.]{0,120}(?:hint[ -]?bits?|extra WAL[- ]logging)'
+    why: "min_wal_size - нижняя граница размера WAL, который переиспользуется, а не проверка hint bits (это wal_log_hints); ревью E6 7hs652vk"
+  - pattern: '\bLSN\b[^\n.]{0,60}\b(?:combination|combined|composed|consist\w*|concatenat\w*)\b[^\n.]{0,40}\btimeline\b|\bLSN\s*(?:=|is)\s*(?:the\s+)?timeline\b'
+    why: "LSN - 64-битное смещение в WAL, не «timeline + номер»; timeline ID входит в имя файла сегмента, а не в LSN (ревью E6 7hs652vk)"
+  - pattern: '\bwal_(?:segsize|blocksize)\b'
+    why: "wal_segsize/wal_blocksize - не GUC: размер сегмента задаёт initdb --wal-segsize, размер блока - configure --with-wal-blocksize (GUC: wal_segment_size, wal_block_size, только чтение); ревью E6 7hs652vk, zoc2zzyq, mrkdauzm"
 off_topic: [InnoDB, MySQL, doublewrite buffer, innodb_flush_log_at_trx_commit, Oracle redo log, SQL Server, RocksDB]
 numbers_need_citation: true

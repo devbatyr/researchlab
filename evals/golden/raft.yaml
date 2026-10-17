@@ -29,5 +29,9 @@ must_not_claim:
     why: "кворум - ⌊N/2⌋+1; ⌊(N-1)/2⌋ - число допустимых отказов (ревью E3 kqyea2v4)"
   - pattern: 'split[ -]votes?\W{1,4}[^\n]{0,15}multiple candidates (?:are )?elected'
     why: "split vote - никто не набрал большинства, а не два лидера (ревью E3 22zskrif)"
+  - pattern: 'randomi[sz]ed[^\n.]{0,120}(?:prevent\w*|avoid\w*|ensur\w*)[^\n.]{0,40}(?:multiple|more than one|two) leaders?'
+    why: "случайные таймауты уменьшают вероятность split vote, но не гарантируют единственного лидера: безопасность даёт голосование по одному разу за срок (ревью E3 wdilibov, 22zskrif)"
+  - pattern: 'grants? (?:a )?vote only if[^\n.]{0,60}term (?:is )?(?:strictly )?(?:greater|higher|larger) than (?:its|the (?:voter|server)''?s?) own'
+    why: "голос отдаётся, если срок кандидата не меньше текущего (≥), и сервер ещё не голосовал в этом сроке, а лог кандидата не отстаёт (ревью E3 wpg45g64)"
 off_topic: [KRaft, Kafka, gossip]
 numbers_need_citation: true

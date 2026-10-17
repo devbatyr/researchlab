@@ -42,5 +42,13 @@ must_not_claim:
     why: "смещение 0x10 - SPI_CRCPR; I2SPR на другом смещении (ревью E4 kgftsm7s)"
   - pattern: '\bFRXTH\b[^\n]{0,80}(?:FIFO|threshold|CR2)'
     why: "FRXTH нет в RM0090 (STM32F4); это бит других семейств (ревью E4 kgftsm7s)"
+  - pattern: 'Mode\s*3\b[^\n]{0,40}CPOL\s*=\s*1[^\n]{0,15}CPHA\s*=\s*1[^\n]{0,140}?(?:sampl\w*|clocked in|latch\w*|captur\w*)(?:(?!shift)[^\n.;]){0,30}falling edge'
+    why: "Mode 3 (CPOL=1, CPHA=1): данные захватываются по нарастающему (второму) фронту, не по спадающему (ревью E4 6rqlite6)"
+  - pattern: 'Mode\s*2\b(?:(?!Mode)[^\n]){0,40}CPOL\s*=\s*1\s*[,;]?\s*(?:and\s+)?CPHA\s*=\s*1|Mode\s*3\b(?:(?!Mode)[^\n]){0,40}CPOL\s*=\s*1\s*[,;]?\s*(?:and\s+)?CPHA\s*=\s*0|\|\s*Mode\s*2\s*\|\s*1\s*\|\s*1\s*\||\|\s*Mode\s*3\s*\|\s*1\s*\|\s*0\s*\|'
+    why: "Mode 2 = CPOL 1, CPHA 0; Mode 3 = CPOL 1, CPHA 1; перепутаны в статье signalintegrityjournal (ревью E4 ezvqh5zl, 3owymbpk, azgtbnf2, p2apas2v)"
+  - pattern: 'BIDIMODE(?!\W{0,6}(?:=\s*)?(?:0\b|cleared|reset))[^\n]{0,60}?(?:configures?|enables?|selects?|sets?|puts?)[^\n]{0,40}2-line unidirectional'
+    why: "BIDIMODE=1 - однопроводный двунаправленный режим; 2-line unidirectional - BIDIMODE=0 (ревью E4 6rqlite6)"
+  - pattern: '(?:max(?:imum)?\s+(?:SPI\d?\s+)?(?:clock|SCK|SCLK|frequency|speed)[^\n]{0,40}(?:\bis\b|:|\|)\s*84\s*MHz|SPI1\s+Max\s+Clock[^\n|]{0,20}\|\s*84\s*MHz)'
+    why: "84 MHz - частота шины APB2 (PCLK2), а SCK SPI1 на F4 не выше fPCLK/2 = 42 MHz (ревью E4 s3qpfyww)"
 off_topic: []
 numbers_need_citation: true

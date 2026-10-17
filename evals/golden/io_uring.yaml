@@ -33,5 +33,25 @@ must_not_claim:
     why: "буфер SEND_ZC освобождается после второй CQE (IORING_CQE_F_NOTIF), не после первой (ревью E2 xyjv5v55)"
   - pattern: '(?m)^\s*(?:-\s*|#+\s*)New section:'
     why: "служебная строка промпта detailed попала в текст отчёта (ревью E5 p7urhfrj)"
+  - pattern: 'COOP_TASKRUN\W[^\n]{0,120}?(?:\b(?:to|may|will|allows?)\s+(?:\w+\s+){0,2}interrupt\s+(?:a\s+|the\s+)?(?:user|task)|(?<!not )\binterrupts?\s+(?:the\s+)?(?:user|task)|forceful\s+interruption|task\s+interruption|\bdefault\b)'
+    why: "IORING_SETUP_COOP_TASKRUN, наоборот, не прерывает задачу (нет IPI) и не включён по умолчанию (ревью E2 aqcubw2c, khmhhtze, kyrpxzv2, 6njfapaw)"
+  - pattern: '\bIOSQE_FIXED_BUF\b'
+    why: "такого флага SQE нет: IOSQE_FIXED_FILE; фиксированные буферы - IORING_OP_READ_FIXED/WRITE_FIXED или IORING_RECVSEND_FIXED_BUF (ревью E2 6njfapaw)"
+  - pattern: '\bIORING_SETUP_(?:CQ_)?NODROP\b'
+    why: "такого флага setup нет: IORING_FEAT_NODROP - признак, который возвращает ядро (ревью E2 urzexnau, kyrpxzv2)"
+  - pattern: 'SENDMSG_ZC[^\n.;]{0,100}\b6\.15\b|\b6\.15\b[^\n.;]{0,60}SENDMSG_ZC'
+    why: "IORING_OP_SENDMSG_ZC появился в 6.1 вместе с SEND_ZC (6.0), не в 6.15 (ревью волны 2, E2)"
+  - pattern: '(?mi)^#{2,4}[^\n]*(?:zero-copy|\bZC\b)(?![^\n]*MSG_ZEROCOPY)[^\n]*\n(?:(?!#)[^\n]*\n){0,25}?(?![^\n]*MSG_ZEROCOPY)[^\n]*MSG_ERRQUEUE'
+    why: "в io_uring SEND_ZC уведомление приходит CQE (IORING_CQE_F_NOTIF), а не через очередь ошибок сокета: MSG_ERRQUEUE - механизм MSG_ZEROCOPY (ревью E2 2shfts2m)"
+  - pattern: '\bIOCQE_FLAG_CACHEHIT\b'
+    why: "такого флага CQE нет (черновик LWN 776703, 2019); ревью E5 pkt5h43y, 76liovmx"
+  - pattern: '\bIORING_OP_(?:RECV_MULTISHOT|POLL_ADD_MULTI)\b'
+    why: "multishot - флаги IORING_RECV_MULTISHOT и IORING_POLL_ADD_MULTI, а не отдельные opcode (ревью E5 pkt5h43y)"
+  - pattern: 'sq_thread_idle[^\n]{0,200}(?:(?:set(?:ting)?|value of|=)\s*(?:this\s+)?(?:to\s+)?`?0`?[^\n.]{0,60}(?:lowest latency|never sleeps?|always (?:poll|spin|awake))|\bnever sleeps?\b)'
+    why: "sq_thread_idle=0 не значит «никогда не спит» (0 - значение по умолчанию, ~1 с); ревью E2 xyjv5v55, 7rqnwvhf, pkt5h43y"
+  - pattern: '(?:SEND_ZC|send_zc|SENDMSG_ZC)[^\n.]{0,100}\b(?:requires?|must (?:use|be used with)|only (?:works|work) with|needs?)\b[^\n.]{0,40}(?:registered|fixed)\s+buffers?'
+    why: "SEND_ZC работает и с обычными буферами; регистрируемые - опция (IORING_RECVSEND_FIXED_BUF); ревью E2 p7urhfrj, jlljm3qk"
+  - pattern: '\bIORING_SENDZC_FLUSH\b'
+    why: "флаг из RFC-патча LWN 2021, в ядро не вошёл (ревью E5 f5psrnvy); соседние IORING_OP_SENDZC и IORING_REGISTER_TX_CTX уже в списке"
 off_topic: [SPDK, Kafka, "epoll-based network"]
 numbers_need_citation: true

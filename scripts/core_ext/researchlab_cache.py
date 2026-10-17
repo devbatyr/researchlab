@@ -32,6 +32,11 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+try:  # inside the image the module sits next to its package siblings; the tests load it from scripts/core_ext
+    from . import researchlab_raw as _raw
+except ImportError:  # pragma: no cover - exercised by the tests
+    import researchlab_raw as _raw  # type: ignore[no-redef]
+
 MODES = ("off", "record", "replay")
 MAX_PAGE_BYTES = 40 * 1024 * 1024  # a page larger than this is recorded as an error, not stored
 
@@ -178,11 +183,18 @@ def wrap_tavily_search(orig):
         if m == "replay":
             call = _replay_call("search", key)
             self.last_error = call.get("error")
-            return call["results"]
+            # R-2.1.3: the raw_content of a recording goes to the fallback store as in a live search (old recordings have none)
+            _raw.remember([{"url": r.get("href"), "raw_content": r["raw_content"]} for r in call["results"] if r.get("raw_content")])
+            return [{k: v for k, v in r.items() if k != "raw_content"} for r in call["results"]]
         self.last_error = None
         results = orig(self, max_results)
+        recorded = copy.deepcopy(results)
+        for r in recorded:  # R-2.1.3: the raw_content the live search returned is kept in search.json, not in the answer
+            text = _raw.raw_for(r.get("href", ""))
+            if text:
+                r["raw_content"] = text
         _record_call("search", key, {"query": self.query, "include_domains": self.query_domains},
-                     {"results": copy.deepcopy(results), "error": getattr(self, "last_error", None)})
+                     {"results": recorded, "error": getattr(self, "last_error", None)})
         return results
 
     return search

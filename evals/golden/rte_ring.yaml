@@ -23,5 +23,9 @@ must_not_claim:
     why: "rte_ring_set_water_mark удалён в 17.05; упоминание как актуального API - ошибка"
   - pattern: '(?:enqueue|dequeue)[^\n.]{0,80}memory leak|memory leak[^\n.]{0,80}(?:enqueue|dequeue)'
     why: "в enqueue/dequeue нет аллокаций, «утечек памяти» там быть не может"
+  - pattern: '(?mi)^(?![^\n]*(?:remov|deprecat|obsolete|17\.05|older|legacy|no longer|not (?:available|supported|provided|stated|specified)))[^\n]*\bwater[ -]?mark(?:ing|s)?\b'
+    why: "watermark (rte_ring_set_water_mark) удалён в DPDK 17.05; описание как актуального механизма - ошибка (ревью E1 h7az3u6r, buwhkabu)"
+  - pattern: 'CONFIG_RTE_LIBRTE_RING_DEBUG(?![^\n]{0,100}(?:remov|deprecat|obsolete|legacy|no longer|older))|Debug Statistics\W{1,5}Per-core counters'
+    why: "статистика ring по CONFIG_RTE_LIBRTE_RING_DEBUG - DPDK 16.04, в актуальных версиях её нет (ревью E1 h7az3u6r)"
 off_topic: [Disruptor, Chronicle, Kafka]
 numbers_need_citation: true

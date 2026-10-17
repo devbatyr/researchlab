@@ -42,6 +42,12 @@ def remember(results: Any) -> None:
                 _raw[url] = raw.strip()[:RAW_MAX_CHARS]
 
 
+def raw_for(url: str) -> str:
+    """The kept raw text of a URL ('' if none): search.json of a recording stores it (SEARCH_CACHE=record)."""
+    with _lock:
+        return _raw.get(url, "")
+
+
 def take_fallbacks() -> list[dict[str, Any]]:
     """Fallbacks used since the last call (the context is built after the scraping of its sub-queries)."""
     with _lock:
