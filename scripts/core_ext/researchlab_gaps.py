@@ -202,10 +202,10 @@ async def run_gap_search(conductor: Any, queries: Sequence[str], headers: Option
     pieces: List[str] = []
     try:
         try:
-            from .researchlab_cache import mode as cache_mode, search_recorded, urls_record, urls_replay
+            from .researchlab_cache import mode as cache_mode, search_recorded, urls_record, urls_recorded, urls_replay
             from .researchlab_search import finish_search
         except ImportError:  # pragma: no cover - exercised by the tests
-            from researchlab_cache import mode as cache_mode, search_recorded, urls_record, urls_replay
+            from researchlab_cache import mode as cache_mode, search_recorded, urls_record, urls_recorded, urls_replay
             from researchlab_search import finish_search
         r = conductor.researcher
         tiers = headers.get("source_tiers") if isinstance(headers, Mapping) else None
@@ -213,6 +213,9 @@ async def run_gap_search(conductor: Any, queries: Sequence[str], headers: Option
         replay = cache_mode() == "replay"
         for q in queries:
             try:
+                if replay and not urls_recorded(q):  # a gap query the recording does not have: no network, no URL
+                    stats["skipped_replay"] += 1
+                    continue
                 recorded = urls_replay(q)
                 if recorded is not None:
                     new_urls = await conductor._get_new_urls(recorded)

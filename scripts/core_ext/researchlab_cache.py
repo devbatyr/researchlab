@@ -220,6 +220,17 @@ def urls_record(query: str, urls: list) -> None:
         _record_call("urls", urls_key(query), {"query": query}, list(urls))
 
 
+def urls_recorded(query: str) -> bool:
+    """MP-14: in replay, is the URL list of this query in the recording (a gap query usually is not); True outside replay and for a recording
+    that has no URL table (the search table decides then)."""
+    if _STATE["mode"] != "replay":
+        return True
+    with _lock:
+        table = _table("urls")
+        entry = table.get(urls_key(query))
+        return not table or bool(entry and entry["calls"])
+
+
 def urls_replay(query: str) -> Optional[list]:
     """The recorded URL list of a sub-query in replay mode; None outside replay or for a recording made before this table existed."""
     if _STATE["mode"] != "replay":

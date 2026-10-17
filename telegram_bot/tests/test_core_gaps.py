@@ -231,6 +231,14 @@ def test_replay_never_calls_the_network_and_counts_a_query_once(tmp_path):
     assert res["stats"] == {**res["stats"], "queries": 3, "skipped_replay": 3, "tavily_requests": 0, "urls": 0, "error": None} and res["text"] == ""
 
 
+def test_replay_with_a_recording_that_has_the_url_table_still_skips_an_unrecorded_gap_query(tmp_path):
+    (tmp_path / "urls.json").write_text(json.dumps({cache.urls_key("main query"): {"query": "main query", "calls": [["https://x.example/p"]]}}))
+    cache.configure("replay", str(tmp_path))
+    assert cache.urls_recorded("main query") is True and cache.urls_recorded("gap query") is False
+    res = run(g.run_gap_search(Conductor(), ["gap query", "other gap"], HEADERS, Ws()))
+    assert FakeRetriever.calls == [] and res["stats"]["skipped_replay"] == 2 and res["stats"]["error"] is None and cache.misses() == []
+
+
 def test_replay_gives_a_recorded_search_back(tmp_path):
     rec = FakeRetriever("q", query_domains=[PRIMARY])
     key = cache.search_key(rec.query, rec.query_domains, "basic", 5, rec.topic)
