@@ -129,3 +129,13 @@ def test_summary_reports_truncated_and_the_distribution_is_read_from_the_trace()
     dist = collect_distribution(trace)
     assert dist == [{"query": "a", "facts_given": 2}] and collect_distribution({}) == []
     assert facts_json("r", sheets, dist)["distribution"] == dist and "distribution" not in facts_json("r", sheets)
+
+
+def test_gap_search_summary_is_read_from_the_context_stats_record():
+    from app.domain.context_analysis import gap_search_summary
+
+    stats = [{"label": "q", "dropped": {}}, {"kind": "gap_search", "gap_search": {"queries": 3, "tavily_requests": 4, "urls": 7, "new_chunks": 9, "new_primary": 5,
+                                                                                     "skipped_replay": 0, "facts_added": 6, "seconds": 41.2, "error": None, "query_texts": ["a"], "x": 1}}]
+    got = gap_search_summary(stats)
+    assert got and got["queries"] == 3 and got["new_primary"] == 5 and got["query_texts"] == ["a"] and "x" not in got
+    assert gap_search_summary(None) is None and gap_search_summary([{"label": "q"}]) is None

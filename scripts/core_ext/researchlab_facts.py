@@ -207,16 +207,17 @@ except Exception:  # pragma: no cover - outside the image
 
 
 async def run_fact_sheet(numbered_context: str, aspects: Sequence[str], *, model: str, provider: str, query: str, kind: str,
-                         chat: Any = None, timeout_s: Optional[float] = None) -> Dict[str, Any]:
-    """Call 1. Returns {query, kind, aspects, facts, dropped, raw_count, truncated, seconds, error}; never raises."""
+                         chat: Any = None, timeout_s: Optional[float] = None, verify_context: Optional[str] = None,
+                         limit: Optional[int] = None) -> Dict[str, Any]:
+    """Call 1 (`verify_context`: the numbered text the quotes are checked against when it is not the text sent, `limit`: facts asked for). Returns {query, kind, aspects, facts, dropped, raw_count, truncated, seconds, error}; never raises."""
     t0 = time.monotonic()
     res: Dict[str, Any] = {"query": query, "kind": kind, "aspects": list(aspects), "facts": [], "dropped": {}, "raw_count": 0, "truncated": False, "seconds": 0.0, "error": None}
     try:
-        limit = timeout_s if timeout_s is not None else float(os.environ.get("FACT_SHEET_TIMEOUT_S", 300))
-        answer = await asyncio.wait_for((chat or _chat)(build_messages(numbered_context, aspects, max_facts()), model, provider), timeout=limit)
+        t_limit = timeout_s if timeout_s is not None else float(os.environ.get("FACT_SHEET_TIMEOUT_S", 300))
+        answer = await asyncio.wait_for((chat or _chat)(build_messages(numbered_context, aspects, limit or max_facts()), model, provider), timeout=t_limit)
         raw, res["truncated"] = parse_facts_ex(answer)
         res["raw_count"] = len(raw)
-        res["facts"], res["dropped"] = verify_facts(raw, numbered_sources(numbered_context), max_facts())
+        res["facts"], res["dropped"] = verify_facts(raw, numbered_sources(verify_context if verify_context is not None else numbered_context), limit or max_facts())
         if not res["facts"]:
             res["error"] = "empty" if not raw else "all facts dropped"
     except Exception as e:  # the writer goes on without the sheet
@@ -235,16 +236,43 @@ def distribute(main_facts: Optional[Sequence[Dict[str, Any]]], subtopic_context:
     return {"query": query, "kind": "subtopic_report", "distributed": True, "facts": facts, "from_main": len(main_facts)}
 
 
-async def run_main_fact_sheet(numbered_context: str, built: Dict[str, Any], headers: Any, query: str, config: Any, websocket: Any) -> None:
-    """Detailed report, at the introduction: one sheet from the main research context, kept on the run's log handler for the subtopic reports."""
+async def run_main_fact_sheet(numbered_context: str, built: Dict[str, Any], headers: Any, query: str, config: Any, websocket: Any,
+                              number: Any = None, registry: Any = None) -> None:
+    """Detailed report, at the introduction: one sheet from the main research context, kept on the run's log handler for the subtopic reports.
+    MP-14: the one second search pass on the gaps of this sheet; its new chunks are kept for the subtopic reports (`_researchlab_gap_chunks`)."""
     if websocket is None or not enabled("detailed_report") or not built.get("built"):
         return
     asp = headers.get("aspects") if isinstance(headers, dict) else None
     asp = asp if isinstance(asp, list) and len(asp) >= 2 else [query]
     res = await run_fact_sheet(numbered_context, asp, model=config.smart_llm_model, provider=config.smart_llm_provider, query=query, kind="detailed_main")
+    gap_stats = None
+    if res["facts"] and not res["error"] and number is not None:
+        try:
+            try:
+                from . import researchlab_gaps as gaps
+            except ImportError:  # pragma: no cover - outside the image
+                import researchlab_gaps as gaps  # type: ignore[no-redef]
+            gp = await gaps.gap_pass(getattr(websocket, "_researchlab_conductor", None), query, headers, asp, res["facts"], websocket)
+            if gp is not None:
+                gap_stats = gp["stats"]
+                if gp["text"]:
+                    new_numbered = number(gp["text"], registry)
+                    websocket._researchlab_gap_chunks = gp["text"]
+                    gap_stats["new_chunks"] = len(gaps.split_blocks(gp["text"]))
+                    gap_stats["new_primary"] = gaps.merge_context("", gp["text"], headers.get("source_tiers") if isinstance(headers, dict) else None)["new_primary"]
+                    before = len(res["facts"])
+                    res["facts"], gres = await gaps.add_facts(res["facts"], new_numbered, gp["gaps"], asp, model=config.smart_llm_model,
+                                                              provider=config.smart_llm_provider, query=query, verify_context=new_numbered)
+                    gap_stats["facts_added"] = len(res["facts"]) - before
+                    res["gap_sheet"] = {k: gres[k] for k in ("raw_count", "truncated", "dropped", "seconds", "error")}
+        except Exception as e:  # the pass never stops the run
+            gap_stats = gap_stats or {"enabled": True, "queries": 0}
+            gap_stats["error"] = gap_stats.get("error") or f"{type(e).__name__}: {e}"[:200]
     try:
         websocket._researchlab_facts = res["facts"] or None
         if hasattr(websocket, "send_json"):
             await websocket.send_json({"fact_sheet": dict(res)})
+            if gap_stats is not None:
+                await websocket.send_json({"context_stats": {"kind": "gap_search", "label": query, "gap_search": gap_stats}})
     except Exception:
         pass

@@ -2217,7 +2217,7 @@ apply(rg_path, "patch_26e_main_fact_sheet",
     context = _built["text"]
     _numbered_ctx = context if _built["built"] else _researchlab_number_sources(context, _src_registry)
     from ..researchlab_facts import run_main_fact_sheet as _run_main_fact_sheet
-    await _run_main_fact_sheet(_numbered_ctx, _built, headers, query, config, websocket)  # detailed: one sheet of the main context
+    await _run_main_fact_sheet(_numbered_ctx, _built, headers, query, config, websocket, number=_researchlab_number_sources, registry=_src_registry)  # detailed: one sheet of the main context
 ''', add_marker=False)
 apply(su_path, "patch_26d_fact_sheet_branch", "        elif 'llm_calls' in data:\n",
       "        elif 'fact_sheet' in data:\n"
@@ -2225,6 +2225,73 @@ apply(su_path, "patch_26d_fact_sheet_branch", "        elif 'llm_calls' in data:
       "        elif 'fact_distribution' in data:\n"
       "            log_data['content'].setdefault('fact_distribution', []).append(data['fact_distribution'])\n"
       "        elif 'llm_calls' in data:\n", add_marker=False)
+
+# 27. MP-14: the second search pass on the gaps of the fact sheet. The conductor of the main research is kept on the log handler; the pass runs
+#     in generate_report after the sheet (research_report) or at the introduction (detailed_report, run_main_fact_sheet).
+install_file(f"{CORE_EXT_DIR}/researchlab_gaps.py", f"{pkg_dir}/researchlab_gaps.py", "patch_27a_gaps_module")
+apply(res_path, "patch_27b_keep_conductor",
+      '''        self.researcher.visited_urls.clear()
+        research_data = []
+''',
+      '''        self.researcher.visited_urls.clear()
+        research_data = []
+        _ws0 = self.researcher.websocket  # MP-14: the first (main) research of the run does the gap search
+        if _ws0 is not None and getattr(_ws0, "_researchlab_conductor", None) is None:
+            try:
+                _ws0._researchlab_conductor = self
+            except Exception:
+                pass
+''', add_marker=False)
+apply(rg_path, "patch_27c_raw_context",
+      '''    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, report_type, websocket)
+    context = _built["text"]
+    # MP-32: target length follows''',
+      '''    if report_type == "subtopic_report":  # MP-14: the gap chunks of the sources this subtopic has
+        from ..researchlab_gaps import add_chunks_for_sources as _gap_add_chunks
+        context = _gap_add_chunks(context, getattr(websocket, "_researchlab_gap_chunks", None))
+    _raw_context = context
+    _weak0 = getattr(_researchlab_type_registry(websocket), "weak_chunks", 0)
+    _built = _researchlab_build(context, headers, _src_registry, _max_ctx_chars, query, report_type, websocket)
+    context = _built["text"]
+    # MP-32: target length follows''', add_marker=False)
+apply(rg_path, "patch_27d_gap_pass",
+      '''                _fs = await _run_fact_sheet(_numbered_ctx, _asp, model=cfg.smart_llm_model, provider=cfg.smart_llm_provider, query=query, kind=report_type)
+''',
+      '''                _fs = await _run_fact_sheet(_numbered_ctx, _asp, model=cfg.smart_llm_model, provider=cfg.smart_llm_provider, query=query, kind=report_type)
+                if _fs["facts"] and not _fs["error"]:  # MP-14: one search pass on the gaps of the sheet, then the facts of the new chunks
+                    from ..researchlab_gaps import gap_pass as _gap_pass, merge_context as _gap_merge, add_facts as _gap_add_facts, merge_stats as _gap_merge_stats
+                    _gs = None
+                    try:
+                        _gp = await _gap_pass(getattr(websocket, "_researchlab_conductor", None), query, headers, _asp, _fs["facts"], websocket)
+                        if _gp is not None:
+                            _gs = _gp["stats"]
+                            if _gp["text"]:
+                                _merged = _gap_merge(_raw_context, _gp["text"], headers.get("source_tiers") if isinstance(headers, dict) else None)
+                                _gs["new_chunks"], _gs["new_primary"] = _merged["new_chunks"], _merged["new_primary"]
+                                _new_numbered = _researchlab_number_sources(_gp["text"], _src_registry)  # the new sources get their numbers first
+                                _researchlab_type_registry(websocket).weak_chunks = _weak0  # the second build is the one the writer sees
+                                _built2 = _researchlab_build(_merged["text"], headers, _src_registry, _max_ctx_chars, query, report_type, websocket)
+                                if _built2["built"]:
+                                    _built2["stats"] = _gap_merge_stats(_built["stats"], _built2["stats"])
+                                    _built = _built2
+                                    context = _built["text"]
+                                    _numbered_ctx = context
+                                    _ctx_chars = len(context)
+                                    _total_words = _researchlab_total_words(_ctx_chars)
+                                    _before = len(_fs["facts"])
+                                    _fs["facts"], _gres = await _gap_add_facts(_fs["facts"], _new_numbered, _gp["gaps"], _asp, model=cfg.smart_llm_model,
+                                                                              provider=cfg.smart_llm_provider, query=query, verify_context=_numbered_ctx)
+                                    _gs["facts_added"] = len(_fs["facts"]) - _before
+                                    _fs["gap_sheet"] = {k: _gres[k] for k in ("raw_count", "truncated", "dropped", "seconds", "error")}
+                    except Exception as _e:  # the pass never stops the run
+                        _gs = _gs or {"enabled": True, "queries": 0}
+                        _gs["error"] = _gs.get("error") or f"{type(_e).__name__}: {_e}"[:200]
+                    if _gs is not None and websocket and hasattr(websocket, "send_json"):
+                        try:
+                            await websocket.send_json({"context_stats": {"kind": "gap_search", "label": query, "gap_search": _gs}})
+                        except Exception:
+                            pass
+''', add_marker=False)
 
 print("All patches successfully processed.")
 

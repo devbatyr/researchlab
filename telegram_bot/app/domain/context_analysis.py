@@ -195,3 +195,14 @@ def quality_context(summary: Mapping[str, Any], context_stats: Optional[list[Any
     if seen:
         out["dropped"] = dict(dropped)
     return out
+
+
+GAP_KEYS = ("queries", "tavily_requests", "urls", "new_chunks", "new_primary", "skipped_replay", "facts_added", "seconds", "error", "query_texts", "gaps")
+
+
+def gap_search_summary(context_stats: Optional[list[Any]]) -> Optional[dict[str, Any]]:
+    """MP-14: the `quality.gap_search` block from the record the core put into content.context_stats (None when the pass did not run)."""
+    found = [st["gap_search"] for st in context_stats or [] if isinstance(st, dict) and isinstance(st.get("gap_search"), dict)]
+    if not found:
+        return None
+    return {k: found[-1].get(k) for k in GAP_KEYS if k in found[-1]}

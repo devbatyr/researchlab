@@ -211,7 +211,7 @@ def test_patch_26_puts_the_sheet_right_after_the_context_and_the_profile_instruc
 def test_patch_26_detailed_builds_one_sheet_at_the_introduction_and_distributes_it():
     p = _patches()
     _, new_e = p["patch_26e_main_fact_sheet"]
-    assert "_run_main_fact_sheet(_numbered_ctx, _built, headers, query, config, websocket)" in new_e
+    assert "_run_main_fact_sheet(_numbered_ctx, _built, headers, query, config, websocket," in new_e
     _, new_b = p["patch_26b_fact_sheet_call"]
     assert "_fs_distribute(getattr(websocket, \"_researchlab_facts\", None), _numbered_ctx, query)" in new_b
     _, new_d = p["patch_26d_fact_sheet_branch"]

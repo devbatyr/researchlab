@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "0.3.27"
+    tag: "0.3.28"
   replicaCount: 1
   command:
     - uvicorn
@@ -62,7 +62,7 @@ telegramBot:
   enabled: true
   image:
     repository: "researchlab/telegram-bot"
-    tag: "0.6.21"
+    tag: "0.6.22"
   replicaCount: 1
   resources:
     requests:
@@ -136,6 +136,8 @@ config:
   ollamaNumCtx: "32768"
   ollamaThink: "false"
   factSheetEnabled: "true"  # MP-30: fact sheet (call 1) before the report; "false" = writing as in core 0.3.25
+  gapSearchEnabled: "true"  # MP-14: one second search pass on the gaps of the fact sheet; "false" = as core 0.3.27
+  gapSearchMaxQueries: "3"  # MP-14: queries of the second pass (not in sources first, then partial)
   factSheetReportTypes: "research_report,detailed_report"  # R-4.2: report types that get the sheet; "research_report" = no sheet for detailed
   judgeEnabled: "false"  # MP-41 claim judge: an experiment, off (plans/04 section 7)
   judgeModel: "gemma4:12b"

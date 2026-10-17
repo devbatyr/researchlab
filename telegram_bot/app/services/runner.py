@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
-from ..domain.context_analysis import analyze_contexts, quality_context
+from ..domain.context_analysis import analyze_contexts, gap_search_summary, quality_context
 from ..domain.coverage import (
     apply_fact_status,
     check_coverage,
@@ -376,6 +376,11 @@ class ResearchRunner:
                         quality_dict["context"] = quality_context(ctx_summary, _content.get("context_stats"))
                     except Exception as e:
                         logger.warning(f"Could not compute context metrics: {e}")
+                # MP-14: the second search pass on the gaps of the fact sheet (counters from the core; absent when it did not run)
+                if isinstance(trace_data, dict):
+                    _gap = gap_search_summary((trace_data.get("content") or {}).get("context_stats"))
+                    if _gap is not None:
+                        quality_dict["gap_search"] = _gap
                 # MP-03: prompt size from the core's llm_calls trace; absent for an old core
                 llm_stats = extract_llm_stats(trace_data, self.settings.ollama_num_ctx)
                 quality_dict.update(llm_stats)

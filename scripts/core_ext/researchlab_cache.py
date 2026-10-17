@@ -205,6 +205,16 @@ def wrap_tavily_search(orig):
 # of two identical searches differ, so the final list per sub-query is recorded and a replay hands the same list out again.
 
 
+def search_recorded(retriever: Any, max_results: Any) -> bool:
+    """MP-14: in replay, is this search in the recording (a gap query usually is not); outside replay always True."""
+    if _STATE["mode"] != "replay":
+        return True
+    key = search_key(retriever.query, retriever.query_domains, "basic", max_results, getattr(retriever, "topic", None))
+    with _lock:
+        entry = _table("search").get(key)
+        return bool(entry and entry["calls"])
+
+
 def urls_record(query: str, urls: list) -> None:
     if _STATE["mode"] == "record":
         _record_call("urls", urls_key(query), {"query": query}, list(urls))
