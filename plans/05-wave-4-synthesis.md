@@ -100,6 +100,7 @@
 | 2026-10-17 | ревьюер | MP-14, оценка Tavily до кода. На прогон ≤ 3 целевых запроса. Каждый идёт проходом primary (`include_domains` профиля, 1 кредит); проход open (ещё 1 кредит) — только если primary вернул 0 URL. Итого 3–6 кредитов на прогон; на серию приёмки из 11 прогонов +33…66 к ≈ 185, то есть ≈ 220–250. Остаток бесплатного плана 274 (726 / 1000): приёмка волны 4 уложится впритык. Если по ходу серии сумма дойдёт до 1000 — стоп и доклад владельцу. В режиме `replay` второй проход не ходит в сеть: незаписанный запрос даёт 0 URL и счётчик `gap_search.skipped_replay`. |
 | 2026-10-17 | рабочий агент | **MP-14 (Б3)**: второй проход поиска по пробелам листа (бот 0.6.22, ядро 0.3.28, `GAP_SEARCH_ENABLED=true`, `GAP_SEARCH_MAX_QUERIES=3`); replay E4 alki3k6o, Tavily 0; helm revision 64 (replay) → 65 (`off`). «MP-14: результаты» (§7). |
 | 2026-10-17 | ревьюер | MP-14 по diff `693c9a1..f88ed75` (бот 0.6.22, ядро 0.3.28; revision 64 `replay` → 65 `off`); тесты 1142 / 4. Код и replay-путь приняты, но **проход не срабатывает**: на трёх записях пробелов 0 — аспектов 2–4, и у каждого ≥ 2 фактов. При этом в контексте E4 нет RM0090, у E3 нет `nextIndex`/`matchIndex`. Замечание **R-4.3**: пробел — аспект, у которого < 2 фактов **или нет ни одного факта из primary-источника**; плюс сухой прогон по всем 6 записям — список запросов, которые были бы отправлены (это и оценка Tavily). |
+| 2026-10-17 | рабочий агент | **R-4.3 (Б3б)**: правило пробела — меньше 2 фактов или ни одного факта из источника яруса primary (причины `no_facts` / `one_fact` / `no_primary`); `scripts/gap_dry_run.py`; бот 0.6.23, ядро 0.3.29; replay E4 alki3k6o, Tavily 0; helm revision 66 (replay) → 67 (`off`). Подраздел «R-4.3» в §7. |
 
 ## 4. Результаты
 
@@ -330,3 +331,68 @@
 
 E4 с R-4.2: 84 с; здесь 97 с (+13 с). В трёх переигранных прогонах лист дал не менее двух фактов на каждый аспект темы, поэтому пробелов нет: запросы не строились, `skipped_replay` = 0 = числу запросов, «запросов, которые были бы отправлены» нет. Ветка с запросами проверена тестами (выбор пробелов, построение запросов, лимит, primary → open, replay без обращения к сети, record, сквозная нумерация, дополнение листа, ошибка поиска), на кластере не выполнялась.
 Живая проверка MP-14 — на приёмке.
+
+
+### R-4.3: результаты
+
+Коммиты `f5d7393` (правило, скрипт, тесты, теги) и `965d3a4` (replay пропускает запрос пробела без записанного списка URL). Бот `localhost:5000/researchlab/telegram-bot:0.6.23` (sha256:01ece8ce…, образ тот же, что 0.6.22: код бота не менялся), ядро `localhost:5000/researchlab/gpt-researcher:0.3.29` (sha256:018d0823…). Тесты 1148 passed, 4 skipped; ruff и mypy чисты. Helm: revision 66 (replay), 67 (`off`).
+
+**Правило.** Пробел — аспект с 0 фактов (`no_facts`), с 1 фактом (`one_fact`) или с ≥ 2 фактами, ни один из которых не из источника яруса primary (`no_primary`; ярус берётся из заголовков `[n] Source: … | Tier: …` нумерованного контекста; правило включено только когда у профиля есть primary-домены и ярусы известны). Порядок: `no_facts`, `one_fact`, `no_primary`; не больше `GAP_SEARCH_MAX_QUERIES` (3). Статус в `## Coverage` не менялся. В `gap_search.gaps` у каждого пробела поле `reason` (поле `status` убрано).
+
+**Сухой прогон** (`python scripts/gap_dry_run.py czmg3tw5 6rt7tmfk hxvjco2x 5dwosd7f e2jumkkt jqcalsmd`, без сети и модели):
+
+```
+== czmg3tw5 (research, profile systems): DPDK rte_ring ring buffer architecture: lock-free single/multi producer-consumer mechanics and memory barriers
+   facts 18, sources with a known tier 14, primary sources 5
+   aspect: 'lock-free single/multi producer-consumer mechanics': facts 16, from primary 10
+   aspect: 'memory barriers': facts 2, from primary 0
+   gap: 'memory barriers' reason no_primary
+     query: DPDK rte_ring ring buffer architecture memory barriers documentation
+   include_domains of the primary pass: ['kernel.org', 'man7.org', 'doc.dpdk.org', 'postgresql.org', 'raft.github.io', 'docs.rs']
+== 6rt7tmfk (research, profile systems): Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
+   facts 25, sources with a known tier 18, primary sources 5
+   aspect: 'submission and completion queue ring buffers': facts 14, from primary 11
+   aspect: 'zero-copy mechanisms': facts 11, from primary 5
+   gaps: none
+   include_domains of the primary pass: ['kernel.org', 'man7.org', 'doc.dpdk.org', 'postgresql.org', 'raft.github.io', 'docs.rs']
+== hxvjco2x (research, profile systems): Raft consensus protocol: log replication, leader election and split-brain safety guarantees
+   facts 40, sources with a known tier 20, primary sources 6
+   aspect: 'log replication': facts 17, from primary 3
+   aspect: 'leader election': facts 20, from primary 5
+   aspect: 'split-brain safety guarantees': facts 3, from primary 0
+   gap: 'split-brain safety guarantees' reason no_primary
+     query: Raft consensus protocol split-brain safety guarantees documentation
+   include_domains of the primary pass: ['kernel.org', 'man7.org', 'doc.dpdk.org', 'postgresql.org', 'raft.github.io', 'docs.rs']
+== 5dwosd7f (research, profile hardware): STM32 hardware SPI controller specification: CR1/CR2 registers, configuration bits and timing diagrams
+   facts 39, sources with a known tier 13, primary sources 1
+   aspect: 'CR1/CR2 registers': facts 12, from primary 0
+   aspect: 'configuration bits': facts 24, from primary 0
+   aspect: 'timing diagrams': facts 3, from primary 0
+   gap: 'CR1/CR2 registers' reason no_primary
+     query: STM32 hardware SPI controller specification CR1/CR2 registers register map
+   gap: 'configuration bits' reason no_primary
+     query: STM32 hardware SPI controller specification configuration bits register map
+   gap: 'timing diagrams' reason no_primary
+     query: STM32 hardware SPI controller specification timing diagrams register map
+   include_domains of the primary pass: ['st.com', 'espressif.com', 'ti.com', 'nxp.com', 'infineon.com', 'microchip.com', 'nordicsemi.com']
+== e2jumkkt (E5 detailed, profile systems): Linux io_uring kernel architecture: submission and completion queue ring buffers, zero-copy mechanisms
+   facts 35, sources with a known tier 55, primary sources 11
+   aspect: 'submission and completion queue ring buffers': facts 22, from primary 16
+   aspect: 'zero-copy mechanisms': facts 13, from primary 4
+   gaps: none
+   include_domains of the primary pass: ['kernel.org', 'man7.org', 'doc.dpdk.org', 'postgresql.org', 'raft.github.io', 'docs.rs']
+== jqcalsmd (research, profile systems): PostgreSQL WAL internals: record format, LSN, checkpoints and fsync durability guarantees
+   facts 27, sources with a known tier 18, primary sources 7
+   aspect: 'record format': facts 5, from primary 3
+   aspect: 'LSN': facts 10, from primary 5
+   aspect: 'checkpoints': facts 7, from primary 1
+   aspect: 'fsync durability guarantees': facts 5, from primary 0
+   gap: 'fsync durability guarantees' reason no_primary
+     query: PostgreSQL WAL internals fsync durability guarantees documentation
+   include_domains of the primary pass: ['kernel.org', 'man7.org', 'doc.dpdk.org', 'postgresql.org', 'raft.github.io', 'docs.rs']
+series (E5 once, the others twice): queries 12, credits upper bound 24 (each query once in the primary pass and once in the open pass)
+```
+
+Верхняя граница кредитов на серию из 11 прогонов (E5 ×1, остальные ×2; 1 кредит на запрос, +1 на запрос при открытом проходе): 12 запросов, не более 24 кредитов. По темам: E1 1 запрос, E2 0, E3 1, E4 3, E5 0, E6 1; серия = 2×(1+0+1+3+1) + 0 = 12 запросов.
+
+**Replay E4 (alki3k6o) на новой сборке.** Первый прогон (2imuqyeb, до исправления) дал `queries` 3, но `skipped_replay` 0 и `error: CacheMiss … urls key`: в replay запись списка URL для запроса пробела отсутствовала и вызывала промах кэша. Исправлено в `965d3a4` (`urls_recorded`), тест добавлен. Прогон lp4ujjpj: completed, 82 с (в R-4.2 84 с), Tavily 0; `gap_search`: queries 3, skipped_replay 3, tavily_requests 0, urls 0, new_chunks 0, facts_added 0, error нет; причины пробелов `no_primary` ×3; запросы: «STM32 hardware SPI controller specification CR1/CR2 registers register map», «… configuration bits register map», «… timing diagrams register map».
