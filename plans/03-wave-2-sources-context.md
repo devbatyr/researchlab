@@ -1057,4 +1057,104 @@ run_id: **E1 `r6pdqqg6`, `2ybh6qi5`; E4 `s3qpfyww`, `6rqlite6`.**
 - **К1, E4:** primary 0 → 1,8 → 0,2 %: `www.st.com` недоступен (PDF не скачиваются), остальное — форум `community.st.com`.
 - **К3:** `must_mention` E1 91,7 (база) → 62,5 → **79,2** (75,0 и 83,3); E4 84,1 → 68,2 → **65,9** (59,1 и 72,7). Пометки валидатора E1 1,5 → 3 → 2,5; E4 12,5 → 2 → 6,5. По критерию решает слепая сверка ревьюера.
 - **К4:** E4 67 → 118 → **77 с** (1,15×, предел 81); E1 62,5 → 59 → **93 с** — первый прогон `r6pdqqg6` 122 с из-за стадии планирования 64,6 с (первый прогон после перезапуска пода ядра: холодная загрузка; второй прогон — 64 с, планирование 3,3 с); без выброса E1 ≈ 64 с.
+| 2026-10-17 | рабочий агент | **Итог волны 2 на 0.3.19** (R-5.3): живые прогоны E2, E3, E6 × 2 и E5 × 1 на 0.3.19 (131 запрос Tavily, ошибок нет), E1 и E4 — перепрогон R-5. К1: primary выше базы на E2, E3, E5, E6, ниже на E1 (21,7 против 42,2, дубли старых версий в базе), E4 ≈ 0; stale и deny 0. К3: must_mention в среднем 60,7 → 60,0, пометки 3,4 → 2,9. К4: все темы в пределе, кроме E1 (холодный первый прогон 122 с; второй 64 с). Пустых страниц скрапера: 63 из 483 (13 %), на тех же страницах база 12 %, итог 13 %. «Итог волны 2 на 0.3.19» (§16). |
+
+## 16. Итог волны 2 на 0.3.19
+
+Развёрнуто: ядро `0.3.19`, бот `0.6.15`, helm revision **52** (`SEARCH_CACHE=off`, `SIMILARITY_THRESHOLD` 0,35, `PDF_TIMEOUT_S` 25, `MAX_CHUNKS_PER_SOURCE` 4, `MAX_ITERATIONS` 6); код и helm в этом раунде не менялись. Перед замерами один прогрев (короткий `research_report` про eventfd, в таблицы не идёт). Прогоны строго по одному (`running = 0` перед каждым). Итог волны — E1, E4: перепрогон R-5 (`r6pdqqg6`, `2ybh6qi5`; `s3qpfyww`, `6rqlite6`); E2, E3, E6 × 2 и E5 × 1 — новые прогоны на 0.3.19. Tavily в новых 7 прогонах — 131 запрос (12, 14, 16, 47, 12, 14, 16), ошибок поиска нет; вместе с прогревом и перепрогоном R-5 (54) за день на новом ключе ≈ 340 запросов.
+
+### run_id
+
+| тема | итог 0.3.19 | база |
+|---|---|---|
+| E1 | `r6pdqqg6`, `2ybh6qi5` (R-5) | `h7az3u6r`, `zxnso2zv` |
+| E2 | `aqcubw2c`, `6njfapaw` | `2shfts2m`, `erinejiw` |
+| E3 | `wpg45g64`, `3z7vz3of` | `2k6s344w`, `gvnmiz4a` |
+| E4 | `s3qpfyww`, `6rqlite6` (R-5) | `ezvqh5zl`, `kalaf62y` |
+| E5 (detailed) | `csersano` | `jlljm3qk`, `pkt5h43y`, `76liovmx` |
+| E6 | `wvronenc`, `vx5z3v7m` | `qmo4m4u7`, `oggkskwq` |
+
+### Таблица критериев по шести темам: база → итог 0.3.19
+
+| тема | прогоны итога | К1 primary %: база → итог (по прогонам) | К1 stale / deny: база → итог | К2 общих из 10 в паре: база → итог | К3 must_mention %: база → итог | К3 пометки: база → итог | К4 время, с: база → итог (отношение, предел) | primary-чанков снято правилами | URL в контексте: база → итог |
+|---|---|---|---|---|---|---|---|---|---|
+| E1 | r6pdqqg6, 2ybh6qi5 | 42.2 → 21.7 ([50.7, 33.6] → [18.8, 24.6]) | 24/12 → 0/0 | 6 → 4 | 91.7 → 79.2 ([75.0, 83.3]) | 1.5 → 2.5 | 62.5 → 93 (1.49, НЕТ ≤ 81) | 4 | 12.5 → 20 |
+| E2 | aqcubw2c, 6njfapaw | 22.4 → 42.3 ([29.8, 14.9] → [55.2, 29.4]) | 0/2 → 0/0 | 6 → 8 | 33.3 → 40.0 ([40.0, 40.0]) | 1 → 4.5 | 59.5 → 63 (1.06, ок ≤ 81) | 0 | 16 → 19.5 |
+| E3 | wpg45g64, 3z7vz3of | 0.0 → 29.6 ([0.0, 0.0] → [33.1, 26.2]) | 0/0 → 0/0 | 1 → 6 | 53.3 → 56.6 ([53.3, 60.0]) | 2 → 2.5 | 58.5 → 61 (1.04, ок ≤ 81) | 3 | 16.5 → 20.5 |
+| E4 | s3qpfyww, 6rqlite6 | 0.0 → 0.2 ([0.0, 0.0] → [0.4, 0.0]) | 0/4 → 0/0 | 5 → 6 | 84.1 → 65.9 ([59.1, 72.7]) | 12.5 → 6.5 | 67 → 77 (1.15, ок ≤ 81) | 0 | 13 → 16.5 |
+| E5 | csersano | 15.7 → 17.5 ([15.1, 16.1, 16.0] → [17.5]) | 0/25 → 0/0 | 3 → - | 57.8 → 60.0 ([60.0]) | 2 → 0 | 527 → 422 (0.8, ок ≤ 688) | 0 | 38.3 → 50 |
+| E6 | wvronenc, vx5z3v7m | 9.3 → 45.8 ([12.6, 6.0] → [47.8, 43.7]) | 3/5 → 0/0 | 8 → 6 | 45.8 → 58.4 ([75.0, 41.7]) | 2 → 0 | 62 → 66.5 (1.07, ок ≤ 81) | 4 | 16.5 → 18.5 |
+| **все** | | | | | 60.7 → 60.0 | 3.4 → 2.9 | | | |
+
+К2 (по решению ревьюера, мера — совпадение множества первых 10 источников `source_map` в паре k1 / k2): E1 4, E2 8, E3 6, E4 6, E6 6 (база 6, 6, 1, 5, 8). К4: E1 в итоге 93 с — первый прогон `r6pdqqg6` 122 с (стадия планирования 64,6 с, холодная загрузка после перезапуска пода; прогрев был добавлен только в этом раунде), второй `2ybh6qi5` 64 с; E1 при прогретом поде ≈ 64 с (1,02×). К1: stale и deny — 0 везде; primary выше базы на E2, E3, E5, E6, ниже на E1 (42,2 → 21,7; в базе — дубли старых версий одной страницы, см. §15), на E4 ≈ 0 (`www.st.com` недоступен). Primary-чанков, снятых правилами фильтра (по `context_stats.junk_urls`): E1 4, E3 3, E6 4, остальные 0 — всего 11 за 11 прогонов.
+
+### context_metrics по темам: база → итог (среднее по прогонам)
+
+| тема | набор | sources | chunks | chunk_chars | primary % | secondary % | community % | deny chunks | docs % | source % | mailing-list % | forum % | blog % | stale chunks | dup paragraphs | max chunks/URL | at budget |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | база | 12.5 | 47.0 | 49016.5 | 42.2 | 9.8 | 36.9 | 6.0 | 61.2 | 0.9 | 9.1 | 0.0 | 0.0 | 12.0 | 65.0 | 9.5 | 2/2 |
+| E1 | итог 0.3.19 | 20.0 | 40.0 | 46438.5 | 21.7 | 1.2 | 77.1 | 0.0 | 27.0 | 0.0 | 34.2 | 0.0 | 19.6 | 0.0 | 6.0 | 4.0 | 0/2 |
+| E2 | база | 16.0 | 47.0 | 49017.0 | 22.4 | 15.1 | 60.5 | 1.0 | 52.1 | 0.0 | 7.4 | 0.0 | 14.1 | 0.0 | 13.0 | 6.0 | 2/2 |
+| E2 | итог 0.3.19 | 19.5 | 45.5 | 48213.5 | 42.3 | 13.1 | 44.5 | 0.0 | 56.9 | 0.0 | 8.9 | 7.7 | 12.1 | 0.0 | 4.5 | 4.0 | 0/2 |
+| E3 | база | 16.5 | 47.5 | 49015.0 | 0.0 | 6.4 | 93.6 | 0.0 | 0.0 | 6.4 | 0.0 | 6.8 | 48.3 | 0.0 | 17.0 | 8.0 | 2/2 |
+| E3 | итог 0.3.19 | 20.5 | 47.0 | 48401.0 | 29.6 | 1.0 | 69.3 | 0.0 | 23.0 | 0.0 | 0.0 | 3.4 | 39.4 | 0.0 | 2.5 | 4.0 | 0/2 |
+| E4 | база | 13.0 | 47.5 | 49016.5 | 0.0 | 5.8 | 91.8 | 2.0 | 0.5 | 26.9 | 0.0 | 3.5 | 39.0 | 0.0 | 15.0 | 10.0 | 2/2 |
+| E4 | итог 0.3.19 | 16.5 | 45.5 | 46884.5 | 0.2 | 6.2 | 93.5 | 0.0 | 0.0 | 2.7 | 0.0 | 27.1 | 35.2 | 0.0 | 5.0 | 4.0 | 0/2 |
+| E5 | база | 38.3 | 245.7 | 251943.7 | 15.7 | 24.6 | 56.9 | 8.3 | 43.9 | 6.0 | 5.9 | 0.7 | 17.3 | 0.0 | 82.3 | 9.7 | 3/18 |
+| E5 | итог 0.3.19 | 50.0 | 272.0 | 270219.0 | 17.5 | 19.2 | 63.3 | 0.0 | 47.3 | 4.0 | 3.2 | 1.4 | 12.2 | 0.0 | 23.0 | 4.0 | 0/6 |
+| E6 | база | 16.5 | 45.0 | 49023.0 | 9.3 | 11.2 | 72.7 | 2.5 | 11.4 | 11.2 | 0.0 | 0.0 | 51.5 | 1.5 | 17.5 | 8.0 | 2/2 |
+| E6 | итог 0.3.19 | 18.5 | 48.0 | 47930.5 | 45.8 | 6.4 | 47.8 | 0.0 | 25.8 | 6.4 | 0.0 | 0.0 | 18.5 | 0.0 | 6.0 | 4.0 | 0/2 |
+
+### Карточка по прогонам итога
+
+| run | тема | время, с | сбор, с | max prompt | Conclusion | пометки | must_mention % | must_not_claim | cited_n/invalid_n | URL в контексте | primary % | junk (правила) | primary-чанков снято | tavily |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| r6pdqqg6 | E1 | 122 | 13.4 | 15068 | да | 3 | 75.0 | 0 | 15/0 | 20 | 18.8 | {'page_stub': 3} | 0 | 12 |
+| 2ybh6qi5 | E1 | 64 | 13.9 | 14038 | да | 2 | 83.3 | 0 | 16/0 | 20 | 24.6 | {'doxygen_reference': 1, 'numbered_listing': 3, 'page_stub': 1} | 4 | 12 |
+| aqcubw2c | E2 | 63 | 11.0 | 13695 | да | 3 | 40.0 | 0 | 17/0 | 19 | 55.2 | {} | 0 | 12 |
+| 6njfapaw | E2 | 63 | 8.4 | 14044 | да | 6 | 40.0 | 0 | 15/0 | 20 | 29.4 | {} | 0 | 12 |
+| wpg45g64 | E3 | 64 | 12.1 | 12672 | да | 3 | 53.3 | 0 | 20/0 | 21 | 33.1 | {'numbered_listing': 5} | 1 | 14 |
+| 3z7vz3of | E3 | 58 | 9.8 | 12274 | да | 2 | 60.0 | 0 | 17/0 | 20 | 26.2 | {'numbered_listing': 2} | 2 | 14 |
+| s3qpfyww | E4 | 72 | 17.5 | 13999 | да | 5 | 59.1 | 0 | 15/0 | 17 | 0.4 | {'page_chrome': 1, 'numbered_listing': 1} | 0 | 15 |
+| 6rqlite6 | E4 | 82 | 21.2 | 15452 | да | 8 | 72.7 | 1 | 13/0 | 16 | 0.0 | {'numbered_listing': 3} | 0 | 15 |
+| csersano | E5 | 422 | 31.7 | 22014 | да | 0 | 60.0 | 1 | 42/0 | 51 | 17.5 | {'page_stub': 2} | 0 | 47 |
+| wvronenc | E6 | 70 | 19.1 | 14601 | да | 0 | 75.0 | 0 | 13/0 | 19 | 47.8 | {'fragmented_text': 2, 'page_stub': 3} | 1 | 16 |
+| vx5z3v7m | E6 | 63 | 10.8 | 14801 | да | 0 | 41.7 | 0 | 12/0 | 18 | 43.7 | {'numbered_listing': 2, 'fragmented_text': 1} | 3 | 16 |
+
+Запросов Tavily в 11 прогонах итога (без прогрева): E1/E4 перепрогон 54 + новые 131
+
+### Страницы, пришедшие пустыми из скрапера
+
+**Итог 0.3.19 (по логу ядра, `Content too short or empty`, в окне каждого прогона):**
+
+| тема | run | страниц отдано скраперу | пусто (Content too short or empty) | какие |
+|---|---|---|---|---|
+| E1 | r6pdqqg6 | 34 | 4 | medium.com/@s.g.manikandan/building-high-performan, medium.com/@shivajiofficial5088/unlocking-performa, stackoverflow.com/questions/51888483/multiple-prod, users.rust-lang.org/t/misunderstanding-in-acquire- |
+| E1 | 2ybh6qi5 | 37 | 2 | medium.com/@s.g.manikandan/building-high-performan, stackoverflow.com/questions/51888483/multiple-prod |
+| E2 | aqcubw2c | 38 | 2 | medium.com/@jatinumamtora/a-deep-dive-into-zero-co, www.phoronix.com/news/Linux-6.15-IO_uring |
+| E2 | 6njfapaw | 35 | 3 | medium.com/@jatinumamtora/a-deep-dive-into-zero-co, users.rust-lang.org/t/safe-shared-memory-ipc-with-, www.phoronix.com/news/Linux-6.15-IO_uring |
+| E3 | wpg45g64 | 47 | 7 | aws.plainenglish.io/raft-consensus-algorithm-expla, medium.com/@aman.kohli1/raft-consensus-algorithm-a, medium.com/@hsinhungw/deep-dive-into-raft-consensu, medium.com/@jitenderkmr/understanding-raft-algorit … |
+| E3 | 3z7vz3of | 49 | 6 | aws.plainenglish.io/raft-consensus-algorithm-expla, medium.com/@jitenderkmr/understanding-raft-algorit, medium.com/@tanubatra02/raft-a2cf40522ea6, medium.com/data-science/raft-algorithm-explained-2 … |
+| E4 | s3qpfyww | 29 | 8 | medium.com/@pqshedy33/spi-communication-between-st, medium.com/@saimanigudla7/implementing-spi-communi, medium.com/vicara-hardware-university/stm32-guide-, stackoverflow.com/questions/58125052/the-best-spi- … |
+| E4 | 6rqlite6 | 29 | 8 | medium.com/@pqshedy33/spi-communication-between-st, medium.com/@saimanigudla7/implementing-spi-communi, medium.com/vicara-hardware-university/stm32-guide-, wiki.st.com/stm32mcu/wiki/Getting_started_with_SPI … |
+| E5 | csersano | 73 | 9 | forum.beagleboard.org/t/implementing-a-ring-buffer, medium.com/@bhagyarana80/top-7-zero-copy-i-o-moves, medium.com/@goamaral/io-uring-b7b480e0d8b1, medium.com/@jatinumamtora/a-deep-dive-into-zero-co … |
+| E6 | wvronenc | 56 | 6 | blog.dataengineerthings.org/postgresql-wal-interna, medium.com/@ariyanwaliya/postgresql-write-path-exp, medium.com/@lkumar94/wal-record-layout-parsing-pos, medium.com/@sudojha/fsync-durability-guarantees-ho … |
+| E6 | vx5z3v7m | 56 | 8 | blog.dataengineerthings.org/postgresql-wal-interna, medium.com/@jramcloud1/04-postgresql-17-performanc, medium.com/@lkumar94/wal-record-layout-parsing-pos, medium.com/@sudojha/fsync-and-durability-guarantee … |
+| **всего** | | 483 | 63 | |
+
+В основном `medium.com` (сайт отдаёт ботам короткую страницу), `stackoverflow.com`, форумы и `phoronix.com`; доля 63 из 483 (13 %).
+
+**База против итога на одних и тех же страницах** (логов базы нет — под перезапускался; считаю по сырым страницам шести записей `outputs/search_cache/`, 234 ответа: старым скрапером — как в базе, и новым 0.3.19; пусто = текст < 100 симв., как порог `Scraper`; сюда входят ответы 403/пустые тела и страницы без ответа):
+
+| тема | запись | HTML-страниц в записи | пусто (<100 симв.) старым скрапером (как в базе) | пусто новым скрапером (0.3.19) | пусто только у нового | пусто только у старого |
+|---|---|---|---|---|---|---|
+| E1 | 22stxiz7 | 32 (из них без ответа 0) | 3 | 3 | 0 | 0 |
+| E2 | z3x5q3s6 | 33 (из них без ответа 0) | 3 | 4 | 1 | 0 |
+| E3 | zno4ycg4 | 47 (из них без ответа 0) | 7 | 7 | 0 | 0 |
+| E4 | 3owymbpk | 25 (из них без ответа 1) | 4 | 4 | 0 | 0 |
+| E5 | x65ytglz | 50 (из них без ответа 0) | 4 | 4 | 0 | 0 |
+| E6 | iwgbyxla | 48 (из них без ответа 0) | 8 | 8 | 0 | 0 |
+| всего | | 234 | 28 | 29 | | |
+
+Т.е. на тех же страницах пустых 28 из 234 (12 %) у старого и 29 у нового (13 %): ошибка фазы 3 (обёртки RTD / WordPress) устранена. Остаточная регрессия — одна страница из 234: `users.rust-lang.org/t/safe-shared-memory-ipc-with-ring-buffer/123725` (Discourse) старый скрапер читает (1371 симв.), новый отдаёт пусто: содержимое темы лежит в `<noscript>`, а `noscript` в списке удаляемых тегов нового скрапера (старый его оставлял); та же страница пришла пустой в `6njfapaw`, `r6pdqqg6`. Код не менял (по заданию) — в backlog.
 
