@@ -277,14 +277,18 @@ class ResearchRunner:
                 run_status = RunStatus.DEGRADED if is_truncated else RunStatus.COMPLETED
 
                 # Grounding verification and inline annotations (R1-R3, R7, E4, G5)
-                grounding_res = verify_grounding(report_md_content, context_chunks)
-                if grounding_res.ungrounded_facts or is_truncated:
+                grounding_res = verify_grounding(report_md_content, context_chunks, source_map)
+                if (grounding_res.ungrounded_facts or grounding_res.grounded_elsewhere or grounding_res.uncited_numbers
+                        or grounding_res.code_ungrounded or is_truncated):
                     report_md_content = annotate_report_with_grounding(
                         report_md_content,
                         grounding_res.ungrounded_facts,
                         cjk_count_after=cjk_after,
                         is_truncated=is_truncated,
                         truncation_reasons=trunc_reasons,
+                        elsewhere_facts=grounding_res.grounded_elsewhere,
+                        uncited_numbers=grounding_res.uncited_numbers,
+                        code_ungrounded=grounding_res.code_ungrounded,
                     )
 
                 # Deterministic sources list appended if missing (R4/P15, C4, D3)
@@ -299,6 +303,13 @@ class ResearchRunner:
                     "ungrounded_count": len(grounding_res.ungrounded_facts),
                     "ungrounded_facts": grounding_res.ungrounded_facts[:50],
                     "ungrounded_registers_hex": grounding_res.ungrounded_registers_hex[:50],
+                    "mode": grounding_res.mode,
+                    "grounded_by_cited_count": len(grounding_res.grounded_by_cited),
+                    "grounded_elsewhere_count": len(grounding_res.grounded_elsewhere),
+                    "grounded_elsewhere": grounding_res.grounded_elsewhere[:50],
+                    "uncited_facts_count": len(grounding_res.uncited_facts),
+                    "uncited_numbers": grounding_res.uncited_numbers[:50],
+                    "code_ungrounded": grounding_res.code_ungrounded[:50],
                     "cjk_before": cjk_before,
                     "cjk_after": cjk_after,
                 }

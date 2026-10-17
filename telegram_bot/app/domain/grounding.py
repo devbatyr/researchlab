@@ -156,6 +156,7 @@ COUNTABLE_UNITS: Set[str] = {
     "бит", "бита", "битов", "bit", "bits",
 }
 
+_FAMILY_CODE = re.compile(r"[A-Z]\d+[A-Z0-9]*")
 _HEX_REGEX = re.compile(r"\b0x[0-9a-fA-F]+\b")
 _BACKTICK_REGEX = re.compile(r"`([a-zA-Z0-9_]{2,})(?:\([^`]*\))?`")
 _UPPERCASE_WORD_REGEX = re.compile(r"\b[A-Z][A-Z0-9_]{1,}[A-Z0-9]\b")
@@ -194,6 +195,13 @@ class GroundingResult:
     ungrounded_facts: List[str] = field(default_factory=list)
     ungrounded_registers_hex: List[str] = field(default_factory=list)
     grounding_rate: float = 1.0
+    # MP-40: facts of sentences with citations by class; `mode` is "cited" (checked against the cited sources) or "whole" (the whole context)
+    mode: str = "whole"
+    grounded_by_cited: List[str] = field(default_factory=list)
+    grounded_elsewhere: List[str] = field(default_factory=list)
+    uncited_facts: List[str] = field(default_factory=list)
+    uncited_numbers: List[str] = field(default_factory=list)
+    code_ungrounded: List[str] = field(default_factory=list)
 
 
 def normalize_unit_str(u: str) -> str:
@@ -239,7 +247,7 @@ def strip_grounding_annotations(text: str) -> str:
     )
     cleaned = re.sub(r"> ⚠️ \*\*(?:Проверка фактов|Fact check|Проверка качества|Warning[^\*]*):\*\*.*?\n\n", "", cleaned, flags=re.DOTALL)
     # Remove inline markers (Russian legacy and English)
-    cleaned = re.sub(r"\s*⚠️\[(?:не найдено в источниках|not found in sources)\]", "", cleaned)
+    cleaned = re.sub(r"\s*⚠️\[(?:не найдено в источниках|not found in sources|check citation)\]", "", cleaned)
     cleaned = re.sub(r"\s*⚠️\[CJK\]", "", cleaned)
     return cleaned
 
@@ -358,14 +366,18 @@ def is_fact_in_context(
     ftype: FactType,
     context_text: str,
     nearby_identifiers: Sequence[str] | None = None,
+    require_anchor: bool = True,
 ) -> bool:
-    """Check if fact exists in normalized context text with base unit conversion and proximity."""
+    """Check if fact exists in normalized context text with base unit conversion and proximity.
+
+    require_anchor=False (MP-40, a fact of a cited sentence): the row anchor of rule C5 is not required for a number or hex value;
+    the countable-unit rule (B2) still uses the nearby identifiers."""
     if not context_text:
         return False
 
     def _check_anchor_proximity(spans: List[Tuple[int, int]]) -> bool:
         """Rule C5: require at least one identifier or chip name within ± 200 chars in context."""
-        if not nearby_identifiers:
+        if not require_anchor or not nearby_identifiers:
             return True
         valid_anchors = [a for a in nearby_identifiers if len(a) >= 2]
         if not valid_anchors:
@@ -396,7 +408,12 @@ def is_fact_in_context(
         # MP-44: a whole segment between `_` and the borders: SPE is found in SPI_CR1_SPE (suffix) and SPI_CR1 in SPI_CR1_SPE
         # (prefix), but not in SPEED (the neighbours of a match are not letters or digits)
         pattern = rf"(?<![A-Za-z0-9]){re.escape(fact)}(?![A-Za-z0-9])"
-        return bool(re.search(pattern, context_text, re.IGNORECASE))
+        if re.search(pattern, context_text, re.IGNORECASE):
+            return True
+        # R-3.1: a family code (F401, F7, H7) is found behind the STM32 prefix: STM32F401xE, STM32F7xx
+        if _FAMILY_CODE.fullmatch(fact):
+            return bool(re.search(rf"(?<![A-Za-z0-9])STM32{re.escape(fact)}", context_text, re.IGNORECASE))
+        return False
 
     if ftype == FactType.MEASUREMENT:
         val, unit, _ = parse_num_and_unit(fact)
@@ -496,11 +513,114 @@ def is_fact_in_context(
     return False
 
 
+_SOURCE_HEAD = re.compile(
+    r"(?m)^[ \t]*(?:\[(\d+)\] )?Source: ([^\n]+?)((?: \| (?:Tier|Type|Version): [^|\n]*)*)[ \t]*\n(?=(?:Title|Content|Section):)"
+)
+_SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[\"'(\[`A-ZА-ЯЁ#|])")
+_CITE_START = re.compile(r"^\s*(?:\[\d{1,3}\][\s,.;]*)+$")
+_FENCE = re.compile(r"^\s*```")
+
+
+def _norm_url(url: str) -> str:
+    return url.strip().rstrip("/")
+
+
+def source_texts(context: str, source_map: Mapping[int, str]) -> Dict[int, str]:
+    """MP-40: n -> the text of all context blocks `[n] Source: <url> | ...` (or `Source: <url>`) of that source. The number comes from the
+    source map by URL: the blocks of older traces have no number in the header."""
+    by_url: Dict[str, List[str]] = {}
+    heads = list(_SOURCE_HEAD.finditer(context))
+    for i, m in enumerate(heads):
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(context)
+        by_url.setdefault(_norm_url(m.group(2)), []).append(context[m.end():end])
+    return {n: "\n".join(by_url[_norm_url(u)]) for n, u in source_map.items() if _norm_url(u) in by_url}
+
+
+def block_bodies(context: str) -> str:
+    """The text of all source blocks without their header lines (a URL in a header is not evidence)."""
+    heads = list(_SOURCE_HEAD.finditer(context))
+    return "\n".join(context[m.end():(heads[i + 1].start() if i + 1 < len(heads) else len(context))] for i, m in enumerate(heads))
+
+
+def report_units(text: str) -> List[str]:
+    """Sentences and table rows of the report prose (fenced code is left out): the units a citation `[n]` belongs to. A citation that
+    opens a sentence (`... text. [3]`) goes back to the sentence before it."""
+    units: List[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if _FENCE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence or not line.strip():
+            continue
+        if line.strip().startswith("|"):
+            units.append(line)
+            continue
+        for sentence in _SENT_SPLIT.split(line):
+            if _CITE_START.match(sentence) and units:
+                units[-1] += " " + sentence.strip()
+            elif sentence.strip():
+                units.append(sentence)
+    return units
+
+
+def _citing_units(token: str, units: Sequence[str]) -> List[Tuple[str, List[int]]]:
+    pat = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(token)}(?![A-Za-z0-9_])")
+    return [(u, extract_citations(u)) for u in units if pat.search(u)]
+
+
+def code_block_identifiers(text: str) -> List[Tuple[str, List[int]]]:
+    """MP-40: upper-case identifiers (registers, macros, bit names) inside fenced code blocks, each with the citations of the nearest
+    sentence before the block (the last sentence with a citation of the line that precedes it; empty if none)."""
+    out: List[Tuple[str, List[int]]] = []
+    seen: Set[str] = set()
+    prev_cites: List[int] = []
+    prev_line = ""
+    in_fence = False
+    block_cites: List[int] = []
+    for line in text.splitlines():
+        if _FENCE.match(line):
+            if not in_fence:
+                block_cites = prev_cites
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            for m in _UPPERCASE_WORD_REGEX.finditer(line):
+                tok = m.group(0)
+                if len(tok) >= 3 and tok.upper() not in STOP_WORDS and tok not in seen:
+                    seen.add(tok)
+                    out.append((tok, block_cites))
+        elif line.strip():
+            prev_line = line
+            cites: List[int] = []
+            for sentence in report_units(prev_line):
+                cites = extract_citations(sentence) or cites
+            prev_cites = cites
+    return out
+
+
+def _classify_cited(token: str, ftype: FactType, cited: Sequence[int], texts: Mapping[int, str], whole: str,
+                    nearby: Optional[Sequence[str]] = None) -> str:
+    """grounded_by_cited | grounded_elsewhere | ungrounded: no row anchor (C5) for a cited fact, the number is looked up in the source."""
+    for n in cited:
+        text = texts.get(n)
+        if text and is_fact_in_context(token, ftype, text, nearby, require_anchor=False):
+            return "grounded_by_cited"
+    return "grounded_elsewhere" if is_fact_in_context(token, ftype, block_bodies(whole), nearby, require_anchor=False) else "ungrounded"
+
+
 def verify_grounding(
     report_md: str,
     raw_context: Union[str, Sequence[str], None],
+    source_map: Optional[Mapping[int, str]] = None,
 ) -> GroundingResult:
-    """Verify all facts in report markdown against gathered research context."""
+    """Verify all facts in report markdown against gathered research context.
+
+    With a source map and numbered citations (MP-40) every fact of a sentence or table row that cites `[n]` is looked up in the chunks of
+    the cited sources first (grounded_by_cited), then in the whole context (grounded_elsewhere: the citation may be wrong), else it is
+    ungrounded; facts of rows without a citation are checked against the whole context as before (uncited_facts). Without a source map,
+    without blocks of the mapped sources in the context or without citations in the report: the old check against the whole context.
+    """
     if not raw_context:
         ctx_text = ""
     elif isinstance(raw_context, str):
@@ -509,28 +629,65 @@ def verify_grounding(
         ctx_text = "\n\n".join(str(c) for c in raw_context if c)
 
     facts = extract_verifiable_facts_with_context(report_md)
-    if not facts:
-        return GroundingResult(
-            total_facts=0,
-            verified_facts=[],
-            ungrounded_facts=[],
-            ungrounded_registers_hex=[],
-            grounding_rate=1.0,
-        )
+    prose = strip_non_prose(strip_grounding_annotations(report_md))
+    texts = source_texts(ctx_text, source_map) if source_map and ctx_text else {}
+    cited_mode = bool(texts) and bool(extract_citations(prose))
+    code_ids = code_block_identifiers(strip_grounding_annotations(report_md)) if cited_mode else []
 
     verified: List[str] = []
     ungrounded: List[str] = []
     ungrounded_reg_hex: List[str] = []
+    by_cited: List[str] = []
+    elsewhere: List[str] = []
+    uncited: List[str] = []
+    uncited_numbers: List[str] = []
+    units = report_units(prose) if cited_mode else []
 
     for token, ftype, nearby_ids in facts:
+        cited: List[int] = []
+        if cited_mode:
+            for _, cites in _citing_units(token, units):
+                cited += [n for n in cites if n in (source_map or {}) and n not in cited]
+        if cited:
+            klass = _classify_cited(token, ftype, cited, texts, ctx_text, nearby_ids)
+            if klass == "grounded_by_cited":
+                by_cited.append(token)
+                verified.append(token)
+            elif klass == "grounded_elsewhere":
+                # a short plain word (RX, CRC) is in every source; a citation check on it is noise, it only counts as found
+                if ftype != FactType.REGISTER_BIT or len(token) >= 4 or any(ch.isdigit() or ch == "_" for ch in token):
+                    elsewhere.append(token)
+                verified.append(token)
+            else:
+                ungrounded.append(token)
+                if ftype in (FactType.HEX, FactType.REGISTER_BIT):
+                    ungrounded_reg_hex.append(token)
+            continue
+        if cited_mode:
+            uncited.append(token)
         if is_fact_in_context(token, ftype, ctx_text, nearby_ids):
             verified.append(token)
+            if cited_mode and ftype in (FactType.HEX, FactType.MEASUREMENT):
+                uncited_numbers.append(token)
         else:
             ungrounded.append(token)
             if ftype in (FactType.HEX, FactType.REGISTER_BIT):
                 ungrounded_reg_hex.append(token)
 
+    known = {t for t, _, _ in facts}
+    code_missing = []
+    for token, cites in code_ids:
+        if token in known:
+            continue
+        sources = [texts[n] for n in cites if n in texts]
+        if any(is_fact_in_context(token, FactType.REGISTER_BIT, t, None) for t in sources):
+            continue
+        if not is_fact_in_context(token, FactType.REGISTER_BIT, ctx_text, None):
+            code_missing.append(token)
+
     total = len(facts)
+    if not facts:
+        return GroundingResult(total_facts=0, mode="cited" if cited_mode else "whole", code_ungrounded=code_missing)
     rate = len(verified) / total if total > 0 else 1.0
 
     return GroundingResult(
@@ -539,6 +696,12 @@ def verify_grounding(
         ungrounded_facts=ungrounded,
         ungrounded_registers_hex=ungrounded_reg_hex,
         grounding_rate=round(rate, 4),
+        mode="cited" if cited_mode else "whole",
+        grounded_by_cited=by_cited,
+        grounded_elsewhere=elsewhere,
+        uncited_facts=uncited,
+        uncited_numbers=uncited_numbers,
+        code_ungrounded=code_missing,
     )
 
 
@@ -548,6 +711,9 @@ def annotate_report_with_grounding(
     cjk_count_after: int = 0,
     is_truncated: bool = False,
     truncation_reasons: Optional[Sequence[str]] = None,
+    elsewhere_facts: Sequence[str] = (),
+    uncited_numbers: Sequence[str] = (),
+    code_ungrounded: Sequence[str] = (),
 ) -> str:
     """Annotate report markdown with warning markers for ungrounded facts and/or truncation (Rule B4/C4/E4, G5).
 
@@ -556,11 +722,14 @@ def annotate_report_with_grounding(
     - Handles function calls `func()` and bit slices `XX[n:m]` placing marker after bracket.
     """
     clean_md = strip_grounding_annotations(report_md)
-    if not ungrounded_facts and not is_truncated:
+    if not (ungrounded_facts or elsewhere_facts or uncited_numbers or code_ungrounded or is_truncated):
         return clean_md
 
     marker = " ⚠️[not found in sources]"
-    sorted_facts = sorted(set(ungrounded_facts), key=len, reverse=True)
+    # MP-40: a fact found only in sources other than the cited ones gets its own marker; not-found wins when a token is in both lists
+    markers: Dict[str, str] = {f: " ⚠️[check citation]" for f in elsewhere_facts}
+    markers.update({f: marker for f in ungrounded_facts})
+    sorted_facts = sorted(markers, key=len, reverse=True)
 
     # Separate frontmatter if present
     frontmatter = ""
@@ -595,7 +764,7 @@ def annotate_report_with_grounding(
             # 1. Backticks: `fact`, `fact()` or `fact[2:0]` -> marker after closing backtick/bracket (C4)
             pattern_bt = rf"(`{re.escape(fact)}(?:\([^`]*\))?`(?:\[\d+(?::\d+)?\])?)"
             if re.search(pattern_bt, cur):
-                cur, n = re.subn(pattern_bt, rf"\1{marker}", cur, count=1)
+                cur, n = re.subn(pattern_bt, rf"\1{markers[fact]}", cur, count=1)
                 if n > 0:
                     marked.add(fact)
                     continue
@@ -611,11 +780,11 @@ def annotate_report_with_grounding(
                     after_url = prefix[last_url:]
                     if " " not in after_url and ")" not in after_url:
                         return m.group(0)
-                return f"{m.group(0)}{marker}"
+                return f"{m.group(0)}{markers[fact]}"
 
             if re.search(pattern_plain, cur):
                 replaced, n = re.subn(pattern_plain, _repl_plain, cur, count=1)
-                if marker in replaced and replaced != cur:
+                if replaced != cur:
                     cur = replaced
                     marked.add(fact)
 
@@ -636,6 +805,15 @@ def annotate_report_with_grounding(
             f"> ⚠️ **Fact check:** {len(ungrounded_facts)} values not found "
             f"in the collected sources: {facts_str} (marked in text)."
         )
+
+    def _list_banner(items: Sequence[str], text: str) -> None:
+        if items:
+            shown_items = ", ".join(f"`{f}`" for f in items[:20]) + (f" (and {len(items) - 20} more)" if len(items) > 20 else "")
+            banner_lines.append(f"> ⚠️ **Fact check:** {len(items)} {text}: {shown_items}")
+
+    _list_banner(list(dict.fromkeys(elsewhere_facts)), "values found in other sources than cited (check the citation) (marked in text)")
+    _list_banner(list(dict.fromkeys(uncited_numbers)), "uncited numbers (no [n] in their sentence; found in the collected sources)")
+    _list_banner(list(dict.fromkeys(code_ungrounded)), "code identifiers not found in the cited sources")
 
     banner = "\n".join(banner_lines) + "\n\n" if banner_lines else ""
     return f"{frontmatter}{banner}{annotated_body}"

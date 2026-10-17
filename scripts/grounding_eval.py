@@ -13,6 +13,7 @@ rows), other.
 
   scripts/grounding_eval.py [--before-rev REV] [--json] RUN_DIR [RUN_DIR ...]
   scripts/grounding_eval.py --set base|wave2|e4 ...      # the sets of plans/04 section 4
+  scripts/grounding_eval.py --mp40 --before-rev 82132b3 --set base|wave2   # MP-40: after MP-44 -> after MP-40 (cited sources), see evaluate_mp40
 """
 
 from __future__ import annotations
@@ -103,13 +104,73 @@ def evaluate(run: Path, before) -> dict:
             "added": [t for t in fa if t not in fb]}
 
 
+def evaluate_mp40(run: Path, before) -> dict:
+    """After MP-44 (`before`, whole-context check) against the working tree (cited-source check) on one run."""
+    content = json.loads((run / "trace.json").read_text(encoding="utf-8")).get("content") or {}
+    raw_ctx = content.get("context")
+    ctxs = [raw_ctx] if isinstance(raw_ctx, str) else [c for c in (raw_ctx or []) if isinstance(c, str)]
+    ctx = "\n\n".join(ctxs)
+    smap = new.parse_source_map(content.get("source_map"))
+    raw = (run / "report.md").read_text(encoding="utf-8")
+    report = new.strip_grounding_annotations(raw)
+    if smap:  # as runner.py: the model's own sources section / the appended References are not part of the checked text
+        report, _ = new.remove_sources_sections(report)
+    fb = flagged(before, report, ctx)
+    res = new.verify_grounding(report, ctxs, smap)
+    ftypes = {t: k.value for t, k, _ in new.extract_verifiable_facts_with_context(report)}
+    texts = new.source_texts(ctx, smap)
+    units = new.report_units(new.strip_non_prose(report))
+    fa = {t: ftypes.get(t, "register_bit") for t in res.ungrounded_facts}
+    elsewhere = []
+    for t in res.grounded_elsewhere:
+        cited = sorted({n for _, cs in new._citing_units(t, units) for n in cs})
+        found = [n for n, tx in texts.items() if new.is_fact_in_context(t, new.FactType(ftypes[t]), tx, None, require_anchor=False)]
+        sent = next((u.strip() for u, cs in new._citing_units(t, units) if cs), "")
+        elsewhere.append({"token": t, "cited": cited, "found_in": found, "sentence": sent[:220]})
+    lab = lambda d: {t: is_false(t, k, ctx) for t, k in d.items()}  # noqa: E731
+    kb, ka = lab(fb), lab(fa)
+    real_before_gone = {t: ("elsewhere" if t in res.grounded_elsewhere else "by_cited" if t in res.grounded_by_cited else "not extracted") for t, v in kb.items() if not v and t not in fa}
+    return {"run": run.name.rsplit("_", 1)[-1], "mode": res.mode,
+            "before": {"n": len(fb), "false": sum(kb.values()), "real": len(fb) - sum(kb.values())},
+            "after": {"n": len(fa), "false": sum(ka.values()), "real": len(fa) - sum(ka.values())},
+            "false_after": [t for t, v in ka.items() if v], "real_after": [t for t, v in ka.items() if not v],
+            "elsewhere": elsewhere, "by_cited": len(res.grounded_by_cited), "uncited_facts": len(res.uncited_facts),
+            "uncited_numbers": res.uncited_numbers, "code_ungrounded": res.code_ungrounded, "real_before_gone": real_before_gone}
+
+
+def main_mp40(a) -> int:
+    before = load_before(a.before_rev)
+    runs: list[tuple[str, Path]] = []
+    for name in (["base", "wave2"] if a.set == "e4" else [a.set]):
+        for topic, ids in SETS[name].items():
+            if a.set == "e4" and topic != "E4":
+                continue
+            runs += [(f"{name}/{topic}", find_run(i)) for i in ids]
+    results = [(label, evaluate_mp40(p, before)) for label, p in runs]
+    if a.json:
+        print(json.dumps(results, ensure_ascii=False, indent=1))
+        return 0
+    print("| набор/тема | прогон | режим | ungrounded до (всего/ложных/настоящих) | ungrounded после (всего/ложных/настоящих) | by_cited | elsewhere | uncited_facts | uncited numbers | code not found |\n|---|---|---|---|---|---|---|---|---|---|")
+    for label, r in results:
+        b, f = r["before"], r["after"]
+        print(f"| {label} | {r['run']} | {r['mode']} | {b['n']}/{b['false']}/{b['real']} | {f['n']}/{f['false']}/{f['real']} | {r['by_cited']} | {len(r['elsewhere'])} | {r['uncited_facts']} | {len(r['uncited_numbers'])} | {len(r['code_ungrounded'])} |")
+    for label, r in results:
+        print(f"\n#### {label} {r['run']}: ложные после: {r['false_after']}; настоящие после: {r['real_after']}; настоящие до, которых нет после: {r['real_before_gone']}; code: {r['code_ungrounded']}")
+        for e in r["elsewhere"]:
+            print(f"  - elsewhere `{e['token']}` cited {e['cited']} found in {e['found_in']}: {e['sentence']}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("runs", nargs="*")
     ap.add_argument("--before-rev", default="763e5fe")
     ap.add_argument("--set", choices=["base", "wave2", "e4"])
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--mp40", action="store_true")
     a = ap.parse_args()
+    if a.mp40:
+        return main_mp40(a)
     before = load_before(a.before_rev)
     runs: list[tuple[str, Path]] = [("?", find_run(r) if "/" not in r else Path(r)) for r in a.runs]
     for name in (["base", "wave2"] if a.set == "e4" else [a.set] if a.set else []):
