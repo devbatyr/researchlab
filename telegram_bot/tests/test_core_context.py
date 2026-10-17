@@ -62,7 +62,7 @@ def test_header_has_tier_type_and_optional_version():
 def test_mailing_list_header_says_it_is_a_proposal():
     """R-1.2: the model ignored a bare `Type: mailing-list`."""
     r = build(chunk("https://mails.dpdk.org/archives/dev/2019-January/123477.html", "[dpdk-dev] [PATCH v2 2/5] ring: add a non-blocking implementation"))
-    assert "| Type: mailing-list (proposal; may differ from the merged API) | Version: 2019" in r["text"]
+    assert "| Type: mailing-list (proposal, may not be merged) | Version: 2019" in r["text"]
 
 
 def test_an_explicit_old_marker_is_always_dropped_with_a_null_kept_url():
@@ -223,7 +223,7 @@ def test_lwn_type_is_decided_once_per_url_from_all_its_chunks():
         chunk("https://lwn.net/Articles/879724", "Zero-copy network transmission with io_uring [LWN.net]", body="intro text " + "a" * 100),
         chunk("https://lwn.net/Articles/879724", "Zero-copy network transmission with io_uring [LWN.net]", body="the third RFC posting of the patch set " + "b" * 100),
     )
-    assert headers(r["text"]) == ["[1] Source: https://lwn.net/Articles/879724 | Tier: secondary | Type: mailing-list (proposal; may differ from the merged API)"]
+    assert headers(r["text"]) == ["[1] Source: https://lwn.net/Articles/879724 | Tier: secondary | Type: mailing-list (proposal, may not be merged)"]
 
 
 def test_context_without_source_headers_is_returned_with_the_old_slice():

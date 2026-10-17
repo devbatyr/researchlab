@@ -266,11 +266,12 @@ def test_a_silent_host_is_bounded_by_the_read_timeout():
 
 
 def test_build_context_lists_the_urls_of_dropped_junk_chunks_with_tier_and_rule():
+    """2.1-a: a primary chunk is flagged, not dropped (see test_core_chunking), so only the community one is listed here."""
     P = get_profile("systems")
     tiers = {k: P[k] for k in ("primary_domains", "secondary_domains", "deny_domains")}
     listing = "\n".join(f"{n}\nint x{n} = {n};" for n in range(100, 130))
     ctx = _chunk("https://man7.org/a", "A", PROSE * 3) + "\n" + _chunk("https://doc.dpdk.org/api/x.html", "DPDK: x.h File Reference", "Functions\n" + "ssize_t\nrte_ring_function_name\n(unsigned int count)\n" * 14)
     ctx += "\n" + _chunk("https://codebrowser.dev/x.c.html", "x.c", listing)
     r = rc.build_context(ctx, tiers, {}, 49152, 4)
-    assert {(j["url"], j["tier"], j["rule"]) for j in r["stats"]["junk_urls"]} == {
-        ("https://doc.dpdk.org/api/x.html", "primary", "doxygen_reference"), ("https://codebrowser.dev/x.c.html", "community", "numbered_listing")}
+    assert {(j["url"], j["tier"], j["rule"]) for j in r["stats"]["junk_urls"]} == {("https://codebrowser.dev/x.c.html", "community", "numbered_listing")}
+    assert r["stats"]["junk_flagged_primary"] == [{"url": "https://doc.dpdk.org/api/x.html", "rule": "doxygen_reference"}]

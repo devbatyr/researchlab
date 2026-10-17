@@ -16,12 +16,24 @@ import re
 from typing import Any, Mapping, Optional
 
 try:  # inside the image the module sits next to its package siblings; the tests load it from scripts/core_ext
+    from .researchlab_chunking import abrupt_end, take_counts
     from .researchlab_source_meta import doc_key, is_old_marker, source_type, tier, version, version_key
 except ImportError:  # pragma: no cover - exercised by the tests
+    from researchlab_chunking import abrupt_end, take_counts
     from researchlab_source_meta import doc_key, is_old_marker, source_type, tier, version, version_key
 
 MIN_PARAGRAPH = 40
-MAILING_LIST_NOTE = " (proposal; may differ from the merged API)"  # R-1.2: the model ignored a bare `mailing-list`
+MAILING_LIST_NOTE = " (proposal, may not be merged)"  # R-1.2 / 2.1-c: the model ignored a bare `mailing-list`
+WEAK_TYPES = ("mailing-list",)  # 2.1-c: proposals; RFC patch threads are typed mailing-list by source_meta, IETF standards are not weak
+STRONG_TYPES = ("docs", "source")
+WEAK_PER_RUN = 1  # with docs / source on the topic: at most this many weak chunks in the whole run
+
+
+class RunTypes(dict):
+    """The run's type registry (url -> type) that also carries the run-level count of weak chunks sent to the writer."""
+
+    weak_chunks = 0
+
 TIER_RANK = {"primary": 1, "secondary": 2, "community": 3, "deny": 4}
 HEADER_RE = re.compile(
     r"(?m)^[ \t]*(?:\[(\d+)\] )?Source: ([^\n]+?)((?: \| (?:Tier|Type|Version): [^|\n]*)*)[ \t]*\n(?=(?:Title|Content|Section):)"
@@ -274,19 +286,30 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
     # 5b. MP-15: chunks that are page furniture (line-number listings, page chrome, doxygen signatures, comment threads, stubs)
     junk_by_rule: dict[str, int] = {}
     junk_urls: list[dict[str, str]] = []
+    flagged_primary: list[dict[str, str]] = []
     useful = []
     for c in cleaned:
         body_text = c["body"].split("\nContent:", 1)[1] if "\nContent:" in c["body"] else c["body"]
         reason = None if meta[c["url"]]["local"] else junk_reason(_title_of(c["body"]), body_text)
-        if reason:
+        if reason and meta[c["url"]]["tier"] == "primary":  # 2.1-a: a primary chunk stays, flagged
+            flagged_primary.append({"url": c["url"], "rule": reason})
+            useful.append({**c, "junk_reason": reason})
+        elif reason:
             junk_by_rule[reason] = junk_by_rule.get(reason, 0) + 1
             junk_urls.append({"url": c["url"], "tier": meta[c["url"]]["tier"], "rule": reason})
         else:
             useful.append(c)
     if not useful:  # never hand the writer an empty context because of the filter
-        useful, junk_by_rule, junk_urls = cleaned, {}, []
+        useful, junk_by_rule, junk_urls, flagged_primary = cleaned, {}, [], []
     dropped_junk = len(cleaned) - len(useful)
     cleaned = useful
+
+    # 5c. 2.1-c: proposals (mailing-list) go last in the budget; with docs / source on the topic, at most WEAK_PER_RUN in the run
+    is_weak = lambda c: meta[c["url"]]["type"] in WEAK_TYPES  # noqa: E731
+    cleaned = [c for c in cleaned if not is_weak(c)] + [c for c in cleaned if is_weak(c)]
+    has_strong = any(meta[c["url"]]["type"] in STRONG_TYPES for c in cleaned)
+    weak_before = getattr(type_registry, "weak_chunks", 0)
+    weak_taken = dropped_weak = 0
 
     # 6. whole chunks up to the budget (a header is paid once per URL, chunks of a URL are joined by a newline)
     selected: list[dict[str, Any]] = []
@@ -295,6 +318,9 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
     seen_urls: set[str] = set()
     over_budget = 0
     for i, c in enumerate(cleaned):
+        if is_weak(c) and has_strong and weak_before + weak_taken >= WEAK_PER_RUN:
+            dropped_weak += 1
+            continue
         cost = len(c["body"]) + 1 + (0 if c["url"] in seen_urls else header_for_len(c["url"]) + 2)
         if selected and budget_chars and used + cost > budget_chars:
             over_budget = len(cleaned) - i
@@ -302,6 +328,9 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
         selected.append(c)
         seen_urls.add(c["url"])
         used += cost
+        weak_taken += is_weak(c)
+    if isinstance(type_registry, RunTypes):
+        type_registry.weak_chunks = weak_before + weak_taken
 
     # 7. group by URL in order of first appearance and number
     order: list[str] = []
@@ -319,13 +348,20 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
 
     after = _stats_side(selected, len(text))
     after["dup_paragraphs"] = _count_paragraph_duplicates(selected)
+    for side, items in ((before, chunks), (after, selected)):
+        side["abrupt_ends"] = sum(abrupt_end(c["body"]) for c in items)
+        side["abrupt_end_share"] = round(side["abrupt_ends"] / len(items), 3) if items else 0.0
+    cuts = take_counts()
     stats = {
         "label": label, "kind": kind, "budget_chars": budget_chars, "max_chunks_per_source": max_per_source,
         "before": before, "after": after,
         "dropped": {"old_versions": dropped_old_chunks, "duplicate_chunks": dup_chunks, "per_source_limit": dropped_k,
-                    "duplicate_paragraphs": cut_pars, "empty_after_dedup": dropped_empty, "junk": dropped_junk, "budget": over_budget},
+                    "duplicate_paragraphs": cut_pars, "empty_after_dedup": dropped_empty, "junk": dropped_junk, "weak_limit": dropped_weak, "budget": over_budget},
         "junk_by_rule": junk_by_rule,
         "junk_urls": junk_urls,
+        "junk_flagged_primary": flagged_primary,
+        "weak_chunks": {"in_context": weak_taken, "run_total": weak_before + weak_taken, "has_docs_or_source": has_strong},
+        "chunks_hard_cut": cuts["hard_cut"], "blocks_split": cuts["blocks_split"],  # since the previous build in this process
         "duplicate_paragraph_chars": cut_par_chars,
     }
     return {"text": text, "stats": stats, "dropped_old_versions": dropped_old, "built": True}

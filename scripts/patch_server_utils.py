@@ -1554,16 +1554,17 @@ def _researchlab_type_registry(websocket):
     reg = getattr(websocket, "_researchlab_types", None) if websocket is not None else None
     if reg is not None:
         return reg
-    reg = {}
+    from ..researchlab_context import RunTypes
+    reg = RunTypes()
     if websocket is not None:
         try:
             websocket._researchlab_types = reg
             return reg
         except Exception:
-            reg = {}
+            reg = RunTypes()
     cur = _TYPE_FALLBACK.get()
     if cur is None:
-        cur = {}
+        cur = RunTypes()
         _TYPE_FALLBACK.set(cur)
     return cur
 
@@ -2041,6 +2042,43 @@ apply(wm_path, "patch_21g_start_run",
     from gpt_researcher.researchlab_cache import start_run
     await start_run(headers, task, websocket)  # SEARCH_CACHE: choose the recording (record / replay) for this run
 """)
+
+# 22. 2.1-b: chunk boundaries at paragraphs and sentences (soft ceiling 1000), tables / lists / code blocks whole.
+#     compression.py: ContextCompressor.__get_contextual_retriever (line 47 of the 0.3.19 image) and WrittenContentCompressor (line 83).
+install_file(f"{CORE_EXT_DIR}/researchlab_chunking.py", f"{pkg_dir}/researchlab_chunking.py", "patch_22a_chunking_module")
+cmp_path = f"{pkg_dir}/context/compression.py"
+apply(cmp_path, "patch_22b_context_splitter",
+      """        splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
+        relevance_filter = EmbeddingsFilter(embeddings=self.embeddings,
+                                            similarity_threshold=self.similarity_threshold)
+        pipeline_compressor = DocumentCompressorPipeline(
+            transformers=[splitter, relevance_filter]
+        )
+        base_retriever = SearchAPIRetriever(""",
+      """        from ..researchlab_chunking import make_splitter
+        splitter = make_splitter()
+        relevance_filter = EmbeddingsFilter(embeddings=self.embeddings,
+                                            similarity_threshold=self.similarity_threshold)
+        pipeline_compressor = DocumentCompressorPipeline(
+            transformers=[splitter, relevance_filter]
+        )
+        base_retriever = SearchAPIRetriever(""", add_marker=False)
+apply(cmp_path, "patch_22c_written_splitter",
+      """        splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
+        relevance_filter = EmbeddingsFilter(embeddings=self.embeddings,
+                                            similarity_threshold=self.similarity_threshold)
+        pipeline_compressor = DocumentCompressorPipeline(
+            transformers=[splitter, relevance_filter]
+        )
+        base_retriever = SectionRetriever(""",
+      """        from ..researchlab_chunking import make_splitter
+        splitter = make_splitter()
+        relevance_filter = EmbeddingsFilter(embeddings=self.embeddings,
+                                            similarity_threshold=self.similarity_threshold)
+        pipeline_compressor = DocumentCompressorPipeline(
+            transformers=[splitter, relevance_filter]
+        )
+        base_retriever = SectionRetriever(""", add_marker=False)
 
 print("All patches successfully processed.")
 
