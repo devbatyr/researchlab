@@ -104,7 +104,7 @@ flowchart TB
 | # | Файл ядра | Что меняет |
 |---|---|---|
 | 1 | `backend/server/server_utils.py` | Имя файла ≤160 байт UTF-8 — кириллица не ломает ext4 |
-| 2, 2b | `llm_provider/generic/base.py` | `num_ctx` для Ollama из `OLLAMA_NUM_CTX` (32768); `think` из `OLLAMA_THINK` (`false`) в каждый вызов `get_chat_response` (`ainvoke` и `astream`); Ollama определяется по `isinstance(self.llm, ChatOllama)`; при пустом `content` — один повтор с `think=False`, в `llm_calls` отдельной записью с `retry_reason="empty_content"` (с ядра 0.3.8; до того ветка не срабатывала) |
+| 2, 2b | `llm_provider/generic/base.py` | `num_ctx` для Ollama из `OLLAMA_NUM_CTX` (32768); `think` по виду вызова (`OLLAMA_THINK_CALLS`, по умолчанию `subqueries,subtopics`; писатель никогда) и `num_predict` вида в каждый вызов `get_chat_response` (`ainvoke` и `astream`); Ollama определяется по `isinstance(self.llm, ChatOllama)`; при пустом `content` — один повтор с `think=False`, в `llm_calls` отдельной записью с `retry_reason="empty_content"` (с ядра 0.3.8; до того ветка не срабатывала) |
 | 3 | `agent.py` | Роль и имя агента из `headers`; язык из `headers.language` |
 | 4, 4b–c | `skills/researcher.py` | `subquery_guidance` профиля добавляется к роли при планировании; `headers` передаются в планирование; исходная тема не добавляется в подзапросы, если в ней кириллица/CJK (D1) |
 | 4d | `document/document.py` | `.md` в «Моих документах» читается `TextLoader` — заголовки и таблицы сохраняются (P32) |
@@ -135,6 +135,6 @@ flowchart TB
 | Роль | Модель | Где используется |
 |---|---|---|
 | FAST | `qwen3.5:9b` | Суммаризация, вспомогательные шаги |
-| SMART | `gemma4:12b` (`OLLAMA_THINK=false`) | Написание отчёта и разделов — самый долгий этап |
-| STRATEGIC | `gemma4:12b` (`OLLAMA_THINK=false`) | Планирование подзапросов |
+| SMART | `gemma4:12b` (писатель без рассуждения) | Написание отчёта и разделов — самый долгий этап |
+| STRATEGIC | `gemma4:12b` (писатель без рассуждения) | Планирование подзапросов |
 | EMBEDDING | `nomic-embed-text` | Сжатие контекста, RAG по `my-docs` |

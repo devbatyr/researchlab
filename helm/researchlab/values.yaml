@@ -16,7 +16,7 @@ image:
 gptResearcher:
   image:
     repository: "researchlab/gpt-researcher"
-    tag: "0.3.29"
+    tag: "0.3.30"
   replicaCount: 1
   command:
     - uvicorn
@@ -134,7 +134,14 @@ config:
   scraper: "bs"
   ollamaBaseUrl: "http://192.168.1.20:11434"
   ollamaNumCtx: "32768"
-  ollamaThink: "false"
+  ollamaThinkCalls: "subqueries,subtopics"  # MP-33: kinds of calls with think=true (subqueries, subtopics, facts, other); the writer never thinks
+  ollamaNumPredictSubqueries: "1500"  # MP-33: num_predict of a call with think=true (the reasoning counts in it)
+  ollamaNumPredictSubtopics: "1500"
+  ollamaNumPredictFacts: "8000"
+  temperatureSubqueries: "0.3"  # MP-33: temperature by the kind of the call
+  temperatureSubtopics: "0.3"
+  temperatureFacts: "0.1"
+  temperatureWriter: "0.35"
   factSheetEnabled: "true"  # MP-30: fact sheet (call 1) before the report; "false" = writing as in core 0.3.25
   gapSearchEnabled: "true"  # MP-14: one second search pass on the gaps of the fact sheet; "false" = as core 0.3.27
   gapSearchMaxQueries: "3"  # MP-14: queries of the second pass (not in sources first, then partial)

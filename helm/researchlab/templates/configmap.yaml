@@ -10,7 +10,14 @@ data:
   SCRAPER: {{ .Values.config.scraper | quote }}
   OLLAMA_BASE_URL: {{ .Values.config.ollamaBaseUrl | quote }}
   OLLAMA_NUM_CTX: {{ .Values.config.ollamaNumCtx | quote }}
-  OLLAMA_THINK: {{ .Values.config.ollamaThink | default "false" | quote }}
+  OLLAMA_THINK_CALLS: {{ .Values.config.ollamaThinkCalls | default "subqueries,subtopics" | quote }}
+  OLLAMA_NUM_PREDICT_SUBQUERIES: {{ .Values.config.ollamaNumPredictSubqueries | default "1500" | quote }}
+  OLLAMA_NUM_PREDICT_SUBTOPICS: {{ .Values.config.ollamaNumPredictSubtopics | default "1500" | quote }}
+  OLLAMA_NUM_PREDICT_FACTS: {{ .Values.config.ollamaNumPredictFacts | default "8000" | quote }}
+  TEMPERATURE_SUBQUERIES: {{ .Values.config.temperatureSubqueries | default "0.3" | quote }}
+  TEMPERATURE_SUBTOPICS: {{ .Values.config.temperatureSubtopics | default "0.3" | quote }}
+  TEMPERATURE_FACTS: {{ .Values.config.temperatureFacts | default "0.1" | quote }}
+  TEMPERATURE_WRITER: {{ .Values.config.temperatureWriter | default "0.35" | quote }}
   FAST_LLM: {{ .Values.config.fastLlm | quote }}
   FAST_LLM_PROVIDER: {{ .Values.config.fastLlmProvider | quote }}
   FAST_LLM_MODEL: {{ .Values.config.fastLlmModel | quote }}

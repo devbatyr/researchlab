@@ -1,6 +1,6 @@
 """MP-30: the fact sheet. Call 1 extracts atomic facts from the numbered sources, then the writer (call 2) gets the sheet next to the context.
 
-  - call 1: SMART model, T = 0.1, think from OLLAMA_THINK (false), JSON `{"facts": [...]}`, output limited by `num_predict`;
+  - call 1: SMART model, T = TEMPERATURE_FACTS (0.1), think by OLLAMA_THINK_CALLS (kind facts), JSON `{"facts": [...]}`, output limited by `num_predict`;
     input: the numbered context (`[n] Source: ...` blocks, as the writer sees it) and the aspects of the topic;
   - every fact is `{aspect, claim, value, unit, source: n, quote}`; the quote must be a substring of the text of source n after the
     normalisation (NFKC, one space for any run of white space, straight quotes and dashes); a fact that fails is dropped and counted by
@@ -194,8 +194,9 @@ def max_facts() -> int:
 
 async def _chat(messages: List[Dict[str, str]], model: str, provider: str) -> str:
     from .utils.llm import create_chat_completion  # inside the image only
+    from .llm_provider.generic.base import temperature_for  # MP-33: TEMPERATURE_FACTS (0.1)
 
-    return str(await create_chat_completion(model=model, messages=messages, temperature=0.1, llm_provider=provider, stream=False,
+    return str(await create_chat_completion(model=model, messages=messages, temperature=temperature_for("facts"), llm_provider=provider, stream=False,
                                             llm_kwargs={"num_predict": NUM_PREDICT, "format": "json"}))
 
 

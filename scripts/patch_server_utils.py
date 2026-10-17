@@ -62,7 +62,7 @@ base_new = """            num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
             llm = ChatOllama(base_url=os.environ["OLLAMA_BASE_URL"], **kwargs)"""
 apply(base_path, "patch_2_ollama_num_ctx", base_old, base_new)
 
-# 2b. Pass `think` (OLLAMA_THINK) to every Ollama call and retry once with think=False on empty content.
+# 2b. Pass `think` (by the kind of the call, OLLAMA_THINK_CALLS) to every Ollama call and retry once with think=False on empty content.
 #     Ollama is detected by isinstance(self.llm, ChatOllama); `_RETRY_REASON` comes from helper block 11a.
 base_old_2b = """    async def get_chat_response(self, messages, stream, websocket=None):
         if not stream:
@@ -138,8 +138,11 @@ base_new_2b = """    def _is_ollama(self):
         is_ollama = self._is_ollama()
         call_kwargs = {}
         if is_ollama:
-            think_val = os.environ.get("OLLAMA_THINK", "false").strip().lower()
-            call_kwargs["think"] = think_val in ("true", "1", "yes")
+            # MP-33: think / num_predict by the kind of the call (OLLAMA_THINK_CALLS), not by one global flag
+            _kind = call_kind(_LLM_KIND.get())
+            call_kwargs["think"] = think_for(_kind)
+            if call_kwargs["think"] and num_predict_for(_kind):
+                call_kwargs["num_predict"] = num_predict_for(_kind)
 
         if not stream:
             output = await self.llm.ainvoke(messages, **call_kwargs)
@@ -876,6 +879,7 @@ apply(su_path, "patch_10_logs_handler_context_capture", su_old_10, su_new_10)
 base_old_11a = "class GenericLLMProvider:\n"
 base_new_11a = r'''import contextvars as _cv
 import functools as _ft
+import os as _os
 import logging as _logging
 import time as _time
 from datetime import datetime as _dt
@@ -887,6 +891,43 @@ _LLM_KIND = _cv.ContextVar("researchlab_llm_kind", default="other")
 _TRACE_SINK = _cv.ContextVar("researchlab_trace_sink", default=None)
 _TRACE_HANDLERS = _cv.ContextVar("researchlab_trace_handlers", default=None)
 _RETRY_REASON = _cv.ContextVar("researchlab_retry_reason", default=None)
+
+# MP-33: the kind of a call decides `think`, `num_predict` and the temperature. The kind is the one the patches set (decorator llm_kind, contextvar
+# _LLM_KIND), mapped to subqueries / subtopics / facts / writer / other. OLLAMA_THINK no longer decides.
+_CALL_KINDS = {"subqueries": "subqueries", "subtopics": "subtopics", "fact_sheet": "facts", "report": "writer", "subtopic_report": "writer",
+               "introduction": "writer", "conclusion": "writer", "draft_titles": "writer"}
+_NUM_PREDICT_DEFAULTS = {"subqueries": 1500, "subtopics": 1500, "facts": 8000}  # only for a call with think=true: the reasoning counts in it
+_TEMPERATURE_DEFAULTS = {"subqueries": 0.3, "subtopics": 0.3, "facts": 0.1, "writer": 0.35}
+
+
+def call_kind(kind):
+    return _CALL_KINDS.get(kind, "other")
+
+
+def think_for(kind):
+    """think=true only for the kinds of OLLAMA_THINK_CALLS (default subqueries,subtopics); the writer never thinks."""
+    if kind == "writer":
+        return False
+    raw = _os.environ.get("OLLAMA_THINK_CALLS", "subqueries,subtopics")
+    return kind in {x.strip() for x in raw.split(",") if x.strip()}
+
+
+def num_predict_for(kind):
+    raw = _os.environ.get("OLLAMA_NUM_PREDICT_" + str(kind).upper())
+    try:
+        return int(raw) if raw not in (None, "") else _NUM_PREDICT_DEFAULTS.get(kind)
+    except ValueError:
+        return _NUM_PREDICT_DEFAULTS.get(kind)
+
+
+def temperature_for(kind):
+    raw = _os.environ.get("TEMPERATURE_" + str(kind).upper())
+    try:
+        return float(raw) if raw not in (None, "") else _TEMPERATURE_DEFAULTS.get(kind)
+    except ValueError:
+        return _TEMPERATURE_DEFAULTS.get(kind)
+
+
 _trace_log = _logging.getLogger("researchlab.trace")
 
 
@@ -956,7 +997,9 @@ class _TraceCallback(_BaseCb):
             "duration_s": round(_time.monotonic() - opened["t0"], 3),
             "prompt_eval_count": meta.get("prompt_eval_count"),
             "eval_count": meta.get("eval_count"),
+            "call_kind": call_kind(self.kind),
             "think": opened["params"].get("think"),
+            "num_predict": opened["params"].get("num_predict", getattr(self.llm, "num_predict", None)),
             "retry_reason": opened["retry_reason"],
             "temperature": getattr(self.llm, "temperature", None),
             "num_ctx": getattr(self.llm, "num_ctx", None),
@@ -1042,12 +1085,12 @@ def _check_pkg(pkg: str) -> None:'''
 apply(base_path, "patch_11b_llm_trace_provider", base_old_11b, base_new_11b)
 
 # 11c. kinds for the callers that go through create_chat_completion
-_kind_import = "from ..llm_provider.generic.base import llm_kind as _llm_kind"
+_kind_import = "from ..llm_provider.generic.base import llm_kind as _llm_kind, temperature_for as _temperature_for"
 apply(qp_path, "patch_11c_kind_subqueries", "async def generate_sub_queries(",
       f'{_kind_import}\n\n\n@_llm_kind("subqueries")\nasync def generate_sub_queries(')
 apply(rg_path, "patch_11d_kind_import", "from ..utils.enum import Tone",
       "from ..utils.enum import Tone\n"
-      "from ..llm_provider.generic.base import llm_kind as _llm_kind, kind_by_report_type as _kind_by_report_type")
+      "from ..llm_provider.generic.base import llm_kind as _llm_kind, kind_by_report_type as _kind_by_report_type, temperature_for as _temperature_for")
 apply(rg_path, "patch_11e_kind_introduction", "async def write_report_introduction(",
       '@_llm_kind("introduction")\nasync def write_report_introduction(')
 apply(rg_path, "patch_11f_kind_conclusion", "async def write_conclusion(",
@@ -1061,7 +1104,7 @@ apply(rg_path, "patch_11h_kind_report", "async def generate_report(",
 llm_path = "/usr/src/app/gpt_researcher/utils/llm.py"
 apply(llm_path, "patch_11i_subtopics_import", "from .validators import Subtopics",
       "from .validators import Subtopics\n"
-      "from ..llm_provider.generic.base import llm_kind as _llm_kind, trace_model as _trace_model")
+      "from ..llm_provider.generic.base import llm_kind as _llm_kind, trace_model as _trace_model, temperature_for as _temperature_for")
 apply(llm_path, "patch_11j_subtopics_kind", "async def construct_subtopics(",
       '@_llm_kind("subtopics")\nasync def construct_subtopics(')
 apply(llm_path, "patch_11k_subtopics_model", "        model = provider.llm",
@@ -1453,7 +1496,7 @@ apply(prompts_path, "patch_15j_outline_sources_block",
       add_marker=False)
 
 # 16. R-5.1: detailed subtopics. construct_subtopics runs a LangChain chain directly (not get_chat_response), so patch 2b does not
-#     reach it: pass `think` (OLLAMA_THINK) the same way, repeat once with think=False when the answer is empty or does not parse
+#     reach it: pass `think` (OLLAMA_THINK_CALLS, kind subtopics) the same way, repeat once with think=False when the answer is empty or does not parse
 #     into Subtopics (retry_reason="empty_subtopics"), and fail the detailed run with an explicit error when there are none.
 apply(llm_path, "patch_16a_subtopics_think_retry",
       """        chain = prompt | model | parser
@@ -1475,8 +1518,9 @@ apply(llm_path, "patch_16a_subtopics_think_retry",
         except Exception:
             pass
         if _is_ollama:
-            _think = _os.environ.get("OLLAMA_THINK", "false").strip().lower() in ("true", "1", "yes")
-            model = model.bind(think=_think)
+            from ..llm_provider.generic.base import think_for as _think_for, num_predict_for as _num_predict_for
+            _think = _think_for("subtopics")  # MP-33
+            model = model.bind(think=_think, **({"num_predict": _num_predict_for("subtopics")} if _think and _num_predict_for("subtopics") else {}))
         _payload = {
             "task": task,
             "data": data,
@@ -2292,6 +2336,15 @@ apply(rg_path, "patch_27d_gap_pass",
                         except Exception:
                             pass
 ''', add_marker=False)
+
+# 28. MP-33: temperatures by the kind of the call (TEMPERATURE_SUBQUERIES / _SUBTOPICS / _FACTS / _WRITER; defaults 0.3 / 0.3 / 0.1 / 0.35).
+#     Before: the first sub-query call 0.6 (its two retries keep 1 and TEMPERATURE), subtopics TEMPERATURE (0.4), the writer 0.35 hard-coded.
+apply(qp_path, "patch_28a_subqueries_temperature", "            temperature=0.6,\n",
+      '            temperature=_temperature_for("subqueries"),\n', add_marker=False)
+apply(llm_path, "patch_28b_subtopics_temperature", "            kwargs['temperature'] = config.temperature\n            kwargs['max_tokens'] = config.smart_token_limit",
+      "            kwargs['temperature'] = _temperature_for(\"subtopics\")\n            kwargs['max_tokens'] = config.smart_token_limit", add_marker=False)
+apply(rg_path, "patch_28c_writer_temperature_1", "            ],\n            temperature=0.35,\n", '            ],\n            temperature=_temperature_for("writer"),\n', add_marker=False)
+apply(rg_path, "patch_28d_writer_temperature_2", "                ],\n                temperature=0.35,\n", '                ],\n                temperature=_temperature_for("writer"),\n', add_marker=False)
 
 print("All patches successfully processed.")
 

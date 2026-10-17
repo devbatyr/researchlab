@@ -71,7 +71,7 @@ helm upgrade --install researchlab ./helm/researchlab -n researchlab --create-na
 | `FAST_LLM` / `SMART_LLM` / `STRATEGIC_LLM` | `qwen3.5:9b` / `gemma4:12b` / `gemma4:12b` | Модели ядра |
 | `EMBEDDING_MODEL` | `ollama:nomic-embed-text` | Эмбеддинги |
 | `OLLAMA_NUM_CTX` | `32768` | Окно контекста |
-| `OLLAMA_THINK` | `false` | Рассуждение моделей выключено (иначе `gemma4` может вернуть пустой отчёт) |
+| `OLLAMA_THINK_CALLS` | `subqueries,subtopics` | Виды вызовов с рассуждением (`subqueries`, `subtopics`, `facts`, `other`); писатель всегда без рассуждения (иначе `gemma4` может вернуть пустой отчёт); у вызова с рассуждением свой предел вывода `OLLAMA_NUM_PREDICT_SUBQUERIES` / `_SUBTOPICS` / `_FACTS` (1500 / 1500 / 8000); температуры `TEMPERATURE_SUBQUERIES` / `_SUBTOPICS` / `_FACTS` / `_WRITER` (0,3 / 0,3 / 0,1 / 0,35) |
 | `REPORT_LANGUAGE` | `english` | Язык отчёта |
 | `PROMPT_CONTEXT_SHARE`, `CHARS_PER_TOKEN` | `0.5`, `3.0` | Бюджет найденного контекста в промпте отчёта |
 | `RETRIEVER`, `SCRAPER` | `tavily`, `bs` | Поиск и скрапинг |

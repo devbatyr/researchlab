@@ -319,7 +319,8 @@ def provider(core):
     stub.ChatOllama = _FakeChatOllama  # type: ignore[attr-defined]
     saved = sys.modules.get("langchain_ollama")
     sys.modules["langchain_ollama"] = stub
-    ns = {"os": _os, "_RETRY_REASON": core._RETRY_REASON}
+    ns = {"os": _os, "_RETRY_REASON": core._RETRY_REASON, "_LLM_KIND": core._LLM_KIND, "call_kind": core.call_kind, "think_for": core.think_for,
+          "num_predict_for": core.num_predict_for}
     exec(compile(_detector_code(), "patch_13a", "exec"), ns)  # degenerate_cut, _DEGEN_HARD_CAP (patch 13a)
     exec(compile("class P:\n    def __init__(self, llm):\n        self.llm = llm\n        self.sent = []\n"
                  "    async def _send_output(self, text, ws):\n        self.sent.append(text)\n" + code, "patch_2b", "exec"), ns)
@@ -342,16 +343,103 @@ def test_2b_detects_ollama_by_class_also_behind_a_binding(provider, core):
     assert provider(object())._is_ollama() is False
 
 
-@pytest.mark.parametrize("env,expected", [(None, False), ("false", False), ("FALSE", False), ("true", True), ("1", True)])
+@pytest.mark.parametrize("kind,calls,expected", [
+    ("subqueries", None, True), ("subtopics", None, True), ("fact_sheet", None, False), ("fact_sheet", "facts", True), ("fact_sheet", "subqueries,subtopics,facts", True),
+    ("report", "writer,subqueries", False), ("subtopic_report", "writer", False), ("introduction", "writer", False), ("conclusion", "writer", False),
+    ("other", None, False), ("other", "other", True), ("subqueries", "", False), ("subqueries", " subtopics , facts", False),
+])
 @pytest.mark.parametrize("stream", [False, True])
-def test_2b_passes_think_from_env_to_ainvoke_and_astream(provider, core, monkeypatch, env, expected, stream):
-    if env is None:
-        monkeypatch.delenv("OLLAMA_THINK", raising=False)
+def test_2b_think_follows_the_kind_of_the_call(provider, core, monkeypatch, kind, calls, expected, stream):
+    if calls is None:
+        monkeypatch.delenv("OLLAMA_THINK_CALLS", raising=False)
     else:
-        monkeypatch.setenv("OLLAMA_THINK", env)
-    p = _P(provider, core, ["text"])
-    assert asyncio.run(p.get_chat_response([], stream)) == "text"
+        monkeypatch.setenv("OLLAMA_THINK_CALLS", calls)
+    monkeypatch.setenv("OLLAMA_THINK", "true")  # the old global flag does not decide any more
+    token = core._LLM_KIND.set(kind)
+    try:
+        p = _P(provider, core, ["text"])
+        assert asyncio.run(p.get_chat_response([], stream)) == "text"
+    finally:
+        core._LLM_KIND.reset(token)
     assert [c["think"] for c in p.llm.calls] == [expected]
+
+
+@pytest.mark.parametrize("kind,env,expected", [("subqueries", None, 1500), ("subtopics", None, 1500), ("fact_sheet", None, 8000), ("subqueries", "900", 900), ("fact_sheet", "x", 8000)])
+def test_2b_a_thinking_call_gets_the_num_predict_of_its_kind_and_a_plain_call_none(provider, core, monkeypatch, kind, env, expected):
+    monkeypatch.setenv("OLLAMA_THINK_CALLS", "subqueries,subtopics,facts")
+    for k in ("SUBQUERIES", "SUBTOPICS", "FACTS"):
+        monkeypatch.delenv("OLLAMA_NUM_PREDICT_" + k, raising=False)
+    if env:
+        monkeypatch.setenv("OLLAMA_NUM_PREDICT_" + {"fact_sheet": "FACTS"}.get(kind, kind.upper()), env)
+    token = core._LLM_KIND.set(kind)
+    try:
+        p = _P(provider, core, ["text", "text"])
+        asyncio.run(p.get_chat_response([], False))
+        assert p.llm.calls[0]["num_predict"] == expected
+        monkeypatch.setenv("OLLAMA_THINK_CALLS", "")
+        p2 = _P(provider, core, ["text"])
+        asyncio.run(p2.get_chat_response([], False))
+        assert "num_predict" not in p2.llm.calls[0] and p2.llm.calls[0]["think"] is False
+    finally:
+        core._LLM_KIND.reset(token)
+
+
+@pytest.mark.parametrize("kind", ["subqueries", "subtopics", "fact_sheet", "other"])
+@pytest.mark.parametrize("stream", [False, True])
+def test_2b_empty_answer_of_every_thinking_kind_is_repeated_once_with_think_false(provider, core, monkeypatch, kind, stream):
+    monkeypatch.setenv("OLLAMA_THINK_CALLS", "subqueries,subtopics,facts,other")
+    token = core._LLM_KIND.set(kind)
+    try:
+        p = _P(provider, core, ["", "answer"])
+        assert asyncio.run(p.get_chat_response([], stream, websocket=object() if stream else None)) == "answer"
+    finally:
+        core._LLM_KIND.reset(token)
+    first, second = p.llm.calls
+    assert first["think"] is True and (second["think"], second["_retry"]) == (False, "empty_content") and "num_predict" not in second
+
+
+def test_2b_the_writer_never_thinks_even_if_it_is_listed(provider, core, monkeypatch):
+    monkeypatch.setenv("OLLAMA_THINK_CALLS", "writer,report,subtopic_report,subqueries")
+    for kind in ("report", "subtopic_report", "introduction", "conclusion", "draft_titles"):
+        token = core._LLM_KIND.set(kind)
+        try:
+            p = _P(provider, core, ["text"])
+            asyncio.run(p.get_chat_response([], True, websocket=object()))
+        finally:
+            core._LLM_KIND.reset(token)
+        assert p.llm.calls[0]["think"] is False and "num_predict" not in p.llm.calls[0]
+
+
+def test_every_call_kind_maps_to_one_of_five_and_the_defaults_are_those_of_the_decision(core, monkeypatch):
+    for k in ("OLLAMA_THINK_CALLS", "TEMPERATURE_SUBQUERIES", "TEMPERATURE_SUBTOPICS", "TEMPERATURE_FACTS", "TEMPERATURE_WRITER"):
+        monkeypatch.delenv(k, raising=False)
+    mapped = {k: core.call_kind(k) for k in ("subqueries", "subtopics", "fact_sheet", "report", "subtopic_report", "introduction", "conclusion", "draft_titles", "zzz")}
+    assert mapped == {"subqueries": "subqueries", "subtopics": "subtopics", "fact_sheet": "facts", "report": "writer", "subtopic_report": "writer",
+                      "introduction": "writer", "conclusion": "writer", "draft_titles": "writer", "zzz": "other"}
+    assert [core.temperature_for(k) for k in ("subqueries", "subtopics", "facts", "writer", "other")] == [0.3, 0.3, 0.1, 0.35, None]
+    assert [core.think_for(k) for k in ("subqueries", "subtopics", "facts", "writer", "other")] == [True, True, False, False, False]
+    assert [core.num_predict_for(k) for k in ("subqueries", "subtopics", "facts", "writer", "other")] == [1500, 1500, 8000, None, None]
+    monkeypatch.setenv("TEMPERATURE_WRITER", "0.5")
+    monkeypatch.setenv("TEMPERATURE_FACTS", "bogus")
+    assert core.temperature_for("writer") == 0.5 and core.temperature_for("facts") == 0.1
+
+
+def test_trace_record_has_the_call_kind_think_temperature_num_predict_and_eval_count(core):
+    h = core._TraceCallback("fact_sheet", SimpleNamespace(model="gemma4:12b", temperature=0.1, num_ctx=32768, num_predict=5000))
+    h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": True, "num_predict": 8000})
+    h.on_llm_end(_llm_end("{}", {"eval_count": 321}))
+    h.on_chat_model_start({}, _msgs("p"), invocation_params={"think": False})
+    h.on_llm_end(_llm_end("{}", {"eval_count": 7}))
+    first, second = h.records
+    assert (first["call_kind"], first["think"], first["temperature"], first["num_predict"], first["eval_count"]) == ("facts", True, 0.1, 8000, 321)
+    assert (second["think"], second["num_predict"], second["eval_count"]) == (False, 5000, 7)
+
+
+def test_patch_28_takes_the_temperatures_from_the_kind_of_the_call():
+    src = (ROOT / "scripts" / "patch_server_utils.py").read_text(encoding="utf-8")
+    assert src.count('temperature=_temperature_for("writer")') == 2 and 'temperature=_temperature_for("subqueries")' in src
+    assert '_temperature_for(\\"subtopics\\")' in src and "patch_28a_subqueries_temperature" in src and '"            temperature=0.6,\\n"' in src
+    assert 'temperature_for("facts")' in (ROOT / "scripts" / "core_ext" / "researchlab_facts.py").read_text(encoding="utf-8")
 
 
 def test_2b_does_not_add_think_for_other_providers(provider, core):
@@ -368,7 +456,7 @@ def test_2b_does_not_add_think_for_other_providers(provider, core):
 
 @pytest.mark.parametrize("stream", [False, True])
 def test_2b_retries_once_with_think_false_on_empty_content(provider, core, monkeypatch, stream):
-    monkeypatch.setenv("OLLAMA_THINK", "true")
+    monkeypatch.setenv("OLLAMA_THINK_CALLS", "other")
     p = _P(provider, core, ["  \n", "answer"])
     assert asyncio.run(p.get_chat_response([], stream, websocket=object() if stream else None)) == "answer"
     first, second = p.llm.calls
@@ -397,7 +485,7 @@ GOOD = "## Heading\n\n" + "\n".join(f"A normal paragraph number {i} about the ri
 
 @pytest.mark.parametrize("stream", [False, True])
 def test_2b_degenerate_answer_is_cut_and_repeated_once_with_think_false(provider, core, monkeypatch, stream):
-    monkeypatch.setenv("OLLAMA_THINK", "true")
+    monkeypatch.setenv("OLLAMA_THINK_CALLS", "other")
     p = _P(provider, core, [GOOD + LOOP, "clean answer"])
     assert asyncio.run(p.get_chat_response([], stream, websocket=object() if stream else None)) == "clean answer"
     first, second = p.llm.calls
@@ -573,11 +661,14 @@ class _Piece2:
 def _subtopics_fn(tmp_path, core, outputs, ollama=True, monkeypatch=None):
     patched = _apply_twice(tmp_path, "patch_16a_subtopics_think_retry", _ORIGINAL_SUBTOPICS)
     patched = patched.replace("from ..llm_provider.generic.base import _RETRY_REASON", "from fake_base import _RETRY_REASON")
+    patched = patched.replace("from ..llm_provider.generic.base import think_for as _think_for, num_predict_for as _num_predict_for",
+                              "from fake_base import think_for as _think_for, num_predict_for as _num_predict_for")
     log: list = []
     stub_ollama = types.ModuleType("langchain_ollama")
     stub_ollama.ChatOllama = _FakeChatOllama  # type: ignore[attr-defined]
     fake_base = types.ModuleType("fake_base")
     fake_base._RETRY_REASON = core._RETRY_REASON  # type: ignore[attr-defined]
+    fake_base.think_for, fake_base.num_predict_for = core.think_for, core.num_predict_for  # type: ignore[attr-defined]
     llm = _FakeChatOllama([], core) if ollama else object()
     model = _Model(outputs, log, core)
     ns = {
@@ -600,27 +691,33 @@ def _cfg():
 def test_16a_passes_think_from_env_and_does_not_repeat_a_good_answer(tmp_path, core, monkeypatch):
     import asyncio
 
-    monkeypatch.delenv("OLLAMA_THINK", raising=False)
+    monkeypatch.setenv("OLLAMA_THINK_CALLS", "subqueries")  # subtopics are not listed
     fn, log = _subtopics_fn(tmp_path, core, [_Subtopics(["a", "b"])], monkeypatch=monkeypatch)
     out = asyncio.run(fn("t", "d", _cfg()))
     assert [s.task for s in out.subtopics] == ["a", "b"]
     assert log == [{"think": False, "retry": None}]
 
-    monkeypatch.setenv("OLLAMA_THINK", "true")
+    monkeypatch.delenv("OLLAMA_THINK_CALLS", raising=False)  # the default list has subtopics: think with the limit of the kind
+    monkeypatch.delenv("OLLAMA_NUM_PREDICT_SUBTOPICS", raising=False)
     fn, log = _subtopics_fn(tmp_path, core, [_Subtopics(["a"])], monkeypatch=monkeypatch)
     asyncio.run(fn("t", "d", _cfg()))
-    assert log == [{"think": True, "retry": None}]
+    assert log == [{"think": True, "num_predict": 1500, "retry": None}]
+    monkeypatch.setenv("OLLAMA_NUM_PREDICT_SUBTOPICS", "700")
+    fn, log = _subtopics_fn(tmp_path, core, [_Subtopics(["a"])], monkeypatch=monkeypatch)
+    asyncio.run(fn("t", "d", _cfg()))
+    assert log == [{"think": True, "num_predict": 700, "retry": None}]
 
 
 @pytest.mark.parametrize("first", [Exception("Invalid json output: "), _Subtopics([])])
 def test_16a_repeats_once_with_think_false_when_empty_or_unparseable(tmp_path, core, monkeypatch, first):
     import asyncio
 
-    monkeypatch.setenv("OLLAMA_THINK", "true")
+    monkeypatch.delenv("OLLAMA_THINK_CALLS", raising=False)
+    monkeypatch.delenv("OLLAMA_NUM_PREDICT_SUBTOPICS", raising=False)
     fn, log = _subtopics_fn(tmp_path, core, [first, _Subtopics(["x"])], monkeypatch=monkeypatch)
     out = asyncio.run(fn("t", "d", _cfg()))
     assert [s.task for s in out.subtopics] == ["x"]
-    assert log == [{"think": True, "retry": None}, {"think": False, "retry": "empty_subtopics"}]
+    assert log[0] == {"think": True, "num_predict": 1500, "retry": None} and log[1]["think"] is False and log[1]["retry"] == "empty_subtopics" and len(log) == 2
     assert core._RETRY_REASON.get() is None  # reset after the repeat
 
 
