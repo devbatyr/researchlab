@@ -214,3 +214,26 @@ async def test_build_config_text_with_warnings_and_hints():
     assert has_warn_sd is True
     assert "топология, слои" in text_sd
 
+
+@pytest.mark.asyncio
+async def test_cb_set_source_hybrid_is_kept_and_shown_in_the_keyboard():
+    from app.bot.handlers.config import cb_set_source
+    from app.bot.keyboards import get_config_keyboard, REPORT_SOURCE_LABELS
+    from app.domain.profiles import get_profile
+
+    settings = MagicMock()
+    settings.default_research_profile = "systems"
+    user_id = 101
+    user_configs = {user_id: {"report_source": "web"}}
+    callback = MagicMock()
+    callback.from_user.id = user_id
+    callback.data = "set_source_hybrid"
+    callback.message.edit_text = AsyncMock()
+    callback.answer = AsyncMock()
+    await cb_set_source(callback=callback, settings=settings, user_configs=user_configs, store=None)
+    assert user_configs[user_id]["report_source"] == "hybrid"
+    profile = get_profile("systems")
+    kb = get_config_keyboard(user_configs[user_id], profile, False)
+    texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert any(t.startswith("📁+🌐 Документы и интернет") and t.endswith("✓") for t in texts)
+    assert REPORT_SOURCE_LABELS["hybrid"] == "📁+🌐 Документы и интернет"

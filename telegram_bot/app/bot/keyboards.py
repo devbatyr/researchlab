@@ -13,6 +13,7 @@ REPORT_TYPE_LABELS = {
 REPORT_SOURCE_LABELS = {
     "web": "🌐 Интернет",
     "my_docs": "📁 Мои документы",
+    "hybrid": "📁+🌐 Документы и интернет",  # MP-61: documents first in the context, then the web
 }
 
 REPORT_MODES = [
@@ -96,6 +97,10 @@ def get_config_keyboard(
         InlineKeyboardButton(
             text=f"📁 Мои документы{' ✓' if cur_source == 'my_docs' else ''}",
             callback_data="set_source_my_docs",
+        ),
+        InlineKeyboardButton(
+            text=f"📁+🌐 Документы и интернет{' ✓' if cur_source == 'hybrid' else ''}",
+            callback_data="set_source_hybrid",
         ),
     ]
     buttons.append(src_buttons)

@@ -232,9 +232,10 @@ def test_context_without_source_headers_is_returned_with_the_old_slice():
     assert rc.build_context(["a", "b"], TIERS, {}, 0, 4)["text"] == "a\n\nb"
 
 
-def test_local_documents_go_first_without_metadata():
+def test_local_documents_go_first_as_primary_documents():
+    """MP-61 / B5-4: a local document is a primary source of type document; it goes before the web (the numbers [1..k] come first)."""
     r = build(chunk("https://man7.org/a"), chunk("my-docs/notes.md"))
-    assert headers(r["text"])[0] == "[1] Source: my-docs/notes.md"
+    assert headers(r["text"])[0] == "[1] Source: my-docs/notes.md | Tier: primary | Type: document"
 
 
 def test_without_profile_tiers_every_web_source_is_community_and_stats_are_reported():

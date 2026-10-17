@@ -39,8 +39,8 @@ flowchart TB
 
 | Контейнер | Образ | Роль | Состояние |
 |---|---|---|---|
-| `telegram-bot` | `localhost:5000/researchlab/telegram-bot:0.6.23` | Интерфейс Telegram, конфигуратор прогона, клиент WebSocket к ядру, проверка результата, раскладка файлов, запись прогонов в БД | В памяти: активная задача и черновик настроек. В БД: настройки и история прогонов |
-| `gpt-researcher` | `localhost:5000/researchlab/gpt-researcher:0.3.33` (база `gptresearcher/gpt-researcher@sha256:8e0975…`) | Ядро ресерча: подзапросы, поиск, скрапинг, сжатие контекста эмбеддингами, написание отчёта (только Markdown) | Без состояния, кроме файлов в `outputs/` |
+| `telegram-bot` | `localhost:5000/researchlab/telegram-bot:0.6.24` | Интерфейс Telegram, конфигуратор прогона, клиент WebSocket к ядру, проверка результата, раскладка файлов, запись прогонов в БД | В памяти: активная задача и черновик настроек. В БД: настройки и история прогонов |
+| `gpt-researcher` | `localhost:5000/researchlab/gpt-researcher:0.3.34` (база `gptresearcher/gpt-researcher@sha256:8e0975…`) | Ядро ресерча: подзапросы, поиск, скрапинг, сжатие контекста эмбеддингами, написание отчёта (только Markdown) | Без состояния, кроме файлов в `outputs/` |
 | `postgres` | `localhost:5000/researchlab/postgres:16-alpine` | История прогонов и настройки пользователя | PVC 5 Gi (`local-path`) |
 
 ## Протокол бот ↔ ядро (WebSocket)

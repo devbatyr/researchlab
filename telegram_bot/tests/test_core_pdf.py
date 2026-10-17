@@ -93,7 +93,8 @@ def test_every_chunk_starts_with_source_and_the_breadcrumb_and_is_at_most_1000_c
     secs = rp.sections_from_headings(_heading_text() + ("Bit text. " * 400))  # one long section
     chunks = rp.chunks_of("RM0090", secs)
     assert chunks and all(len(c["text"].split("\n", 2)[2]) <= 1000 for c in chunks)
-    assert all(c["text"].startswith("Source: RM0090\nSection: RM0090") for c in chunks)
+    assert all(c["text"].startswith("Source: RM0090") and "| Tier: primary | Type: document\nSection: RM0090" in c["text"] for c in chunks)
+    assert all(c["text"].startswith("Source: RM0090 § ") for c in chunks if c["section"] != "RM0090")  # a numbered section is a source of its own
     assert any(c["text"].split("\n")[1] == "Section: RM0090 > 28 Serial peripheral interface" for c in chunks)
     cr1 = [c for c in chunks if "SPI_CR1" in c["section"]]
     assert cr1 and cr1[0]["section"] == "RM0090 > 28 Serial peripheral interface > 28.5 Control registers > 28.5.1 SPI control register 1 (SPI_CR1)"
@@ -123,9 +124,9 @@ def test_selection_by_embedding_threshold_and_whole_chunks_in_the_budget():
     chunks = rp.chunks_of("RM0090", rp.sections_from_headings(_heading_text()))
     emb = FakeEmbeddings()
     vecs = emb.embed_documents([c["text"] for c in chunks])
-    kept, _ = rp.select(chunks, [emb.embed_query("SPE bit")], vecs, 0.5, 10_000)
+    kept, best = rp.select(chunks, [emb.embed_query("SPE bit")], vecs, 0.5, 10_000)
     assert kept and all("SPE" in c["text"] or "SPI_CR1" in c["text"] for c in kept)
-    assert [c["order"] for c in kept] == sorted(c["order"] for c in kept)  # document order
+    assert [best[c["id"]] for c in kept] == sorted((best[c["id"]] for c in kept), reverse=True)  # best first (B5-3)
     tiny, _ = rp.select(chunks, [emb.embed_query("SPE bit")], vecs, 0.5, 1)  # the best chunk does not fit: it is kept as the only one
     assert len(tiny) == 1
 

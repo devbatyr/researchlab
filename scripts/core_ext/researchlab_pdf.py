@@ -40,6 +40,16 @@ def _title(text: str) -> str:
     return " ".join(str(text).split())[:120]
 
 
+def docs_budget(total_chars: int) -> int:
+    """MP-61: the part of the context budget that the documents of a hybrid report may take first (LOCAL_DOCS_BUDGET_SHARE, 0.6);
+    the web sources get the rest."""
+    try:
+        share = float(os.environ.get("LOCAL_DOCS_BUDGET_SHARE", 0.6))
+    except ValueError:
+        share = 0.6
+    return int(total_chars * min(max(share, 0.0), 1.0))
+
+
 def threshold() -> float:
     try:
         return float(os.environ.get("SIMILARITY_THRESHOLD", 0.35))
@@ -181,8 +191,10 @@ def chunks_of(file_stem: str, sections: Sequence[Dict[str, Any]], ceiling: int =
             if cid in seen:  # a number that repeats in the text: the position of the section keeps the id unique
                 cid = f"{file_stem}#{key}@{s_idx + 1}#{k}"
             seen.add(cid)
-            out.append({"id": cid, "file": file_stem, "section": crumb, "method": sec["method"],
-                        "text": f"Source: {file_stem}\nSection: {crumb}\n{piece}"})
+            # B5-4: each section is a source of its own, `[n] Source: <file> § <section> | Tier: primary | Type: document`
+            name = f"{file_stem} § {sec['parts'][-1]}" if sec["parts"] else file_stem
+            out.append({"id": cid, "file": file_stem, "section": crumb, "method": sec["method"], "source": name,
+                        "text": f"Source: {name} | Tier: primary | Type: document\nSection: {crumb}\n{piece}"})
     for order, c in enumerate(out):
         c["order"] = order
     return out
@@ -197,8 +209,8 @@ def cosine(a: Sequence[float], b: Sequence[float]) -> float:
 
 def select(chunks: Sequence[Dict[str, Any]], query_vecs: Sequence[Sequence[float]], chunk_vecs: Sequence[Sequence[float]],
            limit: float, budget_chars: int) -> Tuple[List[Dict[str, Any]], Dict[str, float]]:
-    """(chunks taken in document order, best similarity by chunk id). A chunk is taken when some query has similarity >= limit; the best
-    chunks go into the budget whole; the first chunk that does not fit ends the list."""
+    """(chunks taken, best first by similarity; best similarity by chunk id). A chunk is taken when some query has similarity >= limit;
+    the best chunks go into the budget whole; the first chunk that does not fit ends the list (the rest of the document is cut)."""
     best: Dict[str, float] = {}
     for qv in query_vecs:
         for c, cv in zip(chunks, chunk_vecs):
@@ -214,7 +226,7 @@ def select(chunks: Sequence[Dict[str, Any]], query_vecs: Sequence[Sequence[float
             break
         kept.append(c)
         used += cost
-    return sorted(kept, key=lambda c: c["order"]), best
+    return kept, best
 
 
 def read_pdf(path: str) -> Tuple[List[List[Any]], List[str]]:
@@ -282,9 +294,10 @@ async def local_context(document_data: Sequence[Dict[str, Any]], sub_queries: Se
         return "", stats
     query_vecs = await asyncio.to_thread(lambda: [embeddings.embed_query(q) for q in sub_queries])
     chunk_vecs = await asyncio.to_thread(lambda: embeddings.embed_documents([c["text"] for c in chunks]))
-    kept, _ = select(chunks, query_vecs, chunk_vecs, limit, budget_chars)
+    kept, sims = select(chunks, query_vecs, chunk_vecs, limit, budget_chars)
     stats["selected"] = len(kept)
     stats["selected_ids"] = [c["id"] for c in kept][:SHOW_IDS]
+    stats["selected_best"] = [round(sims[c["id"]], 3) for c in kept][:SHOW_IDS]
     if not kept:
         stats["empty_selection"] = 1
         return "", stats

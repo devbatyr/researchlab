@@ -111,7 +111,7 @@ class ResearchRequest:
             if pinned:
                 headers["pinned_subqueries"] = pinned
 
-        gptr_source = "local" if self.report_source == "my_docs" else self.report_source
+        gptr_source = "local" if self.report_source == "my_docs" else self.report_source  # "hybrid" goes to the core as it is (MP-61)
         return {
             "task": self.query,
             "report_type": self.report_type,

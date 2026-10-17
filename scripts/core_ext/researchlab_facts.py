@@ -60,6 +60,31 @@ def numbered_sources(context: str) -> Dict[int, str]:
     return {n: "\n".join(parts) for n, parts in out.items()}
 
 
+def source_names(context: str) -> Dict[str, int]:
+    """name -> n of the blocks `[n] Source: <name>` (the name is the url of a web page, the file or section of a local document). The model
+    sometimes writes the name in the field `source` instead of the number (B5-2: all facts of a local context were dropped as no_source)."""
+    out: Dict[str, int] = {}
+    for m in HEADER_RE.finditer(context or ""):
+        if m.group(1):
+            out.setdefault(m.group(2).strip().lower(), int(m.group(1)))
+    return out
+
+
+def _source_number(value: Any, names: Optional[Dict[str, int]]) -> Optional[int]:
+    """The number of the source: an integer, `[n]` / `n` at the start of a string, or the name of the source."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        pass
+    text = str(value or "").strip()
+    if names and text.lower() in names:  # the exact name of a source first (a name may start with digits)
+        return names[text.lower()]
+    m = re.match(r"^\[?(\d+)\]?(?:\D|$)", text)
+    if m:
+        return int(m.group(1))
+    return None
+
+
 def build_messages(context: str, aspects: Sequence[str], max_facts: int) -> List[Dict[str, str]]:
     listing = "\n".join(f"{i}. {a}" for i, a in enumerate(aspects, 1))
     user = (f"SOURCES\n\n{context}\n\nASPECTS\n{listing}\n\nExtract up to {max_facts} facts that cover these aspects "
@@ -110,15 +135,15 @@ def parse_facts(content: str) -> List[Dict[str, Any]]:
     return parse_facts_ex(content)[0]
 
 
-def verify_facts(raw: Sequence[Dict[str, Any]], sources: Dict[int, str], max_facts: int = DEFAULT_MAX_FACTS) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+def verify_facts(raw: Sequence[Dict[str, Any]], sources: Dict[int, str], max_facts: int = DEFAULT_MAX_FACTS,
+                 names: Optional[Dict[str, int]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     """(kept facts, dropped counts by reason). A fact is kept when source n is in the context and its quote is a substring of that source."""
     norm = {n: normalize(t) for n, t in sources.items()}
     kept: List[Dict[str, Any]] = []
     dropped = {"no_source": 0, "empty_quote": 0, "no_quote_match": 0, "over_limit": 0}
     for f in raw:
-        try:
-            n = int(f.get("source"))
-        except (TypeError, ValueError):
+        n = _source_number(f.get("source"), names)
+        if n is None:
             dropped["no_source"] += 1
             continue
         if n not in norm:
@@ -218,7 +243,8 @@ async def run_fact_sheet(numbered_context: str, aspects: Sequence[str], *, model
         answer = await asyncio.wait_for((chat or _chat)(build_messages(numbered_context, aspects, limit or max_facts()), model, provider), timeout=t_limit)
         raw, res["truncated"] = parse_facts_ex(answer)
         res["raw_count"] = len(raw)
-        res["facts"], res["dropped"] = verify_facts(raw, numbered_sources(verify_context if verify_context is not None else numbered_context), limit or max_facts())
+        checked = verify_context if verify_context is not None else numbered_context
+        res["facts"], res["dropped"] = verify_facts(raw, numbered_sources(checked), limit or max_facts(), source_names(checked))
         if not res["facts"]:
             res["error"] = "empty" if not raw else "all facts dropped"
     except Exception as e:  # the writer goes on without the sheet

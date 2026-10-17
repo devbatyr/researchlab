@@ -579,3 +579,12 @@ def test_search_cache_fields_reach_the_core_payload():
     replay = ResearchRequest(user_id=1, chat_id=1, status_msg_id=1, query="Raft: log replication", run_id="new00001", search_replay="abc12345")
     h = replay.to_gptr_payload(get_profile("systems"), "english")["headers"]
     assert h["run_id"] == "new00001" and h["search_replay"] == "abc12345"
+
+
+def test_mp61_hybrid_goes_to_the_core_as_hybrid():
+    """MP-61: the hybrid source is sent to the core unchanged (documents and the web in one report)."""
+    from app.domain.models import ResearchRequest
+
+    req = ResearchRequest(user_id=1, chat_id=1, status_msg_id=1, query="Test query", report_source="hybrid")
+    payload = req.to_gptr_payload({"id": "systems"}, "english")
+    assert payload["report_source"] == "hybrid" and req.report_source == "hybrid"

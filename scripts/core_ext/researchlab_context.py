@@ -325,7 +325,8 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
     meta: dict[str, dict[str, Any]] = {}
     for url, items in by_url.items():
         if not _is_web(url):
-            meta[url] = {"local": True, "doc_key": url, "version": None, "tier": "local", "type": "local", "old": False}
+            # MP-61 / B5-4: a document (MP-60) is a primary source of its own type; its sections are sources of their own
+            meta[url] = {"local": True, "doc_key": url, "version": None, "tier": "primary", "type": "document", "old": False}
             continue
         title = _title_of(items[0]["body"])
         ver = version(url, title)
@@ -371,7 +372,8 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
 
     # 2. fixed order: tier, newer version first, then URL and the position inside the page (no similarity is carried by the chunks)
     kept.sort(key=lambda c: (c["idx"],))
-    kept.sort(key=lambda c: c["url"])
+    # a local document keeps the order of its chunks (MP-60: best first by similarity), the web sources are sorted by URL
+    kept.sort(key=lambda c: "" if meta[c["url"]]["local"] else c["url"])
     kept.sort(key=lambda c: version_key(meta[c["url"]]["version"]), reverse=True)
     kept.sort(key=lambda c: rank(c["url"]))
 
@@ -476,7 +478,7 @@ def build_context(context: Any, profile: Optional[Mapping[str, Any]], registry: 
     parts = [preamble] if preamble else []
     for url in order:
         n = registry.setdefault(url, len(registry) + 1)
-        parts.append(header_line(n, url, None if meta[url]["local"] else meta[url]) + "\n" + "\n".join(groups[url]))
+        parts.append(header_line(n, url, meta[url]) + "\n" + "\n".join(groups[url]))
     text = "\n\n".join(parts)
 
     after = _stats_side(selected, len(text))

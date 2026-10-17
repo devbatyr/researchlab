@@ -34,6 +34,8 @@ def parse_args():
     parser.add_argument("--mode", "-m", default="research_report", help="Report type (research_report, detailed_report, outline_report)")
     parser.add_argument("--tone", "-t", default="Objective", help="Tone (Objective, Analytical, etc.)")
     parser.add_argument("--replay", default="", help="SEARCH_CACHE=replay: run_id of the recording in outputs/search_cache/ to replay")
+    parser.add_argument("--report-source", default="web", choices=["web", "local", "hybrid"],
+                        help="Where the report takes its sources: web (Tavily), local (my-docs), hybrid (documents first, then the web)")
     parser.add_argument("--label", "-l", default="", help="Model label for tracking (e.g. qwen3:14b)")
     return parser.parse_args()
 
@@ -99,7 +101,7 @@ async def run_cli() -> None:
         profile_id=profile_id,
         report_type=report_type,
         tone=tone,
-        report_source="web",
+        report_source=args.report_source,
         run_id=run_id,
         search_replay=args.replay or None,
     )

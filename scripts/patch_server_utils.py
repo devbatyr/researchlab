@@ -321,14 +321,14 @@ res_old_anchor = """        return context
 
 res_new_local_method = '''        return context
 
-    async def _get_context_from_local_documents(self, document_data: list) -> str:
+    async def _get_context_from_local_documents(self, document_data: list, budget_chars: int | None = None) -> str:
         """Process local documents: if within budget, pass whole in original order;
         otherwise, slice by markdown headers with breadcrumbs and deduplicate (P32).
         """
         _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
         _ctx_share = float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5))
         _chars_per_tok = float(os.environ.get("CHARS_PER_TOKEN", 3.0))
-        max_ctx_chars = int(_num_ctx * _ctx_share * _chars_per_tok)
+        max_ctx_chars = budget_chars or int(_num_ctx * _ctx_share * _chars_per_tok)  # MP-61: hybrid gives the documents their share
 
         total_chars = sum(len(d.get("raw_content", "")) for d in document_data)
         self.logger.info(f"Local documents total size: {total_chars} chars, budget: {max_ctx_chars} chars")
@@ -381,6 +381,41 @@ res_new_local_method = '''        return context
 
     async def _get_context_by_web_search(self, query, scraped_data: list | None = None, query_domains: list | None = None):'''
 apply(researcher_path, "patch_4f_p32_local_method", res_old_anchor, res_new_local_method)
+
+# 4i. MP-61: report_source=hybrid - the documents first (their own share of the budget, LOCAL_DOCS_BUDGET_SHARE), then the web in the rest
+res_old_hybrid = """        elif self.researcher.report_source == ReportSource.Hybrid.value:
+            if self.researcher.document_urls:
+                document_data = await OnlineDocumentLoader(self.researcher.document_urls).load()
+            else:
+                document_data = await DocumentLoader(self.researcher.cfg.doc_path).load()
+            if self.researcher.vector_store:
+                self.researcher.vector_store.load(document_data)
+            docs_context = await self._get_context_by_web_search(self.researcher.query, document_data, self.researcher.query_domains)
+            web_context = await self._get_context_by_web_search(self.researcher.query, [], self.researcher.query_domains)
+            research_data = f"Context from local documents: {docs_context}\\n\\nContext from web sources: {web_context}"
+"""
+res_new_hybrid = """        elif self.researcher.report_source == ReportSource.Hybrid.value:
+            # MP-61: the documents go first in the context (their numbers come first), with their share of the budget; the web follows
+            from ..researchlab_pdf import docs_budget as _docs_budget
+            try:
+                if self.researcher.document_urls:
+                    document_data = await OnlineDocumentLoader(self.researcher.document_urls).load()
+                else:
+                    document_data = await DocumentLoader(self.researcher.cfg.doc_path).load()
+            except Exception as e:  # no documents in the folder: the report is the web only
+                self.logger.info(f"No local documents for the hybrid report: {e}")
+                document_data = []
+            if self.researcher.vector_store and document_data:
+                self.researcher.vector_store.load(document_data)
+            _num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 32768))
+            _total = int(_num_ctx * float(os.environ.get("PROMPT_CONTEXT_SHARE", 0.5)) * float(os.environ.get("CHARS_PER_TOKEN", 3.0)))
+            docs_context = await self._get_context_from_local_documents(document_data, _docs_budget(_total)) if document_data else ""
+            web_context = await self._get_context_by_web_search(self.researcher.query, [], self.researcher.query_domains)
+            if isinstance(web_context, list):
+                web_context = " ".join(str(x) for x in web_context)
+            research_data = "\\n\\n".join(part for part in [docs_context, web_context] if part)
+"""
+apply(researcher_path, "patch_4i_hybrid_branch", res_old_hybrid, res_new_hybrid)
 
 # 4g. MP-60: the document loader keeps the path of a file (the sections of a PDF are read from the file by PyMuPDF)
 doc_old_path = """                        "url": os.path.basename(page.metadata['source'])
