@@ -246,7 +246,7 @@ ruff и mypy чисты.
 5. `grounded_elsewhere` ищется в телах блоков (без заголовков): URL в заголовке `Source: …stm32_spi_crc…` не считается подтверждением.
 6. Версия бота в `values.yaml`, `Chart.yaml` и docs поднята до 0.6.16 (образ собран; в кластере по-прежнему 0.6.15).
 
-### MP-42, MP-45: результаты
+## 6. MP-42, MP-45: результаты
 
 Коммит кода `bd6f2bd`. Бот `localhost:5000/researchlab/telegram-bot:0.6.17` (sha256:3edab1ab…), в registry, **не развёрнут** (`values.yaml`, `Chart.yaml`, docs — 0.6.17;
 в кластере 0.6.15). Ядро не менялось. Tavily 0. Тесты 1012 passed, 4 skipped (было 973); ruff и mypy чисты.
