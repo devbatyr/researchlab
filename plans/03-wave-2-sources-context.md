@@ -1075,6 +1075,7 @@ run_id: **E1 `r6pdqqg6`, `2ybh6qi5`; E4 `s3qpfyww`, `6rqlite6`.**
 | 2026-10-17 | ревьюер | А3 принят (журнал `537e6ec`): 11 прогонов completed, Tavily 185 (оценка была ≈ 110; E5 — 47), остаток ≈ 271; helm 53 → 54 (`record`) → 55 (`off`); 11 записей — база replay, INDEX.md заведён. А4 — слепая сверка (§25): серьёзных на отчёт 1.25 (база при той же строгости) → 1.18, порог 0.5 не пройден; E1 must_mention 11/11 → 7/6 из 12. Причины: состав контекста 5 (PDF Intel старой версии без метки, pgsql-hackers не распознан как рассылка, RFC ZC Rx, форум F042), текст источника 3, модель 5. **Стоп, доклад владельцу.** |
 | 2026-10-17 | ревьюер | Решение владельца по бюджету: использовано 726 из 1000 бесплатных кредитов Tavily; на 1000 — стоп живых прогонов и доклад владельцу (переключит на pay-as-you-go). Правило «предупредить при остатке < 250» снято. Дальше — добор 2.2 (две правки распознавания источников по разбору §25), проверка — пересборкой контекста из записей А3 без писателя и без Tavily. |
 | 2026-10-17 | ревьюер | Решение владельца: невыполненные критерии 2.1 (≤ 0.5 серьёзных на отчёт; E1 must_mention) не блокируют — зафиксированы в `backlog.md` «Отложенные критерии» (D-1, D-2), повторный замер на каждой приёмке по схеме §25, разбор после всех волн. 2.1 закрывается с замечаниями после 2.2. |
+| 2026-10-17 | рабочий агент | **2.2 (ядро 0.3.24)**: релиз из текста страницы (копия руководства Intel `dpdk-programmers-guide.pdf` с «Release 2.0.0» отсекается как старая версия), архивы рассылок (`postgresql.org/message-id` и др.) — `mailing-list`; `scripts/context_replay_eval.py`; ядро `0.3.24` в registry, не развёрнуто. «2.2» (§26). |
 
 ## 16. Итог волны 2 на 0.3.19
 
@@ -1546,3 +1547,38 @@ LSN как «combination of a timeline ID and a sequence number» (1). Верн�
 - «устаревшие видны на DPDK» — **нет** (PDF Intel без метки).
 
 Решение: по правилу «если серьёзных > 1 — стоп и вопрос владельцу» — остановка, доклад владельцу с разбором причин (запись в журнале).
+
+## 26. 2.2: две правки распознавания источников (ядро 0.3.24)
+
+Коммит `c638596`. Ядро `localhost:5000/researchlab/gpt-researcher:0.3.24` (sha256:ddcbd88b…), в registry, **не развёрнуто** (`values.yaml`, docs — 0.3.24; в кластере 0.3.23). Tavily, Ollama, бот не затрагивались; `source_meta` (копия модуля бота) не менялся — правила в `researchlab_context.py`. Тесты 1076 passed, 4 skipped (было 1047); ruff и mypy чисты.
+
+**Правка 1. Диагностика.** В записях `evoamwqq` и `5g3zubbl` (`search.json`, результат Tavily с `raw_content`) документ `https://cdrdv2-public.intel.com/777314/dpdk-programmers-guide.pdf` начинается словами
+«Programmer’s Guide Release 2.0.0 April 24, 2015 CONTENTS 1 Introduction 1 1.1 Documentation Roadmap …»; в чанках контекста тот же номер стоит в колонтитуле каждой страницы («Programmer’s Guide, Release 2.0.0», стр. 11 и далее). Чанк «5.3.2 Water Marking»
+(«The ring can have a high water mark …», «5.3.3 Debug … CONFIG_RTE_LIBRTE_RING_DEBUG») колонтитула не содержит: номер релиза — в других чанках того же URL.
+**Правило (одна строка):** если в URL нет версии, ищется релиз в тексте всех чанков этой страницы (`Guide|Manual|Documentation|Reference|Handbook, Release|Version X.Y[.Z]` или `Release X.Y[.Z] <месяц> <д>, <год>`), а копия руководства продукта на чужом хосте (в URL есть `dpdk` / `postgres`) судится по границе продукта (DPDK < 17, PostgreSQL < 14) — тот же механизм `old_versions`, что у официальных доков: страница целиком снимается с `kept_url = null`.
+Вариант «unversioned copy → weak» не взят: версия в тексте есть.
+
+**Правка 2. Архивы рассылок.** Уже были (`source_meta`): `lore.kernel.org`, `lkml.org`, `marc.info`, `spinics.net`, `narkive.com`, `mail-archive.com`, `mailman.nginx.org`, `lkml.indiana.edu`, префиксы `lists.` / `mails.` / `mailman.` / `mailing.` / `ml.`, путь `/pipermail/`, `/hypermail/`, заголовок `[PATCH` / `[dpdk-dev`. Не было: `postgresql.org/message-id/…` и `/list/…`. Добавлено в сборщик ядра: пути `/message-id/`, `/msgid/`, `/mailman/listinfo/`, `/archives/<list>/` и хосты `archives.postgresql.org`, `groups.google.com`, `public-inbox.org`, `inbox.sourceware.org`, `lkml.iu.edu`, `yhbt.net`, `lists.freebsd.org`, `mail.python.org`; тип `mailing-list` (заметка «proposal, may not be merged», слабый, последним в бюджете).
+URL ветки E3 в записи `c2zxaw5a`: `https://www.postgresql.org/message-id/142418c4-5db1-4221-a0a4-cd8aa9a17e83%40postgrespro.ru` (источник `[7]`, был `Type: other`).
+
+**Сравнение** (`scripts/context_replay_eval.py`, старый код = `c638596~1` против нового, на контексте прогона из `trace.json` с профилем прогона; записи поиска не содержат чанков после эмбеддинг-фильтра (нужна Ollama), поэтому вход — чанки, дошедшие до писателя на 0.3.23; то, что отрезал прежний сборщик, во входе отсутствует):
+
+| прогон | чанков / URL старый | чанков / URL новый | old_versions: старый → новый | weak в контексте (позиция): старый → новый | что изменилось по URL |
+|---|---|---|---|---|---|
+| evoamwqq | 14 / 14 | 14 / 14 | 1 → 1 | 1 (last) → 1 (last) | — |
+| 5g3zubbl | 17 / 17 | 17 / 17 | 1 → 1 | 1 (last) → 1 (last) | — |
+| 65dsz2qs | 19 / 19 | 19 / 19 | 0 → 0 | 1 (last) → 1 (last) | — |
+| ycppvjmw | 20 / 20 | 20 / 20 | 0 → 0 | 0 (-) → 0 (-) | — |
+| c2zxaw5a | 21 / 21 | 21 / 21 | 0 → 0 | 1 (last) → 1 (last) | — |
+| u7zrqf6a | 21 / 21 | 21 / 21 | 0 → 0 | 1 (last) → 1 (last) | — |
+| alki3k6o | 15 / 15 | 15 / 15 | 0 → 0 | 0 (-) → 0 (-) | — |
+| 5m67xdv3 | 16 / 16 | 16 / 16 | 0 → 0 | 0 (-) → 0 (-) | — |
+| 7xbal2ex | 21 / 14 | 21 / 14 | 0 → 0 | 0 (-) → 0 (-) | — |
+| wquvrqbq | 18 / 18 | 18 / 18 | 0 → 0 | 1 (last) → 1 (last) | — |
+| 7jvrz5fb | 21 / 21 | 21 / 21 | 0 → 0 | 1 (last) → 1 (last) | — |
+
+- E1: «Water Mark» в контексте — старый да, новый нет (`evoamwqq`, `5g3zubbl`); текст PDF Intel (`cdrdv2-public.intel.com`) — старый да, новый нет; страница в `old_versions` (версия 2.0.0, `kept_url = null`), чанков 15 → 14 и 18 → 17.
+- E3: ветка `pgsql-hackers` — тип `other` → `mailing-list`; weak в контексте 0 → 1 (последним). То же в E6 (`wquvrqbq`, `7jvrz5fb`: ветка `postgresql.org/message-id/CABPTF7…@mail.gmail.com`).
+- Регрессии: официальные доки (`man7.org`, `doc.dpdk.org`, `docs.kernel.org`, `postgresql.org/docs`, `raft.github.io`, `docs.rs`) новой метки не получили (тест на заголовки четырёх официальных страниц; в 11 контекстах изменены только URL выше). Одно побочное изменение не по официальным докам: страница Nokia `infocenter.nokia.com/…/RADIUS_Attributes_Reference_Guide/…` получила `Version: 22.5` из текста («Reference Guide, Release 22.5»); тип и ярус те же, под границу продукта не попадает.
+
+**Тесты** (`tests/test_core_context_22.py`): `text_version` (7 случаев), граница продукта для копии на чужом хосте, 11 URL архивов и 6 не-архивов, заголовок `mailing-list` и позиция последним, старая копия руководства снимается (чанк без номера релиза тоже), страница с релизом в тексте получает версию без снятия, четыре официальные страницы сохраняют заголовки.
