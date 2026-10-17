@@ -467,6 +467,6 @@ Ollama: монитор выборок `api/ps` не записал лог (ош�
 
 Пояснения, без оценки: `ungrounded / check citation` — `grounding.ungrounded_count` / `grounded_elsewhere_count`. `primary_share` — `quality.context.primary_share`. `stale` у всех 0 (`stale_chunks`). Weak-источники в контексте (`context_stats.weak_chunks.in_context`): E1 k1 и E1 k2 — по 1, E5 — 1 (в одном из шести разрезов), остальные 0. «Повтор по пустому ответу» — `retry_reason = empty_content` у вызова подзапросов (вызов с думанием дал пустой ответ, повтор без думания). `gap_search.facts_added` отрицательный у E1 k2 (-2) и E3 k2 (-8): после дополнения листа число фактов меньше, чем до него (дедупликация повторов исходного листа в `merge_facts`). `E1 k2` и `E6 k2` — `## Coverage` после Conclusion по `position_before`/`after` в `quality.coverage`.
 
-Сумма Tavily: 190 (основной поиск 178, gap_search 6 по `quality.gap_search.tavily_requests`; `content.search_stats.tavily_requests` суммарно — та же цифра по прогонам). Hashes и digests — выше.
+Сумма Tavily: 190 (основной поиск 184, gap_search 6 (внутри общей суммы 190) по `quality.gap_search.tavily_requests`; `content.search_stats.tavily_requests` суммарно — та же цифра по прогонам). Hashes и digests — выше.
 
 Оценок отчётов нет; слепая сверка — у ревьюера.
