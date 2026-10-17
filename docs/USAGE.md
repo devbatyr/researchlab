@@ -116,6 +116,24 @@
 - **Из терминала** (без Telegram):
   `GPTR_WS_URL=ws://192.168.1.21:30880/ws ./scripts/cli_research.py "Linux io_uring SQPOLL internals" systems research_report`
 
+### Ключи волны 4 (MP-14, MP-30, MP-33)
+
+Значения по умолчанию — в `helm/researchlab/values.yaml` и в `.env.example`; ядро читает их из окружения пода.
+
+| Ключ | По умолчанию | Что делает |
+|---|---|---|
+| `FACT_SHEET_ENABLED` | `true` | Лист фактов перед письмом (MP-30) |
+| `FACT_SHEET_REPORT_TYPES` | `research_report,detailed_report` | Типы отчётов, которым нужен лист; `research_report` — только основной отчёт |
+| `FACT_SHEET_MAX` | `40` | Максимум фактов на лист (предел 80) |
+| `FACT_SHEET_TIMEOUT_S` | `300` | Таймаут вызова листа, с |
+| `GAP_SEARCH_ENABLED` | `true` | Второй проход поиска по пробелам листа (MP-14) |
+| `GAP_SEARCH_MAX_QUERIES` | `3` | Запросов второго прохода на прогон |
+| `OLLAMA_THINK_CALLS` | `subqueries,subtopics` | Виды вызовов с рассуждением; писатель никогда (MP-33) |
+| `OLLAMA_NUM_PREDICT_SUBQUERIES` / `_SUBTOPICS` / `_FACTS` | `1500` / `1500` / `8000` | Предел вывода вызова с рассуждением: рассуждение входит в него |
+| `TEMPERATURE_SUBQUERIES` / `_SUBTOPICS` / `_FACTS` / `_WRITER` | `0.3` / `0.3` / `0.1` / `0.35` | Температура по виду вызова |
+
+Пустой ответ вызова с рассуждением повторяется один раз без рассуждения (`llm_calls[].retry_reason = empty_content`).
+
 ## 6. Модели
 
 Отчёт пишет `gemma4:12b` (писатель без рассуждения, T = 0,35; рассуждение только у видов из `OLLAMA_THINK_CALLS`), быстрые шаги — `qwen3.5:9b`,

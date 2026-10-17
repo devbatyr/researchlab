@@ -99,7 +99,7 @@ flowchart TB
 
 ### Патчи (`scripts/patch_server_utils.py`, применяются при сборке образа)
 
-Группы 1–24 все существуют (пропусков в нумерации нет). Если якорь в апстриме не найден, сборка падает. Повторный запуск ничего не меняет (маркер `# researchlab-patch:<id>`).
+Группы 1–28 все существуют (пропусков в нумерации нет). Если якорь в апстриме не найден, сборка падает. Повторный запуск ничего не меняет (маркер `# researchlab-patch:<id>`).
 
 | # | Файл ядра | Что меняет |
 |---|---|---|
@@ -129,6 +129,10 @@ flowchart TB
 | 22a–c | `researchlab_chunking.py` (`core_ext`), `context/compression.py` | 2.1-б: чанки страницы режутся по предложениям и блокам (мягкий потолок 1000 симв.), таблицы, списки и блоки кода не рвутся; считаются разрезы внутри предложения |
 | 23a–d | `researchlab_raw.py` (`core_ext`), `retrievers/tavily/tavily_search.py`, `scraper/scraper.py` | 2.1-г: `raw_content` Tavily (`TAVILY_RAW_FALLBACK`) — запасной текст страницы, когда скрапер вернул пусто; запись в `context_stats.raw_fallback` |
 | 24 | `utils/llm.py` (+ `researchlab_context.py`) | А1: потолок контекста вызова `construct_subtopics` (`SUBTOPICS_CONTEXT_CHARS`, 40000; 0 — без потолка), целые чанки, слабые типы последними |
+| 25a–e | `actions/report_generation.py`, `researchlab_context.py` (`core_ext`), `skills/researcher.py`, `prompts.py` | MP-31: писатель получает аспекты темы (`headers.aspects`) и пишет таблицу `## Coverage` перед `## Conclusion`; правило покрытия — в промпте подотчётов и в заключении |
+| 26a–e | `researchlab_facts.py` (`core_ext`), `actions/report_generation.py`, `backend/server/server_utils.py` | MP-30: лист фактов (вызов 1 — SMART, `temperature_for("facts")`, `num_predict` листа, JSON); факт остаётся, только если цитата — подстрока источника; блок листа ставится сразу после контекста, инструкции профиля — после него (`_base_len`); детальный отчёт — один лист на основной контекст (`run_main_fact_sheet`), подотчёты получают раздачу `distribute` |
+| 27a–d | `researchlab_gaps.py` (`core_ext`), `researchlab_cache.py` (`core_ext`), `skills/researcher.py`, `actions/report_generation.py` | MP-14 / R-4.3: второй проход поиска по пробелам листа (`no_facts`, `one_fact`, `no_primary`; не больше `GAP_SEARCH_MAX_QUERIES`); primary → open; новые чанки в контекст, перестройка контекста и листа; статистика `gap_search` в трейсе; в replay незаписанный запрос — без сети, `skipped_replay` |
+| 28a–d | `query_processing.py`, `utils/llm.py`, `actions/report_generation.py`, `llm_provider/generic/base.py` (`core_ext`) | MP-33: температуры по виду вызова (`TEMPERATURE_SUBQUERIES` 0,3, `_SUBTOPICS` 0,3, `_FACTS` 0,1, `_WRITER` 0,35); писатель без рассуждения; в трейсе `call_kind`, `think`, `temperature`, `num_predict`, `eval_count` |
 
 ### Модели Ollama
 
