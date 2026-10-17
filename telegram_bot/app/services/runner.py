@@ -24,7 +24,15 @@ from ..domain.profiles import get_profile
 from .artifacts import organize_research_task
 from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
 from .progress import apply_event
-from .quality import add_prompt_truncation_banner, check_report_quality, check_report_truncated, extract_llm_stats
+from .quality import (
+    add_prompt_truncation_banner,
+    add_sources_banner,
+    check_report_quality,
+    check_report_truncated,
+    extract_llm_stats,
+    quality_v2,
+    sources_banner_line,
+)
 
 logger = logging.getLogger("researchlab-runner")
 
@@ -336,6 +344,19 @@ class ResearchRunner:
                     report_md_content = add_prompt_truncation_banner(
                         report_md_content, llm_stats["max_prompt_tokens"], self.settings.ollama_num_ctx
                     )
+
+                # MP-42 / MP-45: stale and weak cited sources, quality gates v2 (no citations in a numbered run = degraded)
+                try:
+                    v2 = quality_v2(report_md_content, context_chunks, source_map, citations.get("cited", []),
+                                    len(grounding_res.uncited_facts), quality_dict.get("context"))  # type: ignore[arg-type]
+                    banner_line = sources_banner_line(v2["stale_sources"], v2["weak_sources"])
+                    report_md_content = add_sources_banner(report_md_content, banner_line)
+                    quality_dict.update(v2)
+                    if source_map and v2["citations_per_1k"] == 0:
+                        quality_dict["degraded_reasons"] = ["no_citations"]
+                        run_status = RunStatus.DEGRADED
+                except Exception as e:
+                    logger.warning(f"Could not compute quality v2: {e}")
 
                 # Prepend YAML frontmatter if not already present (only for validated reports)
                 if report_md_path and os.path.exists(report_md_path):

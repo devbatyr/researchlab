@@ -10,6 +10,7 @@ from ...config import Settings
 from ...domain.profiles import get_profile
 from ...services.delivery import clip, escape_html
 from ...services.health import check_health
+from ...services.quality import history_quality_str
 from ...services.runner import ResearchRunner
 from ...services.store import StoreService
 from ..keyboards import get_profiles_keyboard
@@ -149,7 +150,7 @@ async def cmd_history(message: Message, store: Optional[StoreService] = None):
         lines.append(
             f"{status_icon} <code>{r.run_id}</code> ({date_str})\n"
             f"<i>«{escape_html(short_q)}»</i>\n"
-            f"🎯 {prof} ({tone}){dur_str}{chars_str}{gr_str}\n"
+            f"🎯 {prof} ({tone}){dur_str}{history_quality_str(r.quality)}{chars_str}{gr_str}\n"
         )
 
 

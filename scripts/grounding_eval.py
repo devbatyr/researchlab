@@ -13,6 +13,7 @@ rows), other.
 
   scripts/grounding_eval.py [--before-rev REV] [--json] RUN_DIR [RUN_DIR ...]
   scripts/grounding_eval.py --set base|wave2|e4 ...      # the sets of plans/04 section 4
+  scripts/grounding_eval.py --mp42 --set base|wave2        # MP-42 / MP-45: quality v2 fields and the sources banner line of each run
   scripts/grounding_eval.py --mp40 --before-rev 82132b3 --set base|wave2   # MP-40: after MP-44 -> after MP-40 (cited sources), see evaluate_mp40
 """
 
@@ -161,6 +162,65 @@ def main_mp40(a) -> int:
     return 0
 
 
+def evaluate_mp42(run: Path) -> dict:
+    """The fields runner.py computes after the grounding check (quality v2) for one saved run."""
+    from app.domain.context_analysis import analyze_contexts, quality_context
+    from app.domain.profiles import get_profile
+    from app.domain.source_meta import doc_key, tier as tier_of, version as version_of, version_key
+    from app.services import quality as q
+
+    content = json.loads((run / "trace.json").read_text(encoding="utf-8")).get("content") or {}
+    raw_ctx = content.get("context")
+    ctxs = [raw_ctx] if isinstance(raw_ctx, str) else [c for c in (raw_ctx or []) if isinstance(c, str)]
+    smap = new.parse_source_map(content.get("source_map"))
+    report = new.strip_grounding_annotations((run / "report.md").read_text(encoding="utf-8"))
+    citations = {}
+    if smap:
+        report, _ = new.remove_sources_sections(report)
+        citations = new.analyze_citations(report, smap)
+    res = new.verify_grounding(report, ctxs, smap)
+    pid = (re.search(r"(?m)^profile:\s*\"?(\w+)", (run / "report.md").read_text(encoding="utf-8")) or [None, "systems"])[1]
+    ctx_block = None
+    if ctxs:
+        _, summary = analyze_contexts(ctxs, get_profile(pid), content.get("source_map"))
+        ctx_block = quality_context(summary, content.get("context_stats"))
+    v2 = q.quality_v2(report, ctxs, smap, citations.get("cited", []), len(res.uncited_facts), ctx_block)
+    llm = q.extract_llm_stats({"content": content}, 32768)
+    headers = q.parse_source_headers(ctxs)
+    # what the URLs alone say about the cited sources (traces without header metadata): not a product feature, an aside for the reader of this table
+    from_urls = []
+    newest = {}
+    for n in smap:
+        u = smap[n]
+        v = version_of(u)
+        if v and (doc_key(u) not in newest or version_key(v) > newest[doc_key(u)][0]):
+            newest[doc_key(u)] = (version_key(v), v)
+    for n in citations.get("cited", []):
+        u = smap[n]
+        v = version_of(u)
+        if v and version_key(v) < newest[doc_key(u)][0]:
+            from_urls.append(f"[{n}] {u} {v} (newest {newest[doc_key(u)][1]})")
+    return {"run": run.name.rsplit("_", 1)[-1], "headers": len(headers), "cited": len(citations.get("cited", [])), **v2,
+            "max_prompt_tokens": llm.get("max_prompt_tokens"), "banner": q.sources_banner_line(v2["stale_sources"], v2["weak_sources"]),
+            "degraded": bool(smap) and v2["citations_per_1k"] == 0, "stale_from_urls": from_urls}
+
+
+def main_mp42(a) -> int:
+    runs = []
+    for name in (["base", "wave2"] if a.set == "e4" else [a.set]):
+        for topic, ids in SETS[name].items():
+            runs += [(f"{name}/{topic}", find_run(i)) for i in ids]
+    results = [(label, evaluate_mp42(p)) for label, p in runs]
+    if a.json:
+        print(json.dumps(results, ensure_ascii=False, indent=1))
+        return 0
+    print("| набор/тема | прогон | заголовков с метаданными | citations_per_1k | uncited_facts | primary_share | stale | weak | max_prompt_tokens | строка баннера MP-42 |\n|---|---|---|---|---|---|---|---|---|---|")
+    for label, r in results:
+        ps = "—" if r["primary_share"] is None else f"{r['primary_share']:g}"
+        print(f"| {label} | {r['run']} | {r['headers']} | {r['citations_per_1k']} | {r['uncited_facts']} | {ps} | {r['stale_sources_count']} | {r['weak_sources_count']} | {r['max_prompt_tokens'] or '—'} | {r['banner'].replace('> ⚠️ ', '') or ('—' if r['headers'] else '— (нет заголовков)')} |")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("runs", nargs="*")
@@ -168,9 +228,12 @@ def main() -> int:
     ap.add_argument("--set", choices=["base", "wave2", "e4"])
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--mp40", action="store_true")
+    ap.add_argument("--mp42", action="store_true")
     a = ap.parse_args()
     if a.mp40:
         return main_mp40(a)
+    if a.mp42:
+        return main_mp42(a)
     before = load_before(a.before_rev)
     runs: list[tuple[str, Path]] = [("?", find_run(r) if "/" not in r else Path(r)) for r in a.runs]
     for name in (["base", "wave2"] if a.set == "e4" else [a.set] if a.set else []):

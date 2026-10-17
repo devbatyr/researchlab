@@ -1,6 +1,9 @@
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from ..domain.grounding import _SOURCE_HEAD, extract_citations, remove_sources_sections, strip_grounding_annotations
+from ..domain.source_meta import doc_key, host_of, version_key
+
 
 def check_report_quality(report_content: str, min_chars: int = 500) -> Tuple[bool, Optional[str]]:
     """Validate report length and basic structure."""
@@ -112,3 +115,116 @@ def add_prompt_truncation_banner(report_md: str, max_prompt_tokens: int, num_ctx
         f"tokens of {num_ctx}; Ollama may have silently cut the beginning of it (the system instructions)."
     )
     return f"{line}\n{report_md}" if report_md.startswith("> ⚠️") else f"{line}\n\n{report_md}"
+
+
+# ---- MP-42: stale and weak sources, MP-45: quality gates v2 ---------------------------------------------------------------------
+
+WEAK_TYPES = ("mailing-list", "article")  # proposals and articles that may describe unmerged work (2.1-c, R-2.1.1)
+_HEAD_FIELD = {
+    "tier": re.compile(r"\| Tier: ([^|\n(]*)"),
+    "type": re.compile(r"\| Type: ([a-z-]+)"),
+    "version": re.compile(r"\| Version: ([^|\n(]*?)\s*(\(old\))?\s*(?:\||$)"),
+}
+
+
+def parse_source_headers(context_chunks: List[str]) -> Dict[str, Dict[str, Any]]:
+    """url -> {tier, type, version, old} from the `[n] Source: <url> | Tier: .. | Type: .. | Version: .. (old)` headers of the writer
+    contexts (core 0.3.15+). Empty for a trace whose headers carry no metadata."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for ctx in context_chunks:
+        for m in _SOURCE_HEAD.finditer(ctx):
+            fields = m.group(3) or ""
+            if not fields:
+                continue
+            url = m.group(2).strip()
+            tier = _HEAD_FIELD["tier"].search(fields)
+            typ = _HEAD_FIELD["type"].search(fields)
+            ver = _HEAD_FIELD["version"].search(fields + " |")
+            out.setdefault(url, {
+                "tier": tier.group(1).strip() if tier else None,
+                "type": typ.group(1) if typ else None,
+                "version": ver.group(1).strip() if ver and ver.group(1).strip() else None,
+                "old": bool(ver and ver.group(2)),
+            })
+    return out
+
+
+def source_flags(context_chunks: List[str], source_map: Mapping[int, str], cited: List[int]) -> Dict[str, List[Dict[str, Any]]]:
+    """Cited sources that are older than the newest version of the same document found in the context (or carry the `(old)` marker)
+    and cited proposals / articles. Empty lists when the headers have no metadata (traces before core 0.3.15)."""
+    headers = parse_source_headers(context_chunks)
+    newest: Dict[str, Tuple[tuple, str]] = {}
+    for url, h in headers.items():
+        if h["version"]:
+            k = version_key(h["version"])
+            key = doc_key(url)
+            if key not in newest or k > newest[key][0]:
+                newest[key] = (k, h["version"])
+    stale: List[Dict[str, Any]] = []
+    weak: List[Dict[str, Any]] = []
+    for n in sorted(set(cited)):
+        src = source_map.get(n)
+        hdr = headers.get(src) if src else None
+        if not hdr or not src:
+            continue
+        top = newest.get(doc_key(src))
+        if hdr["version"] and (hdr["old"] or (top and version_key(hdr["version"]) < top[0])):
+            stale.append({"n": n, "url": src, "version": hdr["version"], "newest_version": top[1] if top and top[0] > version_key(hdr["version"]) else None})
+        if hdr["type"] in WEAK_TYPES:
+            weak.append({"n": n, "url": src, "type": hdr["type"]})
+    return {"stale_sources": stale, "weak_sources": weak}
+
+
+def sources_banner_line(stale: List[Mapping[str, Any]], weak: List[Mapping[str, Any]]) -> str:
+    """`Sources older than the newest found: [3] doc.dpdk.org 16.04 (newest 21.02); proposals / articles: [7]`, '' when both are empty."""
+    parts = []
+    if stale:
+        items = ", ".join(
+            f"[{s['n']}] {host_of(s['url'])} {s['version']}" + (f" (newest {s['newest_version']})" if s.get("newest_version") else "")
+            for s in stale
+        )
+        parts.append(f"Sources older than the newest found: {items}")
+    if weak:
+        parts.append("proposals / articles: " + ", ".join(f"[{w['n']}]" for w in weak))
+    return ("> ⚠️ **Warning: weak sources.** " + "; ".join(parts)) if parts else ""
+
+
+def add_sources_banner(report_md: str, line: str) -> str:
+    if not line:
+        return report_md
+    return f"{line}\n{report_md}" if report_md.startswith("> ⚠️") else f"{line}\n\n{report_md}"
+
+
+def citations_per_1k(report_md: str) -> float:
+    """Citation marks `[n]` per 1000 words of the report text (banners, earlier markers and the sources / References section are not counted)."""
+    text, _ = remove_sources_sections(strip_grounding_annotations(report_md))
+    words = len(re.findall(r"\w+", re.sub(r"```.*?(?:```|\Z)", "", text, flags=re.S)))
+    return round(1000 * len(extract_citations(text)) / words, 2) if words else 0.0
+
+
+def quality_v2(report_md: str, context_chunks: List[str], source_map: Mapping[int, str], cited: List[int],
+               uncited_facts: int, context_block: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """MP-45 fields (coverage_pct and facts_count wait for MP-31 / MP-30; max_prompt_tokens comes from extract_llm_stats):
+    citations_per_1k, uncited_facts, primary_share (taken from quality.context, not recomputed), the stale / weak source lists (MP-42) and
+    their counts, judge_unsupported (None until MP-41)."""
+    flags = source_flags(context_chunks, source_map, cited) if source_map else {"stale_sources": [], "weak_sources": []}
+    return {
+        "citations_per_1k": citations_per_1k(report_md),
+        "uncited_facts": uncited_facts,
+        "primary_share": context_block.get("primary_share") if context_block else None,
+        "stale_sources": flags["stale_sources"],
+        "weak_sources": flags["weak_sources"],
+        "stale_sources_count": len(flags["stale_sources"]),
+        "weak_sources_count": len(flags["weak_sources"]),
+        "judge_unsupported": None,
+    }
+
+
+def history_quality_str(quality: Any) -> str:
+    """` | 📎 12.3/1k | 🏛 34% | ⚖️ —`: citations per 1000 words, primary share of the context, unsupported claims of the judge (— if null / absent)."""
+    q = quality if isinstance(quality, Mapping) else {}
+    cit, prim, judge = q.get("citations_per_1k"), q.get("primary_share"), q.get("judge_unsupported")
+    cit_s = f"{cit:g}/1k" if isinstance(cit, (int, float)) and not isinstance(cit, bool) else "—"
+    prim_s = f"{round(100 * prim)}%" if isinstance(prim, (int, float)) and not isinstance(prim, bool) else "—"
+    judge_s = str(judge) if isinstance(judge, int) and not isinstance(judge, bool) else "—"
+    return f" | 📎 {cit_s} | 🏛 {prim_s} | ⚖️ {judge_s}"
