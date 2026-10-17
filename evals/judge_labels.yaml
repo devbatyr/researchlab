@@ -1,0 +1,445 @@
+labels:
+- id: s01
+  run_id: r6pdqqg6
+  topic: E1
+  kind: real
+  group: normal
+  statement: '**Full/Empty Differentiation:** The real usable ring size is `count - 1` [1, 9].'
+  cited:
+  - 1
+  - 9
+  label: supported
+  why: stated in the DPDK rte_ring.h reference
+  quote: ount, which must be a power of two. The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring. The ring is n
+- id: s02
+  run_id: r6pdqqg6
+  topic: E1
+  kind: real
+  group: normal
+  statement: '| **MP_RTS / MC_RTS** | Multi-Producer (RTS) | Multi-Consumer (RTS) | Relaxed Tail Sync: The tail value is updated only by the last thread to finish an operation, rather than every thread
+    [3, 6]. |'
+  cited:
+  - 3
+  - 6
+  label: supported
+  why: RTS mode is described in the ring library guide
+  quote: 'objects to (/from) the ring. ### 6.6.3. MP_RTS/MC_RTS Multi-producer (/multi-consumer) with Relaxed Tail Sync (RTS) mode. The main difference from the original MP/MC algorithm is that tail'
+- id: s03
+  run_id: r6pdqqg6
+  topic: E1
+  kind: real
+  group: normal
+  statement: '**Atomic Load Optimization:** Moving atomic loads outside of loops (e.g., in `__rte_ring_move_prod_head`) can reduce latency by 1% to 5% [8].'
+  cited:
+  - 8
+  label: supported
+  why: the patch description gives 1~5 %
+  quote: 'load is costly and not necessary. This helps a little on the latency,about 1~5%. Test result with the patch(two cores): SP/SC bulk enq/dequeue (size: 8): 5.64'
+- id: s04
+  run_id: aqcubw2c
+  topic: E2
+  kind: real
+  group: normal
+  statement: '**Optimization:** The SQ ring helps avoid copying the SQE structure (64 bytes per request) into the kernel [15].'
+  cited:
+  - 15
+  label: supported
+  why: the answer says it
+  quote: 'and recv zero copy is different topic. SQ ring helps with not copying the SQE structure (64 bytes per request) into the kernel, but I doubt you care. Edit: silly typo, it''s O_DIRECT View ful'
+- id: s05
+  run_id: aqcubw2c
+  topic: E2
+  kind: real
+  group: normal
+  statement: The `user_data` field is used to correlate a completion with a specific submission [18].
+  cited:
+  - 18
+  label: supported
+  why: the article explains user_data
+  quote: for this event */ __u32 flags; }; Here, user_data is custom data that is passed unchanged from submission to completion. That is, from SQEs to CQEs. Thi
+- id: s06
+  run_id: aqcubw2c
+  topic: E2
+  kind: real
+  group: normal
+  statement: '**Memory Mapping:** Shared buffers are established using `io_uring_setup(2)` and `mmap(2)` [2][7].'
+  cited:
+  - 2
+  - 7
+  label: supported
+  why: io_uring(7) programming model
+  quote: "llow for io_uring is outlined below â\x80¢ Set up shared buffers with io_uring_setup(2) and mmap(2), mapping into user space shared buffers for the submission queue (SQ) and the c"
+- id: s07
+  run_id: wpg45g64
+  topic: E3
+  kind: real
+  group: normal
+  statement: '**Current-Term Constraint:** A leader only advances its `commitIndex` for entries from its *current* term that have reached a majority [12].'
+  cited:
+  - 12
+  label: supported
+  why: commit rule of Raft
+  quote: 'mit Index Rule: Current-Term Constraint A leader advances its commitIndex only when an entry from the current term is replicated to a majority. This seems overly conservative — why not commit
+    an older entry once it''s repli'
+- id: s08
+  run_id: 3z7vz3of
+  topic: E3
+  kind: real
+  group: normal
+  statement: By choosing a timeout within a random interval (e.g., 150–300 ms), one server will typically time out first and win the election before others can react [5, 9].
+  cited:
+  - 5
+  - 9
+  label: supported
+  why: 'Raft slides: randomized timeouts'
+  quote: 's: some candidate must eventually win Choose election timeouts randomly in [T, 2T] (e.g. 150-300 ms) One server usually times out and wins election before others time out Works'
+- id: s09
+  run_id: s3qpfyww
+  topic: E4
+  kind: real
+  group: normal
+  statement: For the STM32F401, the SPI1 clock source is PCLK2 (max 84 MHz) [13].
+  cited:
+  - 13
+  label: supported
+  why: clock source of SPI1, not the SCK maximum
+  quote: 'd depending on SPI module. For example: SPI1: clock source is PCLK2, 84MHz (max). For prescaler 2, 4, ..., 256 SPI clock speed can be: 42MHz, 21MHz, 10.5MHz, 5.'
+- id: s10
+  run_id: s3qpfyww
+  topic: E4
+  kind: real
+  group: normal
+  statement: '**Example:** With an APB clock of 48 MHz and a prescaler of 2, the baud rate is 24 Mbit/s [5].'
+  cited:
+  - 5
+  label: supported
+  why: worked example in the ST community article
+  quote: rameter’s settings In our example case, the APB peripheral clock is set at 48MHz and the prescaler (for baud rate) is set at 2. Thus, in our example the SPI baud rate is be calcu
+- id: s11
+  run_id: s3qpfyww
+  topic: E4
+  kind: real
+  group: normal
+  statement: It supports both master and slave modes, allowing the MCU to control peripheral devices or be controlled by another master [9].
+  cited:
+  - 9
+  label: supported
+  why: first paragraph of the source
+  quote: mory chips, and other microcontrollers. It supports master and slave modes, allowing the MCU to either control peripheral devices or be controlled by anot
+- id: s12
+  run_id: vx5z3v7m
+  topic: E6
+  kind: real
+  group: normal
+  statement: '**Block Headers:** Zero or more `XLogRecordBlockHeader` structs [1].'
+  cited:
+  - 1
+  label: supported
+  why: layout comment in the slides
+  quote: data * block data * ... * main data * * There can be zero or more XLogRecordBlockHeaders, and 0 * rmgr-specific data not associated with a block. XLogRec * always start
+- id: s13
+  run_id: wvronenc
+  topic: E6
+  kind: real
+  group: normal
+  statement: '**Checksum (CRC):** Used to detect data corruption [19].'
+  cited:
+  - 19
+  label: supported
+  why: Postgres Professional article
+  quote: mponent responsible for the record. The checksum (CRC) — permits to detect data corruption. The length of the record and link to the preceding record. As for the data, th
+- id: s14
+  run_id: wvronenc
+  topic: E6
+  kind: real
+  group: normal
+  statement: The WAL format underwent a significant redesign in PostgreSQL 9.5 to address issues with the old format, which lacked a common way to record which block a record applied to and was considered
+    "bulky" [1].
+  cited:
+  - 1
+  label: supported
+  why: first slide of the 9.5 format talk
+  quote: 'le: PostgreSQL 9.5 WAL format Content: ▶No common format for recording which block the record applies to. (Except for full-page images). ▶Bulky # Page 12 Code issues ▶lots of boilerpla'
+- id: s15
+  run_id: csersano
+  topic: E5
+  kind: real
+  group: normal
+  statement: Recent kernels support `IORING_FEAT_SINGLE_MMAP`, allowing both the SQ and CQ to reside in a single mapping [10][17].
+  cited:
+  - 10
+  - 17
+  label: supported
+  why: source names the feature
+  quote: CQ ring in a single mapping, that's the IORING_FEAT_SINGLE_MMAP feature. When it's set, map one region big enough for both and point cq_ptr at the same
+- id: s16
+  run_id: csersano
+  topic: E5
+  kind: real
+  group: normal
+  statement: '**Network Zero-Copy (ZC):** Specific opcodes like `IORING_OP_SEND_ZC` and `IORING_OP_SENDMSG_ZC` attempt to avoid intermediate data copies [4].'
+  cited:
+  - 4
+  label: supported
+  why: 'io_uring_enter(2): SEND_ZC'
+  quote: em call. Similar to IORING_OP_SEND, but tries to avoid making intermediate copies of data. Zerocopy execution is not guaranteed and may fall back to copying. The request
+- id: s17
+  run_id: 2ybh6qi5
+  topic: E1
+  kind: real
+  group: normal
+  statement: These are referred to as `prod_head`, `prod_tail`, `cons_head`, and `cons_tail` [4].
+  cited:
+  - 4
+  label: supported
+  why: ring library guide
+  quote: the following sections refer to them as prod_head, prod_tail, cons_head and cons_tail. Each figure represents a simplified state of the ring, which is a circular buf
+- id: s18
+  run_id: vx5z3v7m
+  topic: E6
+  kind: real
+  group: normal
+  statement: In PostgreSQL 9.5, the WAL record format was redesigned to address issues with boilerplate code and complex bookkeeping for full-page writes [1].
+  cited:
+  - 1
+  label: supported
+  why: FOSDEM 2015 slides, issues of the old format
+  quote: 'images). ▶Bulky # Page 12 Code issues ▶lots of boilerplate code in WAL generation / replay ▶Complex record types needed careful bookkeeping of which parts of the'
+- id: e01
+  run_id: h7az3u6r
+  topic: E1
+  kind: real
+  group: normal
+  statement: '| **Water Mark** | Configurable threshold to notify producer/backpressure [3] |'
+  cited:
+  - 3
+  label: proposal_or_outdated
+  why: DPDK 16.04 guide describes water marking (removed in 17.05); the report presents it as current
+  quote: e() returns NULL if this is attempted). 4.3.2. Water Marking The ring can have a high water mark (threshold). Once an enqueue operation reaches the high water mark, the produce
+- id: e02
+  run_id: vr2ohnob
+  topic: E5
+  kind: real
+  group: normal
+  statement: The application registers a completion context using `IORING_REGISTER_TX_CTX`, which includes a tag [8].
+  cited:
+  - 8
+  label: proposal_or_outdated
+  why: 'LWN 879724 describes the 2021 RFC patch set, never merged; golden: IORING_REGISTER_TX_CTX'
+  quote: 'least one completion context, using the IORING_REGISTER_TX_CTX registration operation. The context itself is a simple structure: struct io_uring_tx_ctx_register { __'
+- id: e03
+  run_id: f5psrnvy
+  topic: E5
+  kind: real
+  group: normal
+  statement: '**Flushing Generations:** The application controls the progression of these generations by setting the `IORING_SENDZC_FLUSH` flag in the `ioprio` field of a submission queue entry (SQE) [5].'
+  cited:
+  - 5
+  label: proposal_or_outdated
+  why: same RFC (LWN 879724); the flag does not exist in the kernel
+  quote: on to a new generation; that is done by setting the IORING_SENDZC_FLUSH flag in a zero-copy write request. The flag itself lives in the ioprio field of the submission queue entry. The p
+- id: e04
+  run_id: pkt5h43y
+  topic: E5
+  kind: real
+  group: normal
+  statement: '`flags`: A 32-bit unsigned integer (`__u32`) containing status flags, such as `IOCQE_FLAG_CACHEHIT`, which indicates if a request was satisfied without performing actual I/O [2].'
+  cited:
+  - 2
+  label: proposal_or_outdated
+  why: 'LWN 776703 (2019 draft): ''an option that may yet have to be reconsidered''; the flag never existed'
+  quote: operation. The flags field will contain IOCQE_FLAG_CACHEHIT if the request could be satisfied without needing to perform I/O — an option that may yet have to be reconsidered
+- id: e05
+  run_id: aqcubw2c
+  topic: E2
+  kind: real
+  group: normal
+  statement: '| **COOP_TASKRUN** | Default behavior; interrupts user task on completion [1][5] | Ensures timely completion processing but may reduce batching efficiency [1] |'
+  cited:
+  - 1
+  - 5
+  label: contradicted
+  why: 'io_uring_setup(2): interrupting is the default, COOP_TASKRUN avoids it'
+  quote: e since 5.18. IORING_SETUP_COOP_TASKRUN By default, io_uring will interrupt a task running in userspace when a completion event comes in. This is to ensure that completions run in a t
+- id: e06
+  run_id: 6njfapaw
+  topic: E2
+  kind: real
+  group: normal
+  statement: '**Fixed Buffers:** Using `IOSQE_FIXED_BUF` allows the kernel to use a pre-registered buffer, which is particularly beneficial for high-frequency small-batch workloads [7].'
+  cited:
+  - 7
+  label: not_supported
+  why: the cited man page lists no such flag (the flag does not exist)
+- id: e07
+  run_id: csersano
+  topic: E5
+  kind: real
+  group: normal
+  statement: While standard `io_uring_prep_send_zc` handles single buffers, the `IORING_OP_SENDMSG_ZC` opcode (merged for kernel 6.15) allows for zero-copy semantics with `sendmsg` style vectored I/O [47].
+  cited:
+  - 47
+  label: not_supported
+  why: the cited GitHub issue does not give a kernel version; SENDMSG_ZC arrived in 6.1
+- id: e08
+  run_id: vx5z3v7m
+  topic: E6
+  kind: real
+  group: normal
+  statement: '`BKPBLOCK_HAS_IMAGE` (0x10): Indicates the block data is an `XLogRecord` [1].'
+  cited:
+  - 1
+  label: not_supported
+  why: the slide text is clipped at 'block data is an XLo'; HAS_IMAGE means the block has a full-page image
+  quote: 'PostgreSQL 9.5) Per block ﬂags: #define BKPBLOCK_HAS_IMAGE 0x10 /* block data is an XLo #define BKPBLOCK_HAS_DATA 0x20 #define BKPBLOCK_WILL_INIT 0x40 /* redo will re-'
+- id: e09
+  run_id: 7hs652vk
+  topic: E6
+  kind: real
+  group: normal
+  statement: '**Internal Mapping:** In some contexts, the LSN is interpreted as a combination of a timeline ID and a sequence number [17].'
+  cited:
+  - 17
+  label: not_supported
+  why: the source describes the WAL file name, not the LSN; LSN is a 64-bit position
+- id: e10
+  run_id: mrkdauzm
+  topic: E6
+  kind: real
+  group: normal
+  statement: '| `wal_segsize` | 16 MB | Default size of each WAL segment file [7][19] |'
+  cited:
+  - 7
+  - 19
+  label: not_supported
+  why: the source names the initdb option --wal-segsize; there is no parameter wal_segsize
+  quote: the size can be changed by altering the --wal-segsize initdb option). Each segment is divided into pages, normally 8 kB each (this size can be chan
+- id: e11
+  run_id: wpg45g64
+  topic: E3
+  kind: real
+  group: normal
+  statement: A server grants a vote only if the candidate's term is greater than its own [20].
+  cited:
+  - 20
+  label: not_supported
+  why: the Rust code only steps down on a higher term; the vote rule is >= current term
+- id: e12
+  run_id: 6rqlite6
+  topic: E4
+  kind: real
+  group: normal
+  statement: '**BIDIMODE (Bidirectional Mode):** Configures the SPI for 2-line unidirectional mode [7].'
+  cited:
+  - 7
+  label: contradicted
+  why: the forum code clears BIDIMODE to get 2-line unidirectional mode
+  quote: /enable the clocks for the peripheral //turn on 2-line unidirectional mode hspi->Instance->CR1 &= ~SPI_CR1_BIDIMODE; //turn off CRC hspi->Instance->CR1 &= ~SPI_CR1_CRCEN; //8-bit frame format hsp
+- id: e13
+  run_id: s3qpfyww
+  topic: E4
+  kind: real
+  group: normal
+  statement: '**Clock Speed Limits:** For the STM32F401, the maximum SPI1 clock speed is 84 MHz [13].'
+  cited:
+  - 13
+  label: contradicted
+  why: 'the source: PCLK2 is 84 MHz, the SPI clock at prescaler 2 is 42 MHz'
+  quote: 'd depending on SPI module. For example: SPI1: clock source is PCLK2, 84MHz (max). For prescaler 2, 4, ..., 256 SPI clock speed can be: 42MHz, 21MHz, 10.5MHz, 5.25MHz, 2.625MHz, 1.3125MHz, 0.65625MHz
+    and 0.328125MHz respe'
+- id: e14
+  run_id: 6rqlite6
+  topic: E4
+  kind: real
+  group: normal
+  statement: '**Mode 3:** CPOL = 1, CPHA = 1. SCLK idles high, data is clocked in on the falling edge [15].'
+  cited:
+  - 15
+  label: not_supported
+  why: the cited TI video notes show Mode 1 timing only; nothing about Mode 3 (CPOL=1, CPHA=1) and a falling edge
+- id: e15
+  run_id: 7hs652vk
+  topic: E6
+  kind: real
+  group: normal
+  statement: '**Skip Threshold:** `wal_skip_threshold` can be used to speed up normal operation by skipping certain flushes, though it risks data corruption [5].'
+  cited:
+  - 5
+  label: not_supported
+  why: the cited chunk lists wal_skip_threshold without its description; the 'speeds normal operation / data corruption' text belongs to fsync
+- id: e16
+  run_id: 7hs652vk
+  topic: E6
+  kind: real
+  group: normal
+  statement: '| `min_wal_size` | Off | Used to test extra WAL-logging for hint bit updates [5] |'
+  cited:
+  - 5
+  label: not_supported
+  why: the hint-bit text is that of wal_log_hints; min_wal_size is the minimum WAL size kept
+- id: h01
+  run_id: s3qpfyww
+  topic: E4
+  kind: synthetic
+  group: normal
+  statement: The RXONLY bit, which selects receive-only mode, is located in the CR2 register [4].
+  cited:
+  - 4
+  label: contradicted
+  why: 'H2 error ''RXONLY in CR2'' on a real E4 source: the source shows RXONLY in CR1'
+  quote: '&=~SPI_CR1_CPHA; /*Enable full duplex*/ SPI1->CR1 &=~SPI_CR1_RXONLY; /*Set MSB first*/ SPI1->CR1 &= ~SPI_CR1_LSBFIRST; /*Set mode to MASTER*/ SPI1-'
+- id: h02
+  run_id: s3qpfyww
+  topic: E4
+  kind: synthetic
+  group: normal
+  statement: Setting SSOE in the SPI_CR1 register makes the SS pin an output [17].
+  cited:
+  - 17
+  label: contradicted
+  why: 'H2 error ''SSOE in CR1'': the source sets SSOE in SPI_CR2'
+  quote: be enabled and set as output by setting SSOE in SPI_CR2. Finally, the SPI peripheral can be enabled by setting SPE (SPI Peripheral Enab
+- id: h03
+  run_id: s3qpfyww
+  topic: E4
+  kind: synthetic
+  group: normal
+  statement: The SPI clock divider is 2^BR, so BR = 011 gives fPCLK/8 [10].
+  cited:
+  - 10
+  label: contradicted
+  why: 'H2 error ''2^BR'': the source says BR[2:0] = 011 is fPCLK/16'
+  quote: '// Master Mode SPI1->CR1 |= (3<<3); // BR[2:0] = 011: fPCLK/16, PCLK2 = 80MHz, SPI clk = 5MHz SPI1->CR1 &= ~(1<<7); // LSBFIRST = 0, MSB first'
+- id: h04
+  run_id: kgftsm7s
+  topic: E4
+  kind: real
+  group: normal
+  statement: Based on the `STM32FX_SPI_CR1_BR_MAX` definition, the divisor range is typically 2 to 16 ([Codebrowser, 2017]).
+  cited_urls:
+  - https://codebrowser.dev/linux/linux/drivers/spi/spi-stm32.c.html
+  label: contradicted
+  why: 'real wave-0 line: BR is 3 bits (BR_MAX = GENMASK(5,3)>>3), divisors 2..256, not 2..16'
+  quote: 'ine STM32FX_SPI_CR1_BR_MIN 0 52 #define STM32FX_SPI_CR1_BR_MAX (GENMASK(5, 3) >> 3) 53 54'
+- id: h05
+  run_id: kgftsm7s
+  topic: E4
+  kind: real
+  group: normal
+  statement: '**RXONLY** Receive Only: If set, the peripheral operates in half-duplex mode ([ControllersTech, 2026]).'
+  cited_urls:
+  - https://controllerstech.com/spi-using-registers-in-stm32
+  label: not_supported
+  why: 'real wave-0 line: the source says RXONLY = 0 is full-duplex; it does not call RXONLY half-duplex'
+  quote: 'ull-Duplex Master Mode | Content: ); // RXONLY = 0, full-duplex SPI1 -> CR1 &= ~( 1 << 11 ); // DFF=0, 8 bit data SPI1 -> CR2 = 0 ; } First of'
+- id: w01
+  run_id: kyrpxzv2
+  topic: E5
+  kind: real
+  group: source_wrong
+  statement: With `IORING_SETUP_CQ_NODROP`, overflowed CQEs are buffered internally and drained when space becomes available [15].
+  cited:
+  - 15
+  label: supported
+  why: 'faithful to a source that is itself wrong (the flag does not exist): the judge cannot know; kept apart from the metrics'
+  quote: ->overflow (the "CQ overflow" counter). With IORING_SETUP_CQ_NODROP (implied by IORING_FEAT_NODROP on supported kernels), overflowed CQEs are buffered internally and drained when

@@ -1,0 +1,1095 @@
+{
+ "model": "gemma4:12b",
+ "think": false,
+ "runs": {
+  "r6pdqqg6": {
+   "claims": 37,
+   "seconds": 91.6,
+   "calls": 24,
+   "timeout": false,
+   "verdicts": {
+    "supported": 33,
+    "not_supported": 2,
+    "proposal_or_outdated": 2
+   },
+   "rows": [
+    {
+     "id": 1,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The DPDK `rte_ring` is a high-performance, fixed-size, lockless FIFO queue implemented as a table of pointers [1, 9].",
+     "verdict": "supported",
+     "reason": "The source describes it as a fixed-size, lockless FIFO queue implemented as a table of pointers.",
+     "quote": "The Ring Manager is a fixed-size queue, implemented as a table of pointers. ... FIFO (First In First Out) ... Lockless implementation."
+    },
+    {
+     "id": 2,
+     "cited": [
+      1,
+      2,
+      3
+     ],
+     "claim": "It is designed for high-concurrency environments, supporting various producer and consumer synchronization modes including Single-Producer/Single-Consumer (SP/SC), Multi-Producer/Multi-Consumer (MP/MC), and Relaxed Tail Sync (RTS) or Head-Tail Sync (HTS) modes [1, 2, 3].",
+     "verdict": "supported",
+     "reason": "The sources describe various sync modes including SP/SC, MP/MC, RTS, and HTS.",
+     "quote": "Multi- or single-consumer dequeue. Multi- or single-producer enqueue. Ability to select different sync modes for producer/consumer."
+    },
+    {
+     "id": 3,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The architecture utilizes atomic operations on head and tail indices to manage concurrent access without traditional locks [1, 9].",
+     "verdict": "supported",
+     "reason": "The source states head and tail pointers are modified atomically for concurrent access.",
+     "quote": "Head and tail pointers are modified atomically, allowing concurrent access to it."
+    },
+    {
+     "id": 4,
+     "cited": [
+      4,
+      6,
+      15,
+      17
+     ],
+     "claim": "Key architectural features include cache-line alignment to prevent false sharing, use of power-of-two sizing for efficient masking, and specific memory barrier placements to ensure data consistency across different CPU architectures [4, 6, 15, 17].",
+     "verdict": "supported",
+     "reason": "Sources describe cache-line alignment, power-of-two masking, and memory barrier placements.",
+     "quote": "char pad0 | __rte_cache_aligned\n\n... \n\nuint32_t | mask\n\n... \n\nSynchronize the load-acquires of prod.tail and cons.tail with store-releases of update_tail"
+    },
+    {
+     "id": 5,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The ring is composed of a structure containing metadata and a contiguous table of pointers (the \"objects table\") [1, 9].",
+     "verdict": "supported",
+     "reason": "The source describes the ring structure followed by the objects table.",
+     "quote": "The pointer to the ring structure followed by the objects table."
+    },
+    {
+     "id": 6,
+     "cited": [
+      4
+     ],
+     "claim": "These indices are not bounded by the ring size; instead, they are 32-bit values (0 to $2^{32}$) [4].",
+     "verdict": "supported",
+     "reason": "The text states indices are between 0 and 2^32 and not between 0 and size(ring).",
+     "quote": "The particularity of these index is that they are not between 0 and size(ring). These indexes are between 0 and 2^32"
+    },
+    {
+     "id": 7,
+     "cited": [
+      1,
+      4,
+      9
+     ],
+     "claim": "This is only possible because the ring size (`count`) must be a power of two [1, 4, 9].",
+     "verdict": "supported",
+     "reason": "The sources state that the ring size count must be a power of two.",
+     "quote": "The ring size is set to count, which must be a power of two."
+    },
+    {
+     "id": 8,
+     "cited": [
+      4,
+      9
+     ],
+     "claim": "The mask is calculated as `count - 1` [4, 9].",
+     "verdict": "not_supported",
+     "reason": "Source 4 lists 'mask' as a field but does not provide its calculation formula.",
+     "quote": ""
+    },
+    {
+     "id": 9,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "**Full/Empty Differentiation:** The real usable ring size is `count - 1` [1, 9].",
+     "verdict": "supported",
+     "reason": "The source explicitly states the usable ring size is count-1.",
+     "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring."
+    },
+    {
+     "id": 10,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "This design choice allows the system to distinguish between a completely full ring and a completely empty ring by comparing head and tail values [1, 9].",
+     "verdict": "supported",
+     "reason": "The source explains the reason for count-1 is to differentiate full from empty.",
+     "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring."
+    },
+    {
+     "id": 11,
+     "cited": [
+      1,
+      2,
+      3
+     ],
+     "claim": "The `rte_ring` supports several modes of operation, which define how producers and consumers interact with the shared indices [1, 2, 3]:",
+     "verdict": "supported",
+     "reason": "The sources list specific flags and modes for producer and consumer behaviors.",
+     "quote": "One of mutually exclusive flags that define producer behavior... One of mutually exclusive flags that define consumer behavior"
+    },
+    {
+     "id": 12,
+     "cited": [
+      1,
+      3
+     ],
+     "claim": "| **SP/SC** | Single-Producer | Single-Consumer | Only one thread enqueues and one thread dequeues [1, 3]. |",
+     "verdict": "supported",
+     "reason": "Source 3 describes SP/SC as only one thread allowed to enqueue/dequeue at a time.",
+     "quote": "Single-producer (/single-consumer) mode. In this mode only one thread at a time is allowed to enqueue (/dequeue) objects to (/from) the ring."
+    },
+    {
+     "id": 13,
+     "cited": [
+      1,
+      3
+     ],
+     "claim": "| **MP/MC** | Multi-Producer | Multi-Consumer | Multiple threads can enqueue and dequeue concurrently [1, 3]. This is the default mode [3]. |",
+     "verdict": "supported",
+     "reason": "Source 3 confirms MP/MC is the default and allows multiple threads to enqueue/dequeue.",
+     "quote": "Multi-producer (/multi-consumer) mode. This is a default enqueue (/dequeue) mode for the ring. In this mode multiple threads can enqueue (/dequeue) objects to (/from) the ring."
+    },
+    {
+     "id": 14,
+     "cited": [
+      3,
+      6
+     ],
+     "claim": "| **MP_RTS / MC_RTS** | Multi-Producer (RTS) | Multi-Consumer (RTS) | Relaxed Tail Sync: The tail value is updated only by the last thread to finish an operation, rather than every thread [3, 6]. |",
+     "verdict": "supported",
+     "reason": "The source describes MP_RTS/MC_RTS as having tail value increased only by the last thread.",
+     "quote": "The main difference from the original MP/MC algorithm is that tail value is increased not by every thread that finished enqueue/dequeue, but only by the last one."
+    },
+    {
+     "id": 15,
+     "cited": [
+      1,
+      2
+     ],
+     "claim": "| **MP_HTS / MC_HTS** | Multi-Producer (HTS) | Multi-Consumer (HTS) | Head-Tail Sync mode [1, 2]. |",
+     "verdict": "supported",
+     "reason": "Source 1 defines the flags and Source 2 describes the HTS mode.",
+     "quote": "RING_F_MP_HTS_ENQ: If this flag is set, the default behavior when using rte_ring_enqueue() or rte_ring_enqueue_bulk() is \"multi-producer HTS mode\"."
+    },
+    {
+     "id": 16,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The implementation achieves lock-free behavior by modifying head and tail pointers atomically [1, 9].",
+     "verdict": "supported",
+     "reason": "The source confirms lockless implementation via atomic modifications of head and tail pointers.",
+     "quote": "Head and tail pointers are modified atomically, allowing concurrent access to it. ... Lockless implementation."
+    },
+    {
+     "id": 17,
+     "cited": [
+      8,
+      16
+     ],
+     "claim": "In multi-producer scenarios, this involves an atomic compare-and-swap (CAS) to ensure only one thread claims a specific slot [8, 16].",
+     "verdict": "supported",
+     "reason": "Source 8 shows a compare_exchange_n and Source 16 shows a compare_exchange_weak for multi-producer operations.",
+     "quote": "success = __atomic_compare_exchange_n(&r->prod.head, old_head, *new_head, 0, __ATOMIC_ACQUIRE"
+    },
+    {
+     "id": 18,
+     "cited": [
+      1,
+      8
+     ],
+     "claim": "In multi-consumer scenarios, this is also handled via atomic operations to prevent multiple consumers from retrieving the same object [1, 8].",
+     "verdict": "supported",
+     "reason": "The ring uses atomic head and tail pointer modifications for concurrent access.",
+     "quote": "Head and tail pointers are modified atomically, allowing concurrent access to it."
+    },
+    {
+     "id": 19,
+     "cited": [
+      16
+     ],
+     "claim": "Lock-Free:** While the structure is lock-free, specific implementations (like those described in community literature) may use spin-locks or atomic fences to ensure FIFO ordering in multi-producer scenarios [16].",
+     "verdict": "supported",
+     "reason": "The code uses a spinlock and atomic fences to ensure FIFO ordering.",
+     "quote": "while (writer.second.load(std::memory_order_acquire) != head) {\nspinlock.wait();\n}"
+    },
+    {
+     "id": 20,
+     "cited": [
+      17,
+      19
+     ],
+     "claim": "Memory barriers are critical to ensuring that the data within the objects table is visible to other cores before the index updates are observed [17, 19].",
+     "verdict": "supported",
+     "reason": "Source 17 states the barrier ensures data is guaranteed to be correctly updated.",
+     "quote": "It needs to be called before accessing indexed data to ensure that the data itself is guaranteed to be correctly updated."
+    },
+    {
+     "id": 21,
+     "cited": [
+      6,
+      14
+     ],
+     "claim": "**Store-Release / Load-Acquire:** The ring uses \"release\" semantics for writes to the tail/head and \"acquire\" semantics for reads [6, 14].",
+     "verdict": "supported",
+     "reason": "Source 6 describes using store-release for tail updates and source 14 describes release/acquire semantics.",
+     "quote": "__atomic_store_n(&ht->tail, new_val, __ATOMIC_RELEASE);"
+    },
+    {
+     "id": 22,
+     "cited": [
+      14,
+      19
+     ],
+     "claim": "A store-release ensures that all preceding memory writes (the actual data in the object table) are visible before the index update is committed [14, 19].",
+     "verdict": "supported",
+     "reason": "The text states RELEASE ensures producer's writes are visible once the consumer ACQUIREs the tail pointer.",
+     "quote": "Indeed the RELEASE ensures that the producer’s writes will be visible by the consumer once she ACQUIRE the updated producer’s tail pointer"
+    },
+    {
+     "id": 23,
+     "cited": [
+      5,
+      12
+     ],
+     "claim": "A load-acquire ensures that subsequent reads do not start until the index update is fully observed [5, 12].",
+     "verdict": "not_supported",
+     "reason": "The sources do not mention an 'index update' in relation to load-acquire.",
+     "quote": ""
+    },
+    {
+     "id": 24,
+     "cited": [
+      17
+     ],
+     "claim": "This ensures that the data itself is guaranteed to be correctly updated before the CPU attempts to read it [17].",
+     "verdict": "supported",
+     "reason": "The patch aims to ensure data is correctly updated before accessing indexed data.",
+     "quote": "It needs to be called before accessing indexed data to ensure that the data itself is guaranteed to be correctly updated."
+    },
+    {
+     "id": 25,
+     "cited": [
+      5,
+      20
+     ],
+     "claim": "**Architecture Specifics:** On x86 CPUs, memory operations on a single core usually happen in program order, but since these CPUs buffer stores, barriers are still required to ensure sequential consistency across cores [5, 20].",
+     "verdict": "supported",
+     "reason": "Source 5 confirms x86 memory operations occur in program order but buffer stores.",
+     "quote": "On x86 CPUs... memory operations on a single CPU core happen in program order. However, these CPUs do buffer stores, so they’re not sequentially consistent unless you use fence instructions"
+    },
+    {
+     "id": 26,
+     "cited": [
+      8
+     ],
+     "claim": "**Atomic Load Optimization:** Moving atomic loads outside of loops (e.g., in `__rte_ring_move_prod_head`) can reduce latency by 1% to 5% [8].",
+     "verdict": "proposal_or_outdated",
+     "reason": "The source is a mailing-list patch, not the current merged API.",
+     "quote": "[dpdk-stable] [PATCH v3 2/2] ring: move the atomic load of head\tabove the loop"
+    },
+    {
+     "id": 27,
+     "cited": [
+      6
+     ],
+     "claim": "**C11 Memory Model:** The use of `__atomic_load_n` with `__ATOMIC_RELAXED` and `__atomic_store_n` with `__ATOMIC_RELEASE` provides a mechanism to synchronize the tail, ensuring that all ring updates are seen by observers as soon as they see the updated tail [6].",
+     "verdict": "proposal_or_outdated",
+     "reason": "The source is a mailing-list patch, not the merged API.",
+     "quote": "Type: mailing-list"
+    },
+    {
+     "id": 28,
+     "cited": [
+      15
+     ],
+     "claim": "**Memory Alignment:** The `rte_ring` structure uses padding fields (`pad0`, `pad1`, `pad2`) to ensure that the producer and consumer status structures are on different cache lines [15].",
+     "verdict": "supported",
+     "reason": "The patch adds padding fields to provide empty cache lines between producer and consumer data.",
+     "quote": "This patch removes the extra alignment constraint and adds the empty cache lines using padding fields in the structure."
+    },
+    {
+     "id": 29,
+     "cited": [
+      16
+     ],
+     "claim": "This prevents \"false sharing,\" where multiple cores contend for the same cache line, degrading performance [16].",
+     "verdict": "supported",
+     "reason": "The text states alignas(CACHE_LINE_SIZE) is used to prevent false sharing.",
+     "quote": "alignas(CACHE_LINE_SIZE) used here is to prevent false sharing to happen."
+    },
+    {
+     "id": 30,
+     "cited": [
+      1
+     ],
+     "claim": "**Non-Preemptibility:** The ring implementation is not preemptible [1].",
+     "verdict": "supported",
+     "reason": "The source explicitly states the ring implementation is not preemptible.",
+     "quote": "Note: the ring implementation is not preemptible."
+    },
+    {
+     "id": 31,
+     "cited": [
+      1
+     ],
+     "claim": "**Memory Sharing:** The memory provided by the caller for the ring may not be shareable among different DPDK processes [1].",
+     "verdict": "supported",
+     "reason": "The source states memory may not be shareable among dpdk processes.",
+     "quote": "Indeed, the memory given by the caller may not be shareable among dpdk processes."
+    },
+    {
+     "id": 32,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "| `count` | Must be a power of two [1, 9] |",
+     "verdict": "supported",
+     "reason": "The source states count must be a power of two.",
+     "quote": "count | The number of elements in the ring (must be a power of 2, unless RING_F_EXACT_SZ is set in flags)."
+    },
+    {
+     "id": 33,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "| `count` (Usable) | `count - 1` [1, 9] |",
+     "verdict": "supported",
+     "reason": "The source confirms the usable size is count-1.",
+     "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring."
+    },
+    {
+     "id": 34,
+     "cited": [
+      3
+     ],
+     "claim": "| `name` | Unique identifier [3] |",
+     "verdict": "supported",
+     "reason": "A ring is identified by a unique name and duplicates are not allowed.",
+     "quote": "A ring is identified by a unique name. It is not possible to create two rings with the same name"
+    },
+    {
+     "id": 35,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "| `flags` | OR of `RING_F_SP_ENQ`, `RING_F_MP_RTS_ENQ`, `RING_F_MP_HTS_ENQ`, `RING_F_SC_DEQ`, `RING_F_MC_RTS_DEQ`, `RING_F_MC_HTS_DEQ` [1, 9] |",
+     "verdict": "supported",
+     "reason": "The source lists these specific flags as an OR.",
+     "quote": "flags | An OR of the following: ... RING_F_SP_ENQ ... RING_F_MP_RTS_ENQ ... RING_F_MP_HTS_ENQ ... RING_F_SC_DEQ ... RING_F_MC_RTS_DEQ ... RING_F_MC_HTS_DEQ"
+    },
+    {
+     "id": 36,
+     "cited": [
+      9
+     ],
+     "claim": "| `rte_ring_get_memsize()` | Returns sum of structure size and object table size, aligned to cache line [9] |",
+     "verdict": "supported",
+     "reason": "The function returns the sum of the structure and object table sizes, aligned to a cache line.",
+     "quote": "This value is the sum of the size of the structure rte_ring and the size of the memory needed by the objects pointers. The value is aligned to a cache line size."
+    },
+    {
+     "id": 37,
+     "cited": [
+      15
+     ],
+     "claim": "| `prod` / `cons` alignment | Cache-line aligned [15] |",
+     "verdict": "supported",
+     "reason": "The code shows the producer and consumer fields are updated to use __rte_cache_aligned.",
+     "quote": "+ struct rte_ring_headtail prod __rte_cache_aligned; ... + struct rte_ring_headtail cons __rte_cache_aligned;"
+    }
+   ]
+  },
+  "6rqlite6": {
+   "claims": 61,
+   "seconds": 127.9,
+   "calls": 27,
+   "timeout": false,
+   "verdicts": {
+    "supported": 55,
+    "not_supported": 6
+   },
+   "rows": [
+    {
+     "id": 1,
+     "cited": [
+      10
+     ],
+     "claim": "The STM32 SPI peripheral is a high-speed, full-duplex serial communication interface used to exchange data with external devices such as sensors, memory chips, and displays [10].",
+     "verdict": "supported",
+     "reason": "The source describes it as a high-speed, full-duplex interface for these devices.",
+     "quote": "The SPI (Serial Peripheral Interface) peripheral in STM32 microcontrollers is a high-speed, full-duplex communication interface designed for efficient data exchange between the MCU and external devices such as sensors, displays, memory chips"
+    },
+    {
+     "id": 2,
+     "cited": [
+      1,
+      4,
+      11
+     ],
+     "claim": "It supports both Master and Slave modes and can be configured for various clock polarities (CPOL), clock phases (CPHA), and data frame formats [1, 4, 11].",
+     "verdict": "supported",
+     "reason": "Sources describe Master mode, CPOL, CPHA, and LSBFIRST/DFF settings.",
+     "quote": "MSTR: master mdoe... CPOL and CPHA to 0... LSBFIRST bit in the SPI_CR1 register."
+    },
+    {
+     "id": 3,
+     "cited": [
+      1,
+      4,
+      6
+     ],
+     "claim": "Key features include software slave management (SSM), internal slave select (SSI), and the ability to use DMA for data transmission and reception [1, 4, 6].",
+     "verdict": "supported",
+     "reason": "Source 4 describes using DMA for SPI transmission.",
+     "quote": "In this guide, we shall introduce DMA to send number of byte without blocking the operation of the CPU."
+    },
+    {
+     "id": 4,
+     "cited": [
+      5,
+      12,
+      13
+     ],
+     "claim": "The baud rate is determined by the peripheral clock (PCLK) and a configurable prescaler [5, 12, 13].",
+     "verdict": "supported",
+     "reason": "All sources confirm baud rate depends on peripheral clock and a prescaler.",
+     "quote": "the STM32’s SPI baud rate is based on the following two factors: APB peripheral clock, prescaler (for baud rate)"
+    },
+    {
+     "id": 5,
+     "cited": [
+      3,
+      11
+     ],
+     "claim": "The SPI peripheral is controlled through a series of registers, primarily the Control Register 1 (CR1), Control Register 2 (CR2), and the Status Register (SR) [3, 11].",
+     "verdict": "supported",
+     "reason": "Sources 3 and 11 identify CR1, CR2, and SR as key registers for SPI.",
+     "quote": "The first register of the SPI port registers is the CR1 register... The second register is the CR2 register... The third register is the SR register"
+    },
+    {
+     "id": 6,
+     "cited": [
+      3,
+      11
+     ],
+     "claim": "The CR1 register is used to configure the primary operational parameters of the SPI [3, 11].",
+     "verdict": "supported",
+     "reason": "Source 11 shows CR1 being used to set CPOL, CPHA, Master Mode, and BR.",
+     "quote": "SPI1->CR1 |= (1<<0)|(1<<1); // CPOL=1, CPHA=1\nSPI1->CR1 |= (1<<2); // Master Mode\nSPI1->CR1 |= (3<<3); // BR[2:0] = 011"
+    },
+    {
+     "id": 7,
+     "cited": [
+      1,
+      4,
+      6,
+      11
+     ],
+     "claim": "**MSTR (Master Mode):** Sets the peripheral to act as the master [1, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "MSTR bit is used to set the master mode in multiple sources.",
+     "quote": "SPI2->CR1 |= SPI_CR1_SSM | SPI_CR1_SSI | SPI_CR1_MSTR;"
+    },
+    {
+     "id": 8,
+     "cited": [
+      1,
+      6,
+      7,
+      11
+     ],
+     "claim": "**SPE (SPI Enable):** Enables the SPI peripheral [1, 6, 7, 11].",
+     "verdict": "supported",
+     "reason": "Source 1 explicitly states SPE is the enable bit for SPI.",
+     "quote": "// SPE: enable SPI"
+    },
+    {
+     "id": 9,
+     "cited": [
+      1,
+      4,
+      6,
+      11
+     ],
+     "claim": "**SSM (Software Slave Management):** When set, the NSS (Slave Select) signal is managed by software [1, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "SSM bit is used for software slave management in multiple sources.",
+     "quote": "// SSM: software slave management (no NSS)"
+    },
+    {
+     "id": 10,
+     "cited": [
+      1,
+      4,
+      6,
+      11
+     ],
+     "claim": "**SSI (Internal Slave Select):** Used in conjunction with SSM; it is set to 1 to indicate the internal slave select is active [1, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "SSI bit is used for internal slave select in multiple sources.",
+     "quote": "// SSI: internal slave select"
+    },
+    {
+     "id": 11,
+     "cited": [
+      1,
+      5,
+      12,
+      13
+     ],
+     "claim": "**BR (Baud Rate Prescaler):** Determines the SPI clock frequency based on the peripheral clock [1, 5, 12, 13].",
+     "verdict": "supported",
+     "reason": "Sources confirm the baud rate is determined by the prescaler and peripheral clock.",
+     "quote": "the STM32’s SPI baud rate is based on the following two factors: APB peripheral clock prescaler (for baud rate)"
+    },
+    {
+     "id": 12,
+     "cited": [
+      4,
+      11,
+      13
+     ],
+     "claim": "**CPOL (Clock Polarity):** Determines the idle state of the clock signal [4, 11, 13].",
+     "verdict": "supported",
+     "reason": "Source 13 describes CPOL as part of clock polarity and phase configuration.",
+     "quote": "Clock polarity (CPOL)/ Clock phase (CPHA)"
+    },
+    {
+     "id": 13,
+     "cited": [
+      4,
+      11,
+      13
+     ],
+     "claim": "**CPHA (Clock Phase):** Determines which clock edge triggers data capture [4, 11, 13].",
+     "verdict": "supported",
+     "reason": "Source 13 describes CPHA as part of clock polarity and phase configuration.",
+     "quote": "Clock polarity (CPOL)/ Clock phase (CPHA)"
+    },
+    {
+     "id": 14,
+     "cited": [
+      1,
+      4,
+      11
+     ],
+     "claim": "**LSBFIRST:** Determines if the least significant bit or most significant bit is transmitted first [1, 4, 11].",
+     "verdict": "supported",
+     "reason": "Sources explicitly state LSBFIRST determines MSB or LSB first transmission.",
+     "quote": "shifted out serially to the MOSI pin MSB first or LSB first depending on the LSBFIRST bit in the SPI_CR1 register."
+    },
+    {
+     "id": 15,
+     "cited": [
+      4,
+      7,
+      11
+     ],
+     "claim": "**DFF (Data Frame Format):** Configures the data size (e.g., 8-bit mode) [4, 7, 11].",
+     "verdict": "supported",
+     "reason": "Sources 4 and 7 explicitly link DFF to 8-bit data mode.",
+     "quote": "/*Set 8 bit data mode*/\nSPI1->CR1 &= ~SPI_CR1_DFF;"
+    },
+    {
+     "id": 16,
+     "cited": [
+      7,
+      11
+     ],
+     "claim": "**CRCEN (CRC Enable):** Enables/disables CRC calculation [7, 11].",
+     "verdict": "supported",
+     "reason": "Source 7 shows the CRCEN bit being used to turn off CRC.",
+     "quote": "hspi->Instance->CR1 &= ~SPI_CR1_CRCEN;"
+    },
+    {
+     "id": 17,
+     "cited": [
+      7
+     ],
+     "claim": "**BIDIMODE (Bidirectional Mode):** Configures the SPI for 2-line unidirectional mode [7].",
+     "verdict": "supported",
+     "reason": "The source code shows a comment for BIDIMODE being 2-line unidirectional mode.",
+     "quote": "//turn on 2-line unidirectional mode\nhspi->Instance->CR1 &= ~SPI_CR1_BIDIMODE;"
+    },
+    {
+     "id": 18,
+     "cited": [
+      3,
+      4,
+      6,
+      7,
+      11
+     ],
+     "claim": "The CR2 register handles specific operational flags and DMA configurations [3, 4, 6, 7, 11].",
+     "verdict": "supported",
+     "reason": "Sources describe CR2 as a control register for DMA and other settings.",
+     "quote": "The second register is the CR2 register, or the SPI control register 2."
+    },
+    {
+     "id": 19,
+     "cited": [
+      4
+     ],
+     "claim": "**TXDMAEN (Transmit DMA Enable):** Enables DMA for the TX buffer [4].",
+     "verdict": "supported",
+     "reason": "The source explicitly mentions enabling the TX buffer DMA enable.",
+     "quote": "Enable Tx buffer DMA enable:\n/*Enable SPI TX with DMA*/\nSPI1->CR2|=SPI_CR2_TXDMAEN;"
+    },
+    {
+     "id": 20,
+     "cited": [
+      1
+     ],
+     "claim": "**RXNEIE (RX Not Empty Interrupt Enable):** Generates an interrupt when the RX buffer is not empty [1].",
+     "verdict": "supported",
+     "reason": "The source states an interrupt is generated if the RXNEIE bit is set.",
+     "quote": "An interrupt is generated if the RXNEIE bit is set in the SPI_CR2 register"
+    },
+    {
+     "id": 21,
+     "cited": [
+      1
+     ],
+     "claim": "**TXEIE (TX Empty Interrupt Enable):** Generates an interrupt when the Tx buffer is empty [1].",
+     "verdict": "not_supported",
+     "reason": "The source states TXE is set when data is transferred to the shift register.",
+     "quote": "The TXE flag is set on the transfer of data from the Tx Buffer to the shift register"
+    },
+    {
+     "id": 22,
+     "cited": [
+      6
+     ],
+     "claim": "**FRXTH (Receive FIFO Threshold):** Used to disable the receive FIFO [6].",
+     "verdict": "supported",
+     "reason": "The source explicitly links FRXTH to disabling the receive FIFO.",
+     "quote": "/* Disable receive FIFO*/\nSPI1->CR2 = SPI_CR2_FRXTH;"
+    },
+    {
+     "id": 23,
+     "cited": [
+      6
+     ],
+     "claim": "**SSOE (Slave Select Output Enable):** Used when hardware NSS is required [6].",
+     "verdict": "supported",
+     "reason": "The source shows SSOE being set when attempting to use hardware NSS.",
+     "quote": "SPI1->CR2 = SPI_CR2_FRXTH | SPI_CR2_SSOE;"
+    },
+    {
+     "id": 24,
+     "cited": [
+      3,
+      4,
+      6,
+      11
+     ],
+     "claim": "The SR register provides real-time status of the SPI peripheral [3, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "Sources 3, 4, 6, and 11 all identify SR as the SPI status register.",
+     "quote": "The third register is the SR register, or the SPI status register."
+    },
+    {
+     "id": 25,
+     "cited": [
+      1
+     ],
+     "claim": "**TXE (Transmit Buffer Empty):** Set when data is transferred from the Tx Buffer to the shift register [1].",
+     "verdict": "supported",
+     "reason": "The source confirms TXE is set upon transfer to the shift register.",
+     "quote": "The TXE flag is set on the transfer of data from the Tx Buffer to the shift register"
+    },
+    {
+     "id": 26,
+     "cited": [
+      1
+     ],
+     "claim": "**RXNE (Receive Not Empty):** Set when data is transferred to the Rx Buffer [1].",
+     "verdict": "supported",
+     "reason": "The source states RXNE is set when data is transferred to the RX Buffer.",
+     "quote": "The data in the shift register is transferred to the RX Buffer and the RXNE flag is set"
+    },
+    {
+     "id": 27,
+     "cited": [
+      4
+     ],
+     "claim": "**BSY (Busy Flag):** Indicates if the SPI peripheral is currently transmitting or receiving [4].",
+     "verdict": "supported",
+     "reason": "The code uses the BSY flag to check if the SPI is busy.",
+     "quote": "while((SPI1->SR & (SPI_SR_BSY))){}"
+    },
+    {
+     "id": 28,
+     "cited": [
+      4,
+      7
+     ],
+     "claim": "**OVR (Overrun Flag):** Indicates an overrun error; cleared by reading the DR and SR registers [4, 7].",
+     "verdict": "supported",
+     "reason": "Source 4 and 7 both describe clearing the OVR flag by reading DR and SR.",
+     "quote": "/*Clear OVR flag*/\n(void)SPI1->DR;\n(void)SPI1->SR;"
+    },
+    {
+     "id": 29,
+     "cited": [
+      1,
+      3,
+      4,
+      6,
+      11
+     ],
+     "claim": "The DR register is used to hold the data being transmitted or received [1, 3, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "Multiple sources confirm the DR register is used for data transmission and reception.",
+     "quote": "When the SPI_DR register is read, the SPI peripheral returns this buffered value."
+    },
+    {
+     "id": 30,
+     "cited": [
+      1
+     ],
+     "claim": "**Transmission:** Data is shifted out serially to the MOSI pin [1].",
+     "verdict": "supported",
+     "reason": "The source states data is shifted out serially to the MOSI pin.",
+     "quote": "shifted out serially to the MOSI pin"
+    },
+    {
+     "id": 31,
+     "cited": [
+      1
+     ],
+     "claim": "**Reception:** Data received in the shift register is moved to the Rx buffer; reading the DR register returns this buffered value [1].",
+     "verdict": "supported",
+     "reason": "The source describes the move to Rx buffer and DR register behavior.",
+     "quote": "a copy of the data byte received in the shift register is moved to the Rx buffer. When the SPI_DR register is read, the SPI peripheral returns this buffered value."
+    },
+    {
+     "id": 32,
+     "cited": [
+      1
+     ],
+     "claim": "**Clearing Flags:** Reading the DR register clears the RXNE bit [1].",
+     "verdict": "supported",
+     "reason": "The source states reading the SPI_DR register clears the RXNE bit.",
+     "quote": "Clearing the RXNE bit is performed by reading the SPI_DR register."
+    },
+    {
+     "id": 33,
+     "cited": [
+      5,
+      12,
+      13
+     ],
+     "claim": "The SPI baud rate is calculated based on the peripheral clock (PCLK) and the prescaler value configured in the BR bits of the CR1 register [5, 12, 13].",
+     "verdict": "supported",
+     "reason": "Sources confirm calculation using PCLK and prescaler, with [12] and [13] specifying CR1/BR bits.",
+     "quote": "SPI1->CR1 |= (3U << SPI_CR1_BR_Pos); /* ÷16 → 5.25 MHz */"
+    },
+    {
+     "id": 34,
+     "cited": [
+      12,
+      13
+     ],
+     "claim": "The prescaler options vary depending on the specific STM32 series [12, 13].",
+     "verdict": "supported",
+     "reason": "Source 13 shows different clock sources and speeds for SPI1 versus SPI2 and SPI3.",
+     "quote": "SPI1: clock source is PCLK2, 84MHz (max). ... SPI2 and SPI3: clock source is 42MHz (max)."
+    },
+    {
+     "id": 35,
+     "cited": [
+      2
+     ],
+     "claim": "Note: On the STM32H7 series, the prescaler definitions in the HAL driver differ from older series, using specific bit shifts (e.g., `SPI_BAUDRATEPRESCALER_256` is defined as `0x70000000UL`) [2].",
+     "verdict": "supported",
+     "reason": "The source shows the STM32H7xx HAL driver defines SPI_BAUDRATEPRESCALER_256 as 0x70000000UL.",
+     "quote": "#define SPI_BAUDRATEPRESCALER_256 (0x70000000UL)"
+    },
+    {
+     "id": 36,
+     "cited": [
+      13,
+      15
+     ],
+     "claim": "SPI communication timing is defined by Clock Polarity (CPOL) and Clock Phase (CPHA) [13, 15].",
+     "verdict": "supported",
+     "reason": "Both sources discuss CPOL and CPHA in the context of SPI configuration and timing.",
+     "quote": ""
+    },
+    {
+     "id": 37,
+     "cited": [
+      15
+     ],
+     "claim": "**Setup Time ($t_{SU}$):** The minimum time required before the clocking edge for the data to be stable [15].",
+     "verdict": "supported",
+     "reason": "The source defines setup time as the minimum time required before the clocking edge.",
+     "quote": "Setup time is the minimum time required before the clocking edge for which the"
+    },
+    {
+     "id": 38,
+     "cited": [
+      15
+     ],
+     "claim": "**Hold Time ($t_H$):** The minimum time required after the clocking edge for the data to remain stable [15].",
+     "verdict": "not_supported",
+     "reason": "The source does not provide a definition for hold time.",
+     "quote": ""
+    },
+    {
+     "id": 39,
+     "cited": [
+      15
+     ],
+     "claim": "**Propagation Delay:** The time required for the data to arrive on the output line (e.g., DOUT) after the clock edge [15].",
+     "verdict": "supported",
+     "reason": "The source describes propagation delay as the time required to get data out on DOUT.",
+     "quote": "This is a propagation delay showing the amount of time required from the rising edge of SCLK to get data out on DOUT."
+    },
+    {
+     "id": 40,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles low, data is clocked in on the leading edge [15].",
+     "verdict": "supported",
+     "reason": "The source describes SPI mode 0 where SCLK idles low and data is clocked in on the leading edge.",
+     "quote": "Example is SPI mode 0: SCLK idles low and data is clocked in on the leading edge of SCLK"
+    },
+    {
+     "id": 41,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles low, data is clocked in on the falling edge [15].",
+     "verdict": "supported",
+     "reason": "The source describes SPI mode 1 where SCLK idles low and data is clocked in on the falling edge.",
+     "quote": "Device uses SPI Mode 1: SCLK idles low, data clocked in at falling edge of SCLK"
+    },
+    {
+     "id": 42,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles high, data is clocked in on the leading edge [15].",
+     "verdict": "not_supported",
+     "reason": "The source does not mention SCLK idling high with leading edge clocking.",
+     "quote": ""
+    },
+    {
+     "id": 43,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles high, data is clocked in on the falling edge [15].",
+     "verdict": "not_supported",
+     "reason": "The source does not mention SCLK idling high with falling edge clocking.",
+     "quote": ""
+    },
+    {
+     "id": 44,
+     "cited": [
+      4,
+      7
+     ],
+     "claim": "The OVR flag is cleared by reading both the DR and SR registers [4, 7].",
+     "verdict": "supported",
+     "reason": "Source 4 and 7 explicitly show reading both DR and SR to clear OVR.",
+     "quote": "/*Clear OVR flag*/\n(void)SPI1->DR;\n(void)SPI1->SR;"
+    },
+    {
+     "id": 45,
+     "cited": [
+      6,
+      11
+     ],
+     "claim": "**Master/Slave Management:** If software slave management (SSM) is used, the NSS pin is not controlled by the hardware; the user must manage the CS pin manually [6, 11].",
+     "verdict": "supported",
+     "reason": "The source states that manual GPIO control of CS implies software NSS.",
+     "quote": "If you're controlling the CS pin manually as a GPIO output pin, you want software NSS."
+    },
+    {
+     "id": 46,
+     "cited": [
+      1
+     ],
+     "claim": "**Clock Source:** For SPI2, the clock source is PCLK1 (e.g., 50 MHz) [1].",
+     "verdict": "supported",
+     "reason": "The source links SPI2 to APB1 which is 50MHz.",
+     "quote": "SPI2, SPI3 -> APB1 -> 50MHz"
+    },
+    {
+     "id": 47,
+     "cited": [
+      1
+     ],
+     "claim": "For SPI1, the clock source is PCLK2 (e.g., 100 MHz) [1].",
+     "verdict": "supported",
+     "reason": "The source links SPI1 to APB2 which is 100MHz.",
+     "quote": "SPI1, SPI4, SPI5 -> APB2 -> 100MHz"
+    },
+    {
+     "id": 48,
+     "cited": [
+      1
+     ],
+     "claim": "| **SPI1 Clock Source** | APB2 (up to 100 MHz) | [1] |",
+     "verdict": "supported",
+     "reason": "The source links SPI1 to APB2 at 100MHz.",
+     "quote": "SPI1, SPI4, SPI5 -> APB2 -> 100MHz"
+    },
+    {
+     "id": 49,
+     "cited": [
+      1
+     ],
+     "claim": "| **SPI2/SPI3 Clock Source** | APB1 (up to 50 MHz) | [1] |",
+     "verdict": "supported",
+     "reason": "The source links SPI2 and SPI3 to APB1 at 50MHz.",
+     "quote": "SPI2, SPI3 -> APB1 -> 50MHz"
+    },
+    {
+     "id": 50,
+     "cited": [
+      16
+     ],
+     "claim": "| **Max Frequency (STM32L476)** | 40 MHz (theoretical limit) | [16] |",
+     "verdict": "supported",
+     "reason": "The source states the theoretical limit for STM32L476 SPI is 40 MHz.",
+     "quote": "STM32L476 has SPI capable of frequencies up to a (theoretical) limit of 40 MHz"
+    },
+    {
+     "id": 51,
+     "cited": [
+      16
+     ],
+     "claim": "| **TPM Operation Frequency** | 10 MHz to 24 MHz | [16] |",
+     "verdict": "supported",
+     "reason": "The source specifies the required frequency range for TPM operation.",
+     "quote": "TPM must be able to operate at frequencies from 10 MHz to 24 MHz to comply with"
+    },
+    {
+     "id": 52,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (CR1)** | 0x00 | [3] |",
+     "verdict": "supported",
+     "reason": "The text explicitly states the CR1 register has an address offset of 0x00.",
+     "quote": "The first register of the SPI port registers is the CR1 register, or the SPI control register 1. This has an address offset of 0x00."
+    },
+    {
+     "id": 53,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (CR2)** | 0x04 | [3] |",
+     "verdict": "supported",
+     "reason": "The text explicitly states the CR2 register has an address offset of 0x04.",
+     "quote": "The second register is the CR2 register, or the SPI control register 2. This register has an address offset of 0x04."
+    },
+    {
+     "id": 54,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (SR)** | 0x08 | [3] |",
+     "verdict": "supported",
+     "reason": "The text explicitly states the SR register has an address offset of 0x08.",
+     "quote": "The third register is the SR register, or the SPI status register. This register has an address offset of 0x08."
+    },
+    {
+     "id": 55,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (DR)** | Not stated in the collected sources | [3] |",
+     "verdict": "not_supported",
+     "reason": "The source does not mention the DR register offset.",
+     "quote": ""
+    },
+    {
+     "id": 56,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (I2SPR)** | Not stated in the collected sources | [3] |",
+     "verdict": "not_supported",
+     "reason": "The source mentions I2SPR but does not provide its specific offset.",
+     "quote": "So this continues in our program all the way down to the register, I2SPR."
+    },
+    {
+     "id": 57,
+     "cited": [
+      1,
+      4,
+      6,
+      7,
+      11
+     ],
+     "claim": "The exact bit positions for all flags in the CR1 and CR2 registers are not fully enumerated in a single table [1, 4, 6, 7, 11].",
+     "verdict": "supported",
+     "reason": "The sources provide specific bit operations but do not list all flags in a single table.",
+     "quote": ""
+    },
+    {
+     "id": 58,
+     "cited": [
+      15
+     ],
+     "claim": "The specific voltage limits and electrical characteristics (e.g., $V_{IH}$, $V_{IL}$, $I_{OH}$, $I_{OL}$) are not stated in the collected sources [15].",
+     "verdict": "supported",
+     "reason": "The sources do not contain specific voltage limits or electrical characteristics.",
+     "quote": ""
+    },
+    {
+     "id": 59,
+     "cited": [
+      3
+     ],
+     "claim": "The specific register addresses for the DR (Data Register) are not explicitly listed in the provided text [3].",
+     "verdict": "supported",
+     "reason": "The text does not provide the address for the DR register.",
+     "quote": ""
+    },
+    {
+     "id": 60,
+     "cited": [
+      15
+     ],
+     "claim": "The exact timing values (in nanoseconds) for $t_{SU}$, $t_H$, and propagation delays for specific STM32 models are not provided [15].",
+     "verdict": "supported",
+     "reason": "The sources do not provide specific timing values for STM32 models.",
+     "quote": ""
+    },
+    {
+     "id": 61,
+     "cited": [
+      1
+     ],
+     "claim": "The specific GPIO pin numbers for all SPI instances across all STM32 models are not fully listed [1].",
+     "verdict": "supported",
+     "reason": "The source only lists specific pins for SPI2.",
+     "quote": "#define SCK_SPI2 PB_13\n#define MOSI_SPI2 PB_15\n#define MISO_SPI2 PB_14"
+    }
+   ]
+  }
+ }
+}

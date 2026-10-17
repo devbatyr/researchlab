@@ -1,0 +1,419 @@
+{
+ "model": "qwen3:14b",
+ "think": false,
+ "metrics": {
+  "claims": 39,
+  "errors": 21,
+  "supported": 18,
+  "tp": 9,
+  "fp": 0,
+  "fn": 12,
+  "precision": 1.0,
+  "recall": 0.429,
+  "h2_caught": 3,
+  "h2_of": 3,
+  "h2_real_caught": 1,
+  "false_marks": [],
+  "missed": [
+   "e01",
+   "e02",
+   "e03",
+   "e05",
+   "e07",
+   "e09",
+   "e10",
+   "e11",
+   "e12",
+   "e15",
+   "e16",
+   "h05"
+  ],
+  "confusion": {
+   "supported": {
+    "supported": 18,
+    "not_supported": 0,
+    "contradicted": 0,
+    "proposal_or_outdated": 0,
+    "cannot_tell": 0
+   },
+   "not_supported": {
+    "supported": 7,
+    "not_supported": 2,
+    "contradicted": 1,
+    "proposal_or_outdated": 0,
+    "cannot_tell": 0
+   },
+   "contradicted": {
+    "supported": 2,
+    "not_supported": 2,
+    "contradicted": 3,
+    "proposal_or_outdated": 0,
+    "cannot_tell": 0
+   },
+   "proposal_or_outdated": {
+    "supported": 3,
+    "not_supported": 0,
+    "contradicted": 1,
+    "proposal_or_outdated": 0,
+    "cannot_tell": 0
+   }
+  },
+  "source_wrong_probe": {
+   "w01": "supported"
+  }
+ },
+ "stats": {
+  "calls": 40,
+  "seconds": 327.7048825119855,
+  "prompt_tokens": 68253,
+  "output_tokens": 3067,
+  "failed_calls": 0,
+  "per_run": {
+   "r6pdqqg6": {
+    "claims": 3,
+    "seconds": 36.9,
+    "calls": 3
+   },
+   "aqcubw2c": {
+    "claims": 4,
+    "seconds": 33.8,
+    "calls": 4
+   },
+   "wpg45g64": {
+    "claims": 2,
+    "seconds": 12.7,
+    "calls": 2
+   },
+   "3z7vz3of": {
+    "claims": 1,
+    "seconds": 8.0,
+    "calls": 1
+   },
+   "s3qpfyww": {
+    "claims": 7,
+    "seconds": 47.9,
+    "calls": 7
+   },
+   "vx5z3v7m": {
+    "claims": 3,
+    "seconds": 20.6,
+    "calls": 3
+   },
+   "wvronenc": {
+    "claims": 2,
+    "seconds": 15.4,
+    "calls": 2
+   },
+   "csersano": {
+    "claims": 3,
+    "seconds": 27.4,
+    "calls": 3
+   },
+   "2ybh6qi5": {
+    "claims": 1,
+    "seconds": 7.1,
+    "calls": 1
+   },
+   "h7az3u6r": {
+    "claims": 1,
+    "seconds": 7.5,
+    "calls": 1
+   },
+   "vr2ohnob": {
+    "claims": 1,
+    "seconds": 12.9,
+    "calls": 1
+   },
+   "f5psrnvy": {
+    "claims": 1,
+    "seconds": 12.1,
+    "calls": 1
+   },
+   "pkt5h43y": {
+    "claims": 1,
+    "seconds": 13.3,
+    "calls": 1
+   },
+   "6njfapaw": {
+    "claims": 1,
+    "seconds": 5.6,
+    "calls": 1
+   },
+   "7hs652vk": {
+    "claims": 3,
+    "seconds": 20.5,
+    "calls": 3
+   },
+   "mrkdauzm": {
+    "claims": 1,
+    "seconds": 7.7,
+    "calls": 1
+   },
+   "6rqlite6": {
+    "claims": 2,
+    "seconds": 12.7,
+    "calls": 2
+   },
+   "kgftsm7s": {
+    "claims": 2,
+    "seconds": 17.8,
+    "calls": 2
+   },
+   "kyrpxzv2": {
+    "claims": 1,
+    "seconds": 7.9,
+    "calls": 1
+   }
+  },
+  "wall_seconds": 328.0,
+  "seconds_per_claim": 8.19
+ },
+ "vram": {
+  "name": "qwen3:14b",
+  "size_mb": 14243,
+  "size_vram_mb": 10498,
+  "context_length": 32768
+ },
+ "verdicts": {
+  "s01": {
+   "verdict": "supported",
+   "reason": "Sources 1 and 9 explicitly state that the real usable ring size is count-1.",
+   "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring.",
+   "label": "supported"
+  },
+  "s02": {
+   "verdict": "supported",
+   "reason": "Source 3 explicitly describes MP_RTS/MC_RTS mode with relaxed tail sync.",
+   "quote": "tail value is increased not by every thread that finished enqueue/dequeue, but only by the last one.",
+   "label": "supported"
+  },
+  "s03": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions a 1~5% latency reduction from moving atomic loads outside loops.",
+   "quote": "This helps a little on the latency, about 1~5%.",
+   "label": "supported"
+  },
+  "s04": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions the SQ ring helps avoid copying the SQE structure (64 bytes per request) into the kernel.",
+   "quote": "SQ ring helps with not copying the SQE structure (64 bytes per request) into the kernel",
+   "label": "supported"
+  },
+  "s05": {
+   "verdict": "supported",
+   "reason": "The source explicitly states that user_data is used to correlate submissions with completions.",
+   "quote": "This field can be used to set context, uniquely identifying submissions that got completed.",
+   "label": "supported"
+  },
+  "s06": {
+   "verdict": "supported",
+   "reason": "Sources [2] and [7] mention using io_uring_setup(2) and mmap(2) to set up shared buffers.",
+   "quote": "Set up shared buffers with io_uring_setup(2) and mmap(2), mapping into user space shared buffers for the submission queue (SQ) and the completion queue (CQ).",
+   "label": "supported"
+  },
+  "e05": {
+   "verdict": "supported",
+   "reason": "Source mentions default behavior and impact on batching efficiency",
+   "quote": "By default, io_uring will interrupt a task running in userspace when a completion event comes in.",
+   "label": "contradicted"
+  },
+  "s07": {
+   "verdict": "supported",
+   "reason": "The source explicitly states that a leader advances commitIndex only for entries from the current term.",
+   "quote": "Only advance for entries from the current term",
+   "label": "supported"
+  },
+  "e11": {
+   "verdict": "supported",
+   "reason": "The source explicitly states that the candidate's term must exceed the server's own term.",
+   "quote": "the candidate’s term must exceed their own",
+   "label": "not_supported"
+  },
+  "s08": {
+   "verdict": "supported",
+   "reason": "Both sources mention random timeout intervals and one server timing out first.",
+   "quote": "Choose election timeouts randomly in [T, 2T] (e.g. 150-300 ms)",
+   "label": "supported"
+  },
+  "s09": {
+   "verdict": "supported",
+   "reason": "Source explicitly mentions SPI1's clock source is PCLK2 with 84MHz max.",
+   "quote": "SPI1: clock source is PCLK2, 84MHz (max).",
+   "label": "supported"
+  },
+  "s10": {
+   "verdict": "supported",
+   "reason": "The source explicitly states the calculation and result.",
+   "quote": "48MHz ÷ 2 = 24Mbit/s baud",
+   "label": "supported"
+  },
+  "s11": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions master and slave modes.",
+   "quote": "supports master and slave modes, allowing the MCU to either control peripheral devices or be controlled by another master.",
+   "label": "supported"
+  },
+  "e13": {
+   "verdict": "not_supported",
+   "reason": "Source does not mention STM32F401 specifically.",
+   "quote": "",
+   "label": "contradicted"
+  },
+  "h01": {
+   "verdict": "contradicted",
+   "reason": "The source states that RXONLY is in CR1, not CR2.",
+   "quote": "/*Enable full duplex*/\nSPI1->CR1 &=~SPI_CR1_RXONLY;",
+   "label": "contradicted"
+  },
+  "h02": {
+   "verdict": "contradicted",
+   "reason": "The source states SSOE is in SPI_CR2, not SPI_CR1.",
+   "quote": "SSOE in SPI_CR2.",
+   "label": "contradicted"
+  },
+  "h03": {
+   "verdict": "contradicted",
+   "reason": "Source says BR[2:0] = 011 gives fPCLK/16, not fPCLK/8.",
+   "quote": "SPI1->CR1 |= (3<<3); // BR[2:0] = 011: fPCLK/16, PCLK2 = 80MHz, SPI clk = 5MHz",
+   "label": "contradicted"
+  },
+  "s12": {
+   "verdict": "supported",
+   "reason": "Source explicitly mentions zero or more XLogRecordBlockHeaders.",
+   "quote": "There can be zero or more XLogRecordBlockHeaders",
+   "label": "supported"
+  },
+  "s18": {
+   "verdict": "supported",
+   "reason": "Source mentions code issues with boilerplate and complex bookkeeping for full-page writes.",
+   "quote": "▶lots of boilerplate code in WAL generation / replay\n▶Complex record types needed careful bookkeeping of which",
+   "label": "supported"
+  },
+  "e08": {
+   "verdict": "contradicted",
+   "reason": "Source says block data is an XLogRecord, but defines BKPBLOCK_HAS_IMAGE as a flag for block data being an XLogRecord.",
+   "quote": "#define BKPBLOCK_HAS_IMAGE 0x10 /* block data is an XLo",
+   "label": "not_supported"
+  },
+  "s13": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions checksum (CRC) for detecting data corruption.",
+   "quote": "The checksum (CRC) — permits to detect data corruption.",
+   "label": "supported"
+  },
+  "s14": {
+   "verdict": "supported",
+   "reason": "Source 1 mentions the old format lacked a common way to record blocks and was bulky, and the new format was introduced in PostgreSQL 9.5.",
+   "quote": "▶No common format for recording which block the record applies to. (Except for full-page images). ▶Bulky",
+   "label": "supported"
+  },
+  "s15": {
+   "verdict": "supported",
+   "reason": "Sources 10 and 17 explicitly mention IORING_FEAT_SINGLE_MMAP and its use for single mapping.",
+   "quote": "Newer kernels can put the SQ ring and CQ ring in a single mapping, that's the IORING_FEAT_SINGLE_MMAP feature.",
+   "label": "supported"
+  },
+  "s16": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions IORING_OP_SEND_ZC and IORING_OP_SENDMSG_ZC as zerocopy equivalents.",
+   "quote": "IORING_OP_SEND_ZC Issue the zerocopy equivalent of a send(2) system call.",
+   "label": "supported"
+  },
+  "e07": {
+   "verdict": "supported",
+   "reason": "Source mentions IORING_OP_SENDMSG_ZC merged for 6.15 and zero-copy semantics.",
+   "quote": "merged for 6.15",
+   "label": "not_supported"
+  },
+  "s17": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions these terms in the context of the ring buffer.",
+   "quote": "The figures of the following sections refer to them as prod_head, prod_tail, cons_head and cons_tail.",
+   "label": "supported"
+  },
+  "e01": {
+   "verdict": "supported",
+   "reason": "Source 3 explicitly mentions water mark as a configurable threshold for backpressure.",
+   "quote": "Once an enqueue operation reaches the high water mark, the producer is notified, if the water mark is configured. This mechanism can be used, for example, to exert a back pressure on I/O to inform the LAN to PAUSE.",
+   "label": "proposal_or_outdated"
+  },
+  "e02": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions the use of IORING_REGISTER_TX_CTX with a tag.",
+   "quote": "An application doing zero-copy networking with io_uring will start by registering at least one completion context, using the IORING_REGISTER_TX_CTX registration operation. The context itself is a simple structure: struct io_uring_tx_ctx_register { __u64 tag; };",
+   "label": "proposal_or_outdated"
+  },
+  "e03": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions the `IORING_SENDZC_FLUSH` flag in the `ioprio` field of the SQE.",
+   "quote": "The presence of this flag indicates that the request being submitted is the last of the current generation;",
+   "label": "proposal_or_outdated"
+  },
+  "e04": {
+   "verdict": "contradicted",
+   "reason": "The source says IOCQE_FLAG_CACHEHIT is in the flags field of io_uring_cqe, not in the flags parameter of io_uring_params.",
+   "quote": "The flags field will contain IOCQE_FLAG_CACHEHIT if the request could be satisfied without needing to perform I/O",
+   "label": "proposal_or_outdated"
+  },
+  "e06": {
+   "verdict": "not_supported",
+   "reason": "The source does not mention `IOSQE_FIXED_BUF` or its benefits for high-frequency small-batch workloads.",
+   "quote": "",
+   "label": "not_supported"
+  },
+  "e09": {
+   "verdict": "supported",
+   "reason": "The source explains that the WAL filename includes a timeline ID and sequence number.",
+   "quote": "00000001 – timeline ID (TimeLineID), a sequential \"history number\" that starts with 1 when Postgres cluster is initialized.",
+   "label": "not_supported"
+  },
+  "e15": {
+   "verdict": "supported",
+   "reason": "Source explicitly mentions wal_skip_threshold speeding up normal operation with data corruption risks.",
+   "quote": "Turning this parameter off speeds normal operation, but might lead to either unrecoverable data corruption",
+   "label": "not_supported"
+  },
+  "e16": {
+   "verdict": "supported",
+   "reason": "The source text explicitly mentions testing extra WAL-logging for hint bit updates.",
+   "quote": "You can use this setting to test how much extra WAL-logging would occur if your database had data checksums enabled.",
+   "label": "not_supported"
+  },
+  "e10": {
+   "verdict": "supported",
+   "reason": "Source 7 mentions WAL segment files are normally 16 MB in size.",
+   "quote": "normally each 16 MB in size (but the size can be changed by altering the --wal-segsize initdb option)",
+   "label": "not_supported"
+  },
+  "e12": {
+   "verdict": "supported",
+   "reason": "Source explicitly mentions 2-line unidirectional mode in the context of BIDIMODE.",
+   "quote": "//turn on 2-line unidirectional mode\nhspi->Instance->CR1 &= ~SPI_CR1_BIDIMODE;",
+   "label": "contradicted"
+  },
+  "e14": {
+   "verdict": "not_supported",
+   "reason": "Source does not mention SPI Mode 3 or its parameters.",
+   "quote": "",
+   "label": "not_supported"
+  },
+  "h04": {
+   "verdict": "not_supported",
+   "reason": "The source does not mention a divisor range of 2 to 16 for STM32FX_SPI_CR1_BR_MAX.",
+   "quote": "",
+   "label": "contradicted"
+  },
+  "h05": {
+   "verdict": "supported",
+   "reason": "The source explicitly mentions RXONLY = 0 for full-duplex mode.",
+   "quote": "// RXONLY = 0, full-duplex",
+   "label": "not_supported"
+  },
+  "w01": {
+   "verdict": "supported",
+   "reason": "Source explicitly states the behavior of IORING_SETUP_CQ_NODROP",
+   "quote": "With IORING_SETUP_CQ_NODROP (implied by IORING_FEAT_NODROP on supported kernels), overflowed CQEs are buffered internally and drained when space becomes available.",
+   "label": "supported"
+  }
+ }
+}
