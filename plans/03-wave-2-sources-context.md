@@ -1070,6 +1070,7 @@ run_id: **E1 `r6pdqqg6`, `2ybh6qi5`; E4 `s3qpfyww`, `6rqlite6`.**
 | 2026-10-17 | рабочий агент | **A1 (ядро 0.3.23)**: потолок контекста вызова `construct_subtopics` (`SUBTOPICS_CONTEXT_CHARS`, по умолчанию 40000, 0 = без потолка), целые чанки, слабые типы последними; `subtopics_context_chars` до/после в `context_stats`. Ядро `0.3.23` в registry, не развёрнуто. «А1» (§22). |
 | 2026-10-17 | ревьюер | А1 ✅ по diff `695226d..ad47bf9` (ядро 0.3.23, digest `sha256:813c9ee2…`, не развёрнуто): патч 24 — `cap_subtopics_context` перед вызовом `construct_subtopics`, ключ `SUBTOPICS_CONTEXT_CHARS` = 40000 (0 — без потолка), целые чанки, слабые типы последними; `context_stats.subtopics_context_chars`; ключ кэша подтем не зависит от данных; тесты по отчёту 1047 / 4. Следующий — А2: развёртывание 0.3.23 / 0.6.18 и прогрев. |
 | 2026-10-17 | рабочий агент | **А2**: развёрнуто ядро `0.3.23` и бот `0.6.18` (helm revision **53**, `--reset-then-reuse-values`, `SEARCH_CACHE=off`), поды Running; один прогрев `jj7byrin` («Linux futex basics…», research_report): completed, 68 с, Tavily 14 запросов. «А2» (§23). |
+| 2026-10-17 | ревьюер | А2 ✅ (журнал `36034e7`): helm revision 53, ядро 0.3.23 / бот 0.6.18 Running, `SEARCH_CACHE=off`, `JUDGE_ENABLED=false`, `SUBTOPICS_CONTEXT_CHARS=40000`. Прогрев `jj7byrin` (не из набора) completed за 68 с, Tavily 14 → остаток ≈ 456; `cuts_inside_sentence` 0, quality v2 заполнен. Следующий — А3: серия `record`. |
 
 ## 16. Итог волны 2 на 0.3.19
 
