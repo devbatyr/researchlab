@@ -18,6 +18,7 @@ from app.services.judge import (
     build_messages,
     group_claims,
     is_error_verdict,
+    is_gap_statement,
     judge_claims,
     parse_verdicts,
     select_chunks,
@@ -136,3 +137,50 @@ def test_labelled_set_composition():
         if x["label"] == "supported":
             assert x.get("quote"), f"{x['id']}: a supported label needs a quote from the chunk"
     assert len({x["topic"] for x in normal}) >= 5
+
+
+# ---- R-3.2: gap statements are not claims -----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("text", [
+    "| **Register Offset (DR)** | Not stated in the collected sources | [3] |",
+    "| **Register Offset (I2SPR)** | Not stated in the collected sources | [3] |",
+    "The exact byte-overhead of the `AppendEntries` RPCs is not stated in the sources [10, 12].",
+    "The default is not specified in the collected sources [4].",
+    "This detail is not mentioned in the provided sources.",
+    "The throughput is not provided in the sources [2].",
+    "No information is available in the collected sources about the latency [3].",
+])
+def test_gap_statements_are_recognised(text):
+    assert is_gap_statement(text)
+
+
+@pytest.mark.parametrize("text", [
+    "The `SPE` bit enables the peripheral [1].",
+    "The TXE flag is not set until the data is moved to the shift register [1].",
+    "Sources state that the ring size is a power of two [1, 9].",
+    "The kernel does not specify a default for this flag [3].",
+])
+def test_ordinary_claims_are_not_gap_statements(text):
+    assert not is_gap_statement(text)
+
+
+async def test_gap_statements_are_skipped_before_the_judge_and_counted():
+    calls = []
+
+    async def handler(request):
+        body = await request.json()
+        calls.append(body)
+        return web.json_response({"message": {"content": json.dumps({"verdicts": [{"id": 1, "verdict": "supported", "reason": "r", "quote": ""}]})},
+                                  "prompt_eval_count": 10, "eval_count": 5})
+
+    server = await _server(handler)
+    try:
+        srcs = {1: Source(1, "https://a.org", "alpha")}
+        claims = [Claim(1, "A holds [1].", (1,)), Claim(2, "| Offset | Not stated in the collected sources | [1] |", (1,))]
+        v, st = await judge_claims(srcs, claims, base_url=f"http://{server.host}:{server.port}", model="m")
+    finally:
+        await server.close()
+    assert v[1]["verdict"] == "supported" and v[2]["verdict"] == "skipped_gap" and not is_error_verdict(v[2]["verdict"])
+    assert st.skipped_gap_statements == 1 and st.calls == 1
+    assert "Not stated" not in calls[0]["messages"][1]["content"]  # the gap row never reaches the prompt

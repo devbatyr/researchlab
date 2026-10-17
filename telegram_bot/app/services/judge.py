@@ -87,8 +87,23 @@ class Claim:
     cited: Tuple[int, ...] = ()
 
 
+# R-3.2: lines of a report that admit a gap ("Not stated in the collected sources", "not specified in the sources") are not claims
+_GAP_RE = re.compile(
+    r"\bnot\s+(?:explicitly\s+|specifically\s+|clearly\s+)?(?:stated|specified|mentioned|provided|given|described|documented|available|found|quantified|defined)"
+    r"\s+(?:in|by)\s+(?:any\s+of\s+)?(?:the\s+)?(?:collected\s+|provided\s+|available\s+|cited\s+|given\s+)?(?:sources?|documentation|snippets|context)\b"
+    r"|\bno\s+(?:information|data)\s+(?:is\s+)?(?:available\s+|provided\s+|found\s+)?(?:in|from)\s+the\s+(?:collected\s+)?sources\b",
+    re.I,
+)
+
+
+def is_gap_statement(text: str) -> bool:
+    """A sentence or table row that says the sources do not give something: nothing to check it against."""
+    return bool(_GAP_RE.search(text))
+
+
 @dataclass
 class JudgeStats:
+    skipped_gap_statements: int = 0
     calls: int = 0
     seconds: float = 0.0
     prompt_tokens: int = 0
@@ -180,6 +195,11 @@ async def judge_claims(sources: Mapping[int, Source], claims: Sequence[Claim], *
     """Verdicts for all claims; calls run one after another; when the deadline passes the rest is left out and stats.timeout is set."""
     stats = JudgeStats()
     verdicts: Dict[int, Dict[str, str]] = {}
+    gaps = [c for c in claims if is_gap_statement(c.text)]
+    for c in gaps:  # a deterministic filter before the judge: these lines are not claims
+        verdicts[c.id] = {"verdict": "skipped_gap", "reason": "admits a gap in the sources", "quote": ""}
+    stats.skipped_gap_statements = len(gaps)
+    claims = [c for c in claims if c.id not in verdicts]
     started = time.monotonic()
     async with aiohttp.ClientSession() as session:
         for key, batch in group_claims(claims):

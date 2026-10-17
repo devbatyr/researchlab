@@ -1,0 +1,2202 @@
+{
+ "model": "gemma4:12b",
+ "think": false,
+ "runs": {
+  "r6pdqqg6": {
+   "claims": 37,
+   "seconds": 88.4,
+   "calls": 24,
+   "timeout": false,
+   "skipped_gap_statements": 0,
+   "failed_calls": 0,
+   "verdicts": {
+    "supported": 32,
+    "not_supported": 2,
+    "proposal_or_outdated": 3
+   },
+   "rows": [
+    {
+     "id": 1,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The DPDK `rte_ring` is a high-performance, fixed-size, lockless FIFO queue implemented as a table of pointers [1, 9].",
+     "verdict": "supported",
+     "reason": "The source describes it as a fixed-size, lockless FIFO queue implemented as a table of pointers.",
+     "quote": "The Ring Manager is a fixed-size queue, implemented as a table of pointers. ... FIFO (First In First Out) ... Lockless implementation."
+    },
+    {
+     "id": 2,
+     "cited": [
+      1,
+      2,
+      3
+     ],
+     "claim": "It is designed for high-concurrency environments, supporting various producer and consumer synchronization modes including Single-Producer/Single-Consumer (SP/SC), Multi-Producer/Multi-Consumer (MP/MC), and Relaxed Tail Sync (RTS) or Head-Tail Sync (HTS) modes [1, 2, 3].",
+     "verdict": "supported",
+     "reason": "The sources describe various sync modes including SP/SC, MP/MC, RTS, and HTS.",
+     "quote": "Multi- or single-consumer dequeue. Multi- or single-producer enqueue. Ability to select different sync modes for producer/consumer."
+    },
+    {
+     "id": 3,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The architecture utilizes atomic operations on head and tail indices to manage concurrent access without traditional locks [1, 9].",
+     "verdict": "supported",
+     "reason": "The source states head and tail pointers are modified atomically for concurrent access.",
+     "quote": "Head and tail pointers are modified atomically, allowing concurrent access to it."
+    },
+    {
+     "id": 4,
+     "cited": [
+      4,
+      6,
+      15,
+      17
+     ],
+     "claim": "Key architectural features include cache-line alignment to prevent false sharing, use of power-of-two sizing for efficient masking, and specific memory barrier placements to ensure data consistency across different CPU architectures [4, 6, 15, 17].",
+     "verdict": "supported",
+     "reason": "Sources describe cache-line alignment, power-of-two masking, and memory barrier placements.",
+     "quote": "char pad0 | __rte_cache_aligned\n\n... \n\nuint32_t | mask\n\n... \n\nIn update_tail, read ht->tail using __atomic_load.\n\n... \n\nrte_smp_rmb();"
+    },
+    {
+     "id": 5,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The ring is composed of a structure containing metadata and a contiguous table of pointers (the \"objects table\") [1, 9].",
+     "verdict": "supported",
+     "reason": "The source describes the ring structure followed by the objects table.",
+     "quote": "The pointer to the ring structure followed by the objects table."
+    },
+    {
+     "id": 6,
+     "cited": [
+      4
+     ],
+     "claim": "These indices are not bounded by the ring size; instead, they are 32-bit values (0 to $2^{32}$) [4].",
+     "verdict": "supported",
+     "reason": "The text states indices are between 0 and 2^32 and not between 0 and size(ring).",
+     "quote": "The particularity of these index is that they are not between 0 and size(ring). These indexes are between 0 and 2^32"
+    },
+    {
+     "id": 7,
+     "cited": [
+      1,
+      4,
+      9
+     ],
+     "claim": "This is only possible because the ring size (`count`) must be a power of two [1, 4, 9].",
+     "verdict": "supported",
+     "reason": "The sources state that the ring size count must be a power of two.",
+     "quote": "The ring size is set to count, which must be a power of two."
+    },
+    {
+     "id": 8,
+     "cited": [
+      4,
+      9
+     ],
+     "claim": "The mask is calculated as `count - 1` [4, 9].",
+     "verdict": "not_supported",
+     "reason": "Source 4 lists 'mask' as a field but does not provide its calculation formula.",
+     "quote": "uint32_t | mask"
+    },
+    {
+     "id": 9,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "**Full/Empty Differentiation:** The real usable ring size is `count - 1` [1, 9].",
+     "verdict": "supported",
+     "reason": "The source explicitly states the usable ring size is count-1.",
+     "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring."
+    },
+    {
+     "id": 10,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "This design choice allows the system to distinguish between a completely full ring and a completely empty ring by comparing head and tail values [1, 9].",
+     "verdict": "supported",
+     "reason": "The source explains the reason for the count-1 size is to differentiate full from empty.",
+     "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring."
+    },
+    {
+     "id": 11,
+     "cited": [
+      1,
+      2,
+      3
+     ],
+     "claim": "The `rte_ring` supports several modes of operation, which define how producers and consumers interact with the shared indices [1, 2, 3]:",
+     "verdict": "supported",
+     "reason": "The sources list specific flags and modes for producer and consumer behaviors.",
+     "quote": "One of mutually exclusive flags that define producer behavior... One of mutually exclusive flags that define consumer behavior"
+    },
+    {
+     "id": 12,
+     "cited": [
+      1,
+      3
+     ],
+     "claim": "| **SP/SC** | Single-Producer | Single-Consumer | Only one thread enqueues and one thread dequeues [1, 3]. |",
+     "verdict": "supported",
+     "reason": "Source 3 explicitly defines SP/SC as single-producer/single-consumer where only one thread is allowed at a time.",
+     "quote": "Single-producer (/single-consumer) mode. In this mode only one thread at a time is allowed to enqueue (/dequeue) objects to (/from) the ring."
+    },
+    {
+     "id": 13,
+     "cited": [
+      1,
+      3
+     ],
+     "claim": "| **MP/MC** | Multi-Producer | Multi-Consumer | Multiple threads can enqueue and dequeue concurrently [1, 3]. This is the default mode [3]. |",
+     "verdict": "supported",
+     "reason": "Source 3 confirms MP/MC is the default and allows multiple threads to enqueue/dequeue.",
+     "quote": "Multi-producer (/multi-consumer) mode. This is a default enqueue (/dequeue) mode for the ring. In this mode multiple threads can enqueue (/dequeue) objects to (/from) the ring."
+    },
+    {
+     "id": 14,
+     "cited": [
+      3,
+      6
+     ],
+     "claim": "| **MP_RTS / MC_RTS** | Multi-Producer (RTS) | Multi-Consumer (RTS) | Relaxed Tail Sync: The tail value is updated only by the last thread to finish an operation, rather than every thread [3, 6]. |",
+     "verdict": "supported",
+     "reason": "The source describes MP_RTS/MC_RTS as having tail value increased only by the last thread.",
+     "quote": "The main difference from the original MP/MC algorithm is that tail value is increased not by every thread that finished enqueue/dequeue, but only by the last one."
+    },
+    {
+     "id": 15,
+     "cited": [
+      1,
+      2
+     ],
+     "claim": "| **MP_HTS / MC_HTS** | Multi-Producer (HTS) | Multi-Consumer (HTS) | Head-Tail Sync mode [1, 2]. |",
+     "verdict": "supported",
+     "reason": "The sources describe MP_HTS and MC_HTS as multi-producer/multi-consumer Head-Tail Sync modes.",
+     "quote": "RING_F_MP_HTS_ENQ: If this flag is set, the default behavior when using rte_ring_enqueue() or rte_ring_enqueue_bulk() is \"multi-producer HTS mode\".\\nRING_F_MC_HTS_DEQ: If this flag is set, the default behavior when using rte_ring_dequeue() or rte_ring_dequeue_bulk() is \"multi-consumer HTS mode\"."
+    },
+    {
+     "id": 16,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "The implementation achieves lock-free behavior by modifying head and tail pointers atomically [1, 9].",
+     "verdict": "supported",
+     "reason": "The source confirms lockless implementation via atomic modification of pointers.",
+     "quote": "Lockless implementation. ... Head and tail pointers are modified atomically, allowing concurrent access to it."
+    },
+    {
+     "id": 17,
+     "cited": [
+      8,
+      16
+     ],
+     "claim": "In multi-producer scenarios, this involves an atomic compare-and-swap (CAS) to ensure only one thread claims a specific slot [8, 16].",
+     "verdict": "supported",
+     "reason": "Source 8 shows a compare_exchange_n (CAS) and Source 16 shows a compare_exchange_weak for multi-producer push.",
+     "quote": "success = __atomic_compare_exchange_n(&r->prod.head, old_head, *new_head, 0, __ATOMIC_ACQUIRE"
+    },
+    {
+     "id": 18,
+     "cited": [
+      1,
+      8
+     ],
+     "claim": "In multi-consumer scenarios, this is also handled via atomic operations to prevent multiple consumers from retrieving the same object [1, 8].",
+     "verdict": "supported",
+     "reason": "The ring uses atomic head and tail pointer modifications for concurrent access.",
+     "quote": "Head and tail pointers are modified atomically, allowing concurrent access to it."
+    },
+    {
+     "id": 19,
+     "cited": [
+      16
+     ],
+     "claim": "Lock-Free:** While the structure is lock-free, specific implementations (like those described in community literature) may use spin-locks or atomic fences to ensure FIFO ordering in multi-producer scenarios [16].",
+     "verdict": "supported",
+     "reason": "The code uses a spinlock and atomic fences to ensure FIFO ordering.",
+     "quote": "while (writer.second.load(std::memory_order_acquire) != head) {\nspinlock.wait();\n}"
+    },
+    {
+     "id": 20,
+     "cited": [
+      17,
+      19
+     ],
+     "claim": "Memory barriers are critical to ensuring that the data within the objects table is visible to other cores before the index updates are observed [17, 19].",
+     "verdict": "supported",
+     "reason": "Source 17 states the barrier ensures data is guaranteed to be correctly updated before accessing it.",
+     "quote": "It needs to be called before accessing indexed data to ensure that the data itself is guaranteed to be correctly updated."
+    },
+    {
+     "id": 21,
+     "cited": [
+      6,
+      14
+     ],
+     "claim": "**Store-Release / Load-Acquire:** The ring uses \"release\" semantics for writes to the tail/head and \"acquire\" semantics for reads [6, 14].",
+     "verdict": "supported",
+     "reason": "Source 6 describes using __atomic_store_n with __ATOMIC_RELEASE and __atomic_load_n with __ATOMIC_ACQUIRE.",
+     "quote": "Synchronize the load-acquires of prod.tail and cons.tail with store-releases of update_tail"
+    },
+    {
+     "id": 22,
+     "cited": [
+      14,
+      19
+     ],
+     "claim": "A store-release ensures that all preceding memory writes (the actual data in the object table) are visible before the index update is committed [14, 19].",
+     "verdict": "supported",
+     "reason": "The text states RELEASE ensures producer's writes are visible once the consumer ACQUIREs the tail pointer.",
+     "quote": "Indeed the RELEASE ensures that the producer’s writes will be visible by the consumer once she ACQUIRE the updated producer’s tail pointer"
+    },
+    {
+     "id": 23,
+     "cited": [
+      5,
+      12
+     ],
+     "claim": "A load-acquire ensures that subsequent reads do not start until the index update is fully observed [5, 12].",
+     "verdict": "not_supported",
+     "reason": "The sources do not mention an 'index update' in relation to load-acquire.",
+     "quote": ""
+    },
+    {
+     "id": 24,
+     "cited": [
+      17
+     ],
+     "claim": "This ensures that the data itself is guaranteed to be correctly updated before the CPU attempts to read it [17].",
+     "verdict": "proposal_or_outdated",
+     "reason": "The claim describes a patch from a 2016 mailing list, not the current merged API.",
+     "quote": "[dpdk-dev] [PATCH] lib: move rte_ring read barrier to correct location"
+    },
+    {
+     "id": 25,
+     "cited": [
+      5,
+      20
+     ],
+     "claim": "**Architecture Specifics:** On x86 CPUs, memory operations on a single core usually happen in program order, but since these CPUs buffer stores, barriers are still required to ensure sequential consistency across cores [5, 20].",
+     "verdict": "supported",
+     "reason": "Source 5 confirms x86 memory operations occur in program order but buffer stores.",
+     "quote": "On x86 CPUs... memory operations on a single CPU core happen in program order. However, these CPUs do buffer stores, so they’re not sequentially consistent unless you use fence instructions such as MFENCE."
+    },
+    {
+     "id": 26,
+     "cited": [
+      8
+     ],
+     "claim": "**Atomic Load Optimization:** Moving atomic loads outside of loops (e.g., in `__rte_ring_move_prod_head`) can reduce latency by 1% to 5% [8].",
+     "verdict": "proposal_or_outdated",
+     "reason": "The source is a mailing-list patch, not the current merged API.",
+     "quote": "[dpdk-stable] [PATCH v3 2/2] ring: move the atomic load of head\tabove the loop"
+    },
+    {
+     "id": 27,
+     "cited": [
+      6
+     ],
+     "claim": "**C11 Memory Model:** The use of `__atomic_load_n` with `__ATOMIC_RELAXED` and `__atomic_store_n` with `__ATOMIC_RELEASE` provides a mechanism to synchronize the tail, ensuring that all ring updates are seen by observers as soon as they see the updated tail [6].",
+     "verdict": "proposal_or_outdated",
+     "reason": "The source is a mailing-list patch, not the merged API.",
+     "quote": "Type: mailing-list"
+    },
+    {
+     "id": 28,
+     "cited": [
+      15
+     ],
+     "claim": "**Memory Alignment:** The `rte_ring` structure uses padding fields (`pad0`, `pad1`, `pad2`) to ensure that the producer and consumer status structures are on different cache lines [15].",
+     "verdict": "supported",
+     "reason": "The patch adds padding fields to provide empty cache lines between producer and consumer data.",
+     "quote": "This patch removes the extra alignment constraint and adds the empty cache lines using padding fields in the structure."
+    },
+    {
+     "id": 29,
+     "cited": [
+      16
+     ],
+     "claim": "This prevents \"false sharing,\" where multiple cores contend for the same cache line, degrading performance [16].",
+     "verdict": "supported",
+     "reason": "The text states alignas is used to prevent false sharing.",
+     "quote": "alignas(CACHE_LINE_SIZE) used here is to prevent false sharing to happen."
+    },
+    {
+     "id": 30,
+     "cited": [
+      1
+     ],
+     "claim": "**Non-Preemptibility:** The ring implementation is not preemptible [1].",
+     "verdict": "supported",
+     "reason": "The source explicitly states the ring implementation is not preemptible.",
+     "quote": "Note: the ring implementation is not preemptible."
+    },
+    {
+     "id": 31,
+     "cited": [
+      1
+     ],
+     "claim": "**Memory Sharing:** The memory provided by the caller for the ring may not be shareable among different DPDK processes [1].",
+     "verdict": "supported",
+     "reason": "The source states memory may not be shareable among dpdk processes.",
+     "quote": "Indeed, the memory given by the caller may not be shareable among dpdk processes."
+    },
+    {
+     "id": 32,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "| `count` | Must be a power of two [1, 9] |",
+     "verdict": "supported",
+     "reason": "The source states count must be a power of two.",
+     "quote": "count | The number of elements in the ring (must be a power of 2, unless RING_F_EXACT_SZ is set in flags)."
+    },
+    {
+     "id": 33,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "| `count` (Usable) | `count - 1` [1, 9] |",
+     "verdict": "supported",
+     "reason": "The source confirms the usable size is count-1.",
+     "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring."
+    },
+    {
+     "id": 34,
+     "cited": [
+      3
+     ],
+     "claim": "| `name` | Unique identifier [3] |",
+     "verdict": "supported",
+     "reason": "A ring is identified by a unique name and duplicates are not allowed.",
+     "quote": "A ring is identified by a unique name. It is not possible to create two rings with the same name"
+    },
+    {
+     "id": 35,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "| `flags` | OR of `RING_F_SP_ENQ`, `RING_F_MP_RTS_ENQ`, `RING_F_MP_HTS_ENQ`, `RING_F_SC_DEQ`, `RING_F_MC_RTS_DEQ`, `RING_F_MC_HTS_DEQ` [1, 9] |",
+     "verdict": "supported",
+     "reason": "The source lists these specific flags as an OR.",
+     "quote": "flags | An OR of the following: ... RING_F_SP_ENQ ... RING_F_MP_RTS_ENQ ... RING_F_MP_HTS_ENQ ... RING_F_SC_DEQ ... RING_F_MC_RTS_DEQ ... RING_F_MC_HTS_DEQ"
+    },
+    {
+     "id": 36,
+     "cited": [
+      9
+     ],
+     "claim": "| `rte_ring_get_memsize()` | Returns sum of structure size and object table size, aligned to cache line [9] |",
+     "verdict": "supported",
+     "reason": "The function returns the sum of the structure and object table sizes, aligned to a cache line.",
+     "quote": "This value is the sum of the size of the structure rte_ring and the size of the memory needed by the objects pointers. The value is aligned to a cache line size."
+    },
+    {
+     "id": 37,
+     "cited": [
+      15
+     ],
+     "claim": "| `prod` / `cons` alignment | Cache-line aligned [15] |",
+     "verdict": "supported",
+     "reason": "The code shows the prod and cons fields are updated to use __rte_cache_aligned.",
+     "quote": "+ struct rte_ring_headtail prod __rte_cache_aligned; ... + struct rte_ring_headtail cons __rte_cache_aligned;"
+    }
+   ]
+  },
+  "6rqlite6": {
+   "claims": 61,
+   "seconds": 126.9,
+   "calls": 27,
+   "timeout": false,
+   "skipped_gap_statements": 3,
+   "failed_calls": 0,
+   "verdicts": {
+    "supported": 51,
+    "not_supported": 7,
+    "skipped_gap": 3
+   },
+   "rows": [
+    {
+     "id": 1,
+     "cited": [
+      10
+     ],
+     "claim": "The STM32 SPI peripheral is a high-speed, full-duplex serial communication interface used to exchange data with external devices such as sensors, memory chips, and displays [10].",
+     "verdict": "supported",
+     "reason": "The source describes it as a high-speed, full-duplex interface for these devices.",
+     "quote": "The SPI (Serial Peripheral Interface) peripheral in STM32 microcontrollers is a high-speed, full-duplex communication interface designed for efficient data exchange between the MCU and external devices such as sensors, displays, memory chips"
+    },
+    {
+     "id": 2,
+     "cited": [
+      1,
+      4,
+      11
+     ],
+     "claim": "It supports both Master and Slave modes and can be configured for various clock polarities (CPOL), clock phases (CPHA), and data frame formats [1, 4, 11].",
+     "verdict": "supported",
+     "reason": "Sources describe Master mode, CPOL, CPHA, and LSBFIRST/data frame settings.",
+     "quote": "MSTR: master mdoe... CPOL and CPHA to 0... LSBFIRST bit in the SPI_CR1 register."
+    },
+    {
+     "id": 3,
+     "cited": [
+      1,
+      4,
+      6
+     ],
+     "claim": "Key features include software slave management (SSM), internal slave select (SSI), and the ability to use DMA for data transmission and reception [1, 4, 6].",
+     "verdict": "supported",
+     "reason": "Sources 1, 4, and 6 mention SSM and SSI; source 4 details DMA for transmission.",
+     "quote": "SPI2->CR1 |= SPI_CR1_SSM | SPI_CR1_SSI | SPI_CR1_MSTR; ... SPI1->CR1 |= SPI_CR1_SSI; SPI1->CR1 |= SPI_CR1_SSM;"
+    },
+    {
+     "id": 4,
+     "cited": [
+      5,
+      12,
+      13
+     ],
+     "claim": "The baud rate is determined by the peripheral clock (PCLK) and a configurable prescaler [5, 12, 13].",
+     "verdict": "supported",
+     "reason": "All sources confirm baud rate depends on peripheral clock and a prescaler.",
+     "quote": "the STM32’s SPI baud rate is based on the following two factors: APB peripheral clock, prescaler (for baud rate)"
+    },
+    {
+     "id": 5,
+     "cited": [
+      3,
+      11
+     ],
+     "claim": "The SPI peripheral is controlled through a series of registers, primarily the Control Register 1 (CR1), Control Register 2 (CR2), and the Status Register (SR) [3, 11].",
+     "verdict": "supported",
+     "reason": "Sources 3 and 11 identify CR1, CR2, and SR as key registers for SPI.",
+     "quote": "The first register of the SPI port registers is the CR1 register... The second register is the CR2 register... The third register is the SR register"
+    },
+    {
+     "id": 6,
+     "cited": [
+      3,
+      11
+     ],
+     "claim": "The CR1 register is used to configure the primary operational parameters of the SPI [3, 11].",
+     "verdict": "supported",
+     "reason": "Source 11 shows CR1 being used to set CPOL, CPHA, Master Mode, and BR.",
+     "quote": "SPI1->CR1 |= (1<<0)|(1<<1); // CPOL=1, CPHA=1\nSPI1->CR1 |= (1<<2); // Master Mode\nSPI1->CR1 |= (3<<3); // BR[2:0] = 011"
+    },
+    {
+     "id": 7,
+     "cited": [
+      1,
+      4,
+      6,
+      11
+     ],
+     "claim": "**MSTR (Master Mode):** Sets the peripheral to act as the master [1, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "The MSTR bit in CR1 is used to set the master mode.",
+     "quote": "SPI2->CR1 |= SPI_CR1_SSM | SPI_CR1_SSI | SPI_CR1_MSTR;"
+    },
+    {
+     "id": 8,
+     "cited": [
+      1,
+      6,
+      7,
+      11
+     ],
+     "claim": "**SPE (SPI Enable):** Enables the SPI peripheral [1, 6, 7, 11].",
+     "verdict": "supported",
+     "reason": "The SPE bit is used to enable the SPI peripheral in multiple sources.",
+     "quote": "SPE: enable SPI"
+    },
+    {
+     "id": 9,
+     "cited": [
+      1,
+      4,
+      6,
+      11
+     ],
+     "claim": "**SSM (Software Slave Management):** When set, the NSS (Slave Select) signal is managed by software [1, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "SSM bit is used for software slave management.",
+     "quote": "// SSM: software slave management (no NSS)"
+    },
+    {
+     "id": 10,
+     "cited": [
+      1,
+      4,
+      6,
+      11
+     ],
+     "claim": "**SSI (Internal Slave Select):** Used in conjunction with SSM; it is set to 1 to indicate the internal slave select is active [1, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "SSI bit is used for internal slave select.",
+     "quote": "// SSI: internal slave select"
+    },
+    {
+     "id": 11,
+     "cited": [
+      1,
+      5,
+      12,
+      13
+     ],
+     "claim": "**BR (Baud Rate Prescaler):** Determines the SPI clock frequency based on the peripheral clock [1, 5, 12, 13].",
+     "verdict": "supported",
+     "reason": "Sources confirm the baud rate is determined by the prescaler and peripheral clock.",
+     "quote": "the STM32’s SPI baud rate is based on the following two factors: APB peripheral clock prescaler (for baud rate)"
+    },
+    {
+     "id": 12,
+     "cited": [
+      4,
+      11,
+      13
+     ],
+     "claim": "**CPOL (Clock Polarity):** Determines the idle state of the clock signal [4, 11, 13].",
+     "verdict": "not_supported",
+     "reason": "The sources mention CPOL but do not define its function as determining the idle state.",
+     "quote": ""
+    },
+    {
+     "id": 13,
+     "cited": [
+      4,
+      11,
+      13
+     ],
+     "claim": "**CPHA (Clock Phase):** Determines which clock edge triggers data capture [4, 11, 13].",
+     "verdict": "not_supported",
+     "reason": "The sources mention CPHA but do not define its function as determining the trigger edge.",
+     "quote": ""
+    },
+    {
+     "id": 14,
+     "cited": [
+      1,
+      4,
+      11
+     ],
+     "claim": "**LSBFIRST:** Determines if the least significant bit or most significant bit is transmitted first [1, 4, 11].",
+     "verdict": "supported",
+     "reason": "The LSBFIRST bit determines the transmission order of bits.",
+     "quote": "bit transmission and then shifted out serially to the MOSI pin MSB first or LSB first depending on the LSBFIRST bit in the SPI_CR1 register."
+    },
+    {
+     "id": 15,
+     "cited": [
+      4,
+      7,
+      11
+     ],
+     "claim": "**DFF (Data Frame Format):** Configures the data size (e.g., 8-bit mode) [4, 7, 11].",
+     "verdict": "supported",
+     "reason": "Sources 4 and 7 explicitly link DFF to 8-bit data mode.",
+     "quote": "/*Set 8 bit data mode*/\nSPI1->CR1 &= ~SPI_CR1_DFF;"
+    },
+    {
+     "id": 16,
+     "cited": [
+      7,
+      11
+     ],
+     "claim": "**CRCEN (CRC Enable):** Enables/disables CRC calculation [7, 11].",
+     "verdict": "supported",
+     "reason": "Source 7 shows the CRCEN bit being used to turn off CRC.",
+     "quote": "hspi->Instance->CR1 &= ~SPI_CR1_CRCEN;"
+    },
+    {
+     "id": 17,
+     "cited": [
+      7
+     ],
+     "claim": "**BIDIMODE (Bidirectional Mode):** Configures the SPI for 2-line unidirectional mode [7].",
+     "verdict": "supported",
+     "reason": "The source code shows a comment for BIDIMODE being set to 2-line unidirectional mode.",
+     "quote": "//turn on 2-line unidirectional mode\nhspi->Instance->CR1 &= ~SPI_CR1_BIDIMODE;"
+    },
+    {
+     "id": 18,
+     "cited": [
+      3,
+      4,
+      6,
+      7,
+      11
+     ],
+     "claim": "The CR2 register handles specific operational flags and DMA configurations [3, 4, 6, 7, 11].",
+     "verdict": "supported",
+     "reason": "Sources describe CR2 as a control register for DMA and other settings.",
+     "quote": "The second register is the CR2 register, or the SPI control register 2."
+    },
+    {
+     "id": 19,
+     "cited": [
+      4
+     ],
+     "claim": "**TXDMAEN (Transmit DMA Enable):** Enables DMA for the TX buffer [4].",
+     "verdict": "supported",
+     "reason": "The source confirms TXDMAEN is used to enable SPI TX with DMA.",
+     "quote": "/*Enable SPI TX with DMA*/\nSPI1->CR2|=SPI_CR2_TXDMAEN;"
+    },
+    {
+     "id": 20,
+     "cited": [
+      1
+     ],
+     "claim": "**RXNEIE (RX Not Empty Interrupt Enable):** Generates an interrupt when the RX buffer is not empty [1].",
+     "verdict": "supported",
+     "reason": "The source states an interrupt is generated if the RXNEIE bit is set.",
+     "quote": "An interrupt is generated if the RXNEIE bit is set in the SPI_CR2 register"
+    },
+    {
+     "id": 21,
+     "cited": [
+      1
+     ],
+     "claim": "**TXEIE (TX Empty Interrupt Enable):** Generates an interrupt when the Tx buffer is empty [1].",
+     "verdict": "not_supported",
+     "reason": "The source states TXE is set when data is transferred to the shift register, not when the buffer is empty.",
+     "quote": "The TXE flag is set on the transfer of data from the Tx Buffer to the shift register"
+    },
+    {
+     "id": 22,
+     "cited": [
+      6
+     ],
+     "claim": "**FRXTH (Receive FIFO Threshold):** Used to disable the receive FIFO [6].",
+     "verdict": "supported",
+     "reason": "The source explicitly states that FRXTH is used to disable the receive FIFO.",
+     "quote": "/* Disable receive FIFO*/\nSPI1->CR2 = SPI_CR2_FRXTH;"
+    },
+    {
+     "id": 23,
+     "cited": [
+      6
+     ],
+     "claim": "**SSOE (Slave Select Output Enable):** Used when hardware NSS is required [6].",
+     "verdict": "supported",
+     "reason": "The user adds SSOE to the CR2 register to attempt using hardware NSS.",
+     "quote": "SPI1->CR2 = SPI_CR2_FRXTH | SPI_CR2_SSOE;"
+    },
+    {
+     "id": 24,
+     "cited": [
+      3,
+      4,
+      6,
+      11
+     ],
+     "claim": "The SR register provides real-time status of the SPI peripheral [3, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "Sources 3, 4, 6, and 11 all identify the SR register as the SPI status register.",
+     "quote": "The third register is the SR register, or the SPI status register."
+    },
+    {
+     "id": 25,
+     "cited": [
+      1
+     ],
+     "claim": "**TXE (Transmit Buffer Empty):** Set when data is transferred from the Tx Buffer to the shift register [1].",
+     "verdict": "supported",
+     "reason": "The source confirms TXE is set upon transfer to the shift register.",
+     "quote": "The TXE flag is set on the transfer of data from the Tx Buffer to the shift register"
+    },
+    {
+     "id": 26,
+     "cited": [
+      1
+     ],
+     "claim": "**RXNE (Receive Not Empty):** Set when data is transferred to the Rx Buffer [1].",
+     "verdict": "supported",
+     "reason": "The source states RXNE is set when data is transferred to the RX Buffer.",
+     "quote": "The data in the shift register is transferred to the RX Buffer and the RXNE flag is set"
+    },
+    {
+     "id": 27,
+     "cited": [
+      4
+     ],
+     "claim": "**BSY (Busy Flag):** Indicates if the SPI peripheral is currently transmitting or receiving [4].",
+     "verdict": "supported",
+     "reason": "The source uses the BSY flag to check if the SPI is busy.",
+     "quote": "while((SPI1->SR & (SPI_SR_BSY))){}"
+    },
+    {
+     "id": 28,
+     "cited": [
+      4,
+      7
+     ],
+     "claim": "**OVR (Overrun Flag):** Indicates an overrun error; cleared by reading the DR and SR registers [4, 7].",
+     "verdict": "supported",
+     "reason": "Source 4 and 7 both describe clearing the OVR flag by reading DR and SR.",
+     "quote": "/*Clear OVR flag*/\n(void)SPI1->DR;\n(void)SPI1->SR;"
+    },
+    {
+     "id": 29,
+     "cited": [
+      1,
+      3,
+      4,
+      6,
+      11
+     ],
+     "claim": "The DR register is used to hold the data being transmitted or received [1, 3, 4, 6, 11].",
+     "verdict": "supported",
+     "reason": "Sources describe the DR register as the location for buffered data and data transmission.",
+     "quote": "When the SPI_DR register is read, the SPI peripheral returns this buffered value."
+    },
+    {
+     "id": 30,
+     "cited": [
+      1
+     ],
+     "claim": "**Transmission:** Data is shifted out serially to the MOSI pin [1].",
+     "verdict": "supported",
+     "reason": "The source states data is shifted out serially to the MOSI pin.",
+     "quote": "shifted out serially to the MOSI pin"
+    },
+    {
+     "id": 31,
+     "cited": [
+      1
+     ],
+     "claim": "**Reception:** Data received in the shift register is moved to the Rx buffer; reading the DR register returns this buffered value [1].",
+     "verdict": "supported",
+     "reason": "The source describes the move to Rx buffer and DR register behavior.",
+     "quote": "a copy of the data byte received in the shift register is moved to the Rx buffer. When the SPI_DR register is read, the SPI peripheral returns this buffered value."
+    },
+    {
+     "id": 32,
+     "cited": [
+      1
+     ],
+     "claim": "**Clearing Flags:** Reading the DR register clears the RXNE bit [1].",
+     "verdict": "supported",
+     "reason": "The source states reading the SPI_DR register clears the RXNE bit.",
+     "quote": "Clearing the RXNE bit is performed by reading the SPI_DR register."
+    },
+    {
+     "id": 33,
+     "cited": [
+      5,
+      12,
+      13
+     ],
+     "claim": "The SPI baud rate is calculated based on the peripheral clock (PCLK) and the prescaler value configured in the BR bits of the CR1 register [5, 12, 13].",
+     "verdict": "supported",
+     "reason": "Sources confirm calculation using peripheral clock and prescaler, with source 12 specifying CR1 register.",
+     "quote": "SPI1->CR1 |= (3U << SPI_CR1_BR_Pos); /* ÷16 → 5.25 MHz */"
+    },
+    {
+     "id": 34,
+     "cited": [
+      12,
+      13
+     ],
+     "claim": "The prescaler options vary depending on the specific STM32 series [12, 13].",
+     "verdict": "supported",
+     "reason": "Source 13 shows different clock sources and speeds for SPI1 versus SPI2 and SPI3.",
+     "quote": "SPI1: clock source is PCLK2, 84MHz (max). ... SPI2 and SPI3: clock source is 42MHz (max)."
+    },
+    {
+     "id": 35,
+     "cited": [
+      2
+     ],
+     "claim": "Note: On the STM32H7 series, the prescaler definitions in the HAL driver differ from older series, using specific bit shifts (e.g., `SPI_BAUDRATEPRESCALER_256` is defined as `0x70000000UL`) [2].",
+     "verdict": "supported",
+     "reason": "The source shows the STM32H7xx_HAL_Driver definitions for prescalers, including 0x70000000UL for 256.",
+     "quote": "#define SPI_BAUDRATEPRESCALER_256 (0x70000000UL)"
+    },
+    {
+     "id": 36,
+     "cited": [
+      13,
+      15
+     ],
+     "claim": "SPI communication timing is defined by Clock Polarity (CPOL) and Clock Phase (CPHA) [13, 15].",
+     "verdict": "supported",
+     "reason": "Both sources discuss CPOL and CPHA in the context of SPI configuration and timing.",
+     "quote": "Clock polarity (CPOL)/ Clock phase (CPHA)\nCPOL_Low/ CPHA_1Edge | CPOL_Low/ CPHA_2Edge\nCPOL_High/ CPHA_1Edge | CPOL_High/ CPHA_2Edge"
+    },
+    {
+     "id": 37,
+     "cited": [
+      15
+     ],
+     "claim": "**Setup Time ($t_{SU}$):** The minimum time required before the clocking edge for the data to be stable [15].",
+     "verdict": "supported",
+     "reason": "The source defines setup time as the minimum time required before the clocking edge.",
+     "quote": "Setup time is the minimum time required before the clocking edge for which the"
+    },
+    {
+     "id": 38,
+     "cited": [
+      15
+     ],
+     "claim": "**Hold Time ($t_H$):** The minimum time required after the clocking edge for the data to remain stable [15].",
+     "verdict": "not_supported",
+     "reason": "The source does not provide a definition for hold time.",
+     "quote": ""
+    },
+    {
+     "id": 39,
+     "cited": [
+      15
+     ],
+     "claim": "**Propagation Delay:** The time required for the data to arrive on the output line (e.g., DOUT) after the clock edge [15].",
+     "verdict": "supported",
+     "reason": "The source describes propagation delay as the time required to get data out on DOUT.",
+     "quote": "This is a propagation delay showing the amount of time required from the rising edge of SCLK to get data out on DOUT."
+    },
+    {
+     "id": 40,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles low, data is clocked in on the leading edge [15].",
+     "verdict": "not_supported",
+     "reason": "The source mentions leading edge for SPI mode 0, but does not specify SCLK idles low.",
+     "quote": ""
+    },
+    {
+     "id": 41,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles low, data is clocked in on the falling edge [15].",
+     "verdict": "supported",
+     "reason": "The source describes SPI Mode 1 where SCLK idles low and data is clocked in at falling edge.",
+     "quote": "Device uses SPI Mode 1: SCLK idles low, data clocked in at falling edge of SCLK"
+    },
+    {
+     "id": 42,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles high, data is clocked in on the leading edge [15].",
+     "verdict": "not_supported",
+     "reason": "The source does not mention SCLK idling high with data clocked in on the leading edge.",
+     "quote": ""
+    },
+    {
+     "id": 43,
+     "cited": [
+      15
+     ],
+     "claim": "SCLK idles high, data is clocked in on the falling edge [15].",
+     "verdict": "not_supported",
+     "reason": "The source does not mention SCLK idling high with data clocked in on the falling edge.",
+     "quote": ""
+    },
+    {
+     "id": 44,
+     "cited": [
+      4,
+      7
+     ],
+     "claim": "The OVR flag is cleared by reading both the DR and SR registers [4, 7].",
+     "verdict": "supported",
+     "reason": "Source 4 and 7 explicitly show reading both DR and SR to clear the flag.",
+     "quote": "/*Clear OVR flag*/\n(void)SPI1->DR;\n(void)SPI1->SR;"
+    },
+    {
+     "id": 45,
+     "cited": [
+      6,
+      11
+     ],
+     "claim": "**Master/Slave Management:** If software slave management (SSM) is used, the NSS pin is not controlled by the hardware; the user must manage the CS pin manually [6, 11].",
+     "verdict": "supported",
+     "reason": "The source states that manual GPIO control of CS implies software NSS.",
+     "quote": "If you're controlling the CS pin manually as a GPIO output pin, you want software NSS."
+    },
+    {
+     "id": 46,
+     "cited": [
+      1
+     ],
+     "claim": "**Clock Source:** For SPI2, the clock source is PCLK1 (e.g., 50 MHz) [1].",
+     "verdict": "supported",
+     "reason": "The source links SPI2 to APB1, which is 50MHz.",
+     "quote": "SPI2, SPI3 -> APB1 -> 50MHz"
+    },
+    {
+     "id": 47,
+     "cited": [
+      1
+     ],
+     "claim": "For SPI1, the clock source is PCLK2 (e.g., 100 MHz) [1].",
+     "verdict": "supported",
+     "reason": "The source links SPI1 to APB2, which is 100MHz.",
+     "quote": "SPI1, SPI4, SPI5 -> APB2 -> 100MHz"
+    },
+    {
+     "id": 48,
+     "cited": [
+      1
+     ],
+     "claim": "| **SPI1 Clock Source** | APB2 (up to 100 MHz) | [1] |",
+     "verdict": "supported",
+     "reason": "The source links SPI1 to APB2 at 100MHz.",
+     "quote": "SPI1, SPI4, SPI5 -> APB2 -> 100MHz"
+    },
+    {
+     "id": 49,
+     "cited": [
+      1
+     ],
+     "claim": "| **SPI2/SPI3 Clock Source** | APB1 (up to 50 MHz) | [1] |",
+     "verdict": "supported",
+     "reason": "The source links SPI2 and SPI3 to APB1 at 50MHz.",
+     "quote": "SPI2, SPI3 -> APB1 -> 50MHz"
+    },
+    {
+     "id": 50,
+     "cited": [
+      16
+     ],
+     "claim": "| **Max Frequency (STM32L476)** | 40 MHz (theoretical limit) | [16] |",
+     "verdict": "supported",
+     "reason": "The source states the theoretical limit for STM32L476 SPI is 40 MHz.",
+     "quote": "STM32L476 has SPI capable of frequencies up to a (theoretical) limit of 40 MHz"
+    },
+    {
+     "id": 51,
+     "cited": [
+      16
+     ],
+     "claim": "| **TPM Operation Frequency** | 10 MHz to 24 MHz | [16] |",
+     "verdict": "supported",
+     "reason": "The source specifies the required frequency range for TPM operation.",
+     "quote": "TPM must be able to operate at frequencies from 10 MHz to 24 MHz to comply with"
+    },
+    {
+     "id": 52,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (CR1)** | 0x00 | [3] |",
+     "verdict": "supported",
+     "reason": "The text states the CR1 register has an address offset of 0x00.",
+     "quote": "The first register of the SPI port registers is the CR1 register, or the SPI control register 1. This has an address offset of 0x00."
+    },
+    {
+     "id": 53,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (CR2)** | 0x04 | [3] |",
+     "verdict": "supported",
+     "reason": "The text states the CR2 register has an address offset of 0x04.",
+     "quote": "The second register is the CR2 register, or the SPI control register 2. This register has an address offset of 0x04."
+    },
+    {
+     "id": 54,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (SR)** | 0x08 | [3] |",
+     "verdict": "supported",
+     "reason": "The text states the SR register has an address offset of 0x08.",
+     "quote": "The third register is the SR register, or the SPI status register. This register has an address offset of 0x08."
+    },
+    {
+     "id": 55,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (DR)** | Not stated in the collected sources | [3] |",
+     "verdict": "skipped_gap",
+     "reason": "admits a gap in the sources",
+     "quote": ""
+    },
+    {
+     "id": 56,
+     "cited": [
+      3
+     ],
+     "claim": "| **Register Offset (I2SPR)** | Not stated in the collected sources | [3] |",
+     "verdict": "skipped_gap",
+     "reason": "admits a gap in the sources",
+     "quote": ""
+    },
+    {
+     "id": 57,
+     "cited": [
+      1,
+      4,
+      6,
+      7,
+      11
+     ],
+     "claim": "The exact bit positions for all flags in the CR1 and CR2 registers are not fully enumerated in a single table [1, 4, 6, 7, 11].",
+     "verdict": "supported",
+     "reason": "The sources show individual bit settings but do not provide a comprehensive table of all bit positions.",
+     "quote": ""
+    },
+    {
+     "id": 58,
+     "cited": [
+      15
+     ],
+     "claim": "The specific voltage limits and electrical characteristics (e.g., $V_{IH}$, $V_{IL}$, $I_{OH}$, $I_{OL}$) are not stated in the collected sources [15].",
+     "verdict": "skipped_gap",
+     "reason": "admits a gap in the sources",
+     "quote": ""
+    },
+    {
+     "id": 59,
+     "cited": [
+      3
+     ],
+     "claim": "The specific register addresses for the DR (Data Register) are not explicitly listed in the provided text [3].",
+     "verdict": "supported",
+     "reason": "The text does not mention the DR register's address.",
+     "quote": ""
+    },
+    {
+     "id": 60,
+     "cited": [
+      15
+     ],
+     "claim": "The exact timing values (in nanoseconds) for $t_{SU}$, $t_H$, and propagation delays for specific STM32 models are not provided [15].",
+     "verdict": "supported",
+     "reason": "The source does not provide specific nanosecond values for STM32 models.",
+     "quote": ""
+    },
+    {
+     "id": 61,
+     "cited": [
+      1
+     ],
+     "claim": "The specific GPIO pin numbers for all SPI instances across all STM32 models are not fully listed [1].",
+     "verdict": "supported",
+     "reason": "The source only lists specific pins for SPI2.",
+     "quote": "#define SCK_SPI2 PB_13\n#define MOSI_SPI2 PB_15\n#define MISO_SPI2 PB_14"
+    }
+   ]
+  },
+  "aqcubw2c": {
+   "claims": 44,
+   "seconds": 111.9,
+   "calls": 26,
+   "timeout": false,
+   "skipped_gap_statements": 0,
+   "failed_calls": 0,
+   "verdicts": {
+    "supported": 38,
+    "cannot_tell": 3,
+    "not_supported": 3
+   },
+   "rows": [
+    {
+     "id": 1,
+     "cited": [
+      12
+     ],
+     "claim": "The `io_uring` architecture represents a fundamental redesign of Linux asynchronous I/O, centered on the use of shared, lockless circular ring buffers between user space and the kernel [12].",
+     "verdict": "supported",
+     "reason": "The source describes io_uring as a fundamental redesign using two lockless circular ring buffers.",
+     "quote": "In Linux 5.1, kernel developer Jens Axboe introduced io_uring—a fundamental redesign of Linux asynchronous I/O. io_uring eliminates system call overhead by creating two lockless circular ring buffers shared directly between user memory and kernel memory"
+    },
+    {
+     "id": 2,
+     "cited": [
+      2,
+      7
+     ],
+     "claim": "By mapping the Submission Queue (SQ) and Completion Queue (CQ) into user memory, `io_uring` eliminates the overhead of frequent system calls for I/O submission and completion retrieval [2][7].",
+     "verdict": "supported",
+     "reason": "The text states that shared buffers allow avoiding the overhead of system calls.",
+     "quote": "letting you avoid the overhead of system calls."
+    },
+    {
+     "id": 3,
+     "cited": [
+      3,
+      10,
+      11
+     ],
+     "claim": "Key architectural features include Submission Queue Polling (SQPOLL) for eliminating syscall overhead entirely, registered buffers to minimize page pinning and mapping costs, and zero-copy (ZC) mechanisms for network transmission that bypass kernel-to-user memory copies [3][10][11].",
+     "verdict": "supported",
+     "reason": "The sources describe SQPOLL for syscall elimination, registered buffers, and ZC mechanisms.",
+     "quote": "This eliminates the need for the application to make system calls to submit I/O, reducing latency and CPU overhead"
+    },
+    {
+     "id": 4,
+     "cited": [
+      2,
+      7,
+      18
+     ],
+     "claim": "**Mechanism:** User space places Submission Queue Entries (SQEs) at the tail of the SQ [2][7][18].",
+     "verdict": "supported",
+     "reason": "The sources state that SQEs are added to the tail of the submission queue.",
+     "quote": "you create a submission queue entry, or SQE, describe the I/O operation you need to get done and add it to the tail of the submission queue (SQ)."
+    },
+    {
+     "id": 5,
+     "cited": [
+      7,
+      18
+     ],
+     "claim": "The kernel reads these entries from the head [7][18].",
+     "verdict": "supported",
+     "reason": "The kernel reads submission queue entries from the head.",
+     "quote": "you placed submission queue entries on the tail of the SQ and the kernel read off the head"
+    },
+    {
+     "id": 6,
+     "cited": [
+      2,
+      4,
+      7
+     ],
+     "claim": "**Structure:** Each SQE describes an I/O operation (e.g., `IORING_OP_READ`, `IORING_OP_SEND_ZC`) and its parameters [2][4][7].",
+     "verdict": "supported",
+     "reason": "SQEs describe the I/O operation and its parameters, equivalent to system calls.",
+     "quote": "you create a submission queue entry, or SQE, describe the I/O operation you need to get done and add it to the tail of the submission queue (SQ)."
+    },
+    {
+     "id": 7,
+     "cited": [
+      15
+     ],
+     "claim": "**Optimization:** The SQ ring helps avoid copying the SQE structure (64 bytes per request) into the kernel [15].",
+     "verdict": "supported",
+     "reason": "The source states the SQ ring helps with not copying the SQE structure into the kernel.",
+     "quote": "SQ ring helps with not copying the SQE structure (64 bytes per request) into the kernel"
+    },
+    {
+     "id": 8,
+     "cited": [
+      10,
+      19
+     ],
+     "claim": "**SQPOLL Mode:** When `IORING_SETUP_SQPOLL` is set, a kernel thread is spawned to monitor the SQ and submit requests on behalf of the application, removing the need for the application to call `io_uring_enter(2)` [10][19].",
+     "verdict": "cannot_tell",
+     "reason": "no verdict returned",
+     "quote": ""
+    },
+    {
+     "id": 9,
+     "cited": [
+      2,
+      7
+     ],
+     "claim": "**Mechanism:** The kernel places Completion Queue Entries (CQEs) at the tail of the CQ [2][7].",
+     "verdict": "supported",
+     "reason": "The source explicitly states the kernel places CQEs on the tail of the CQ.",
+     "quote": "the kernel places completion queue events or CQEs on the tail of the CQ"
+    },
+    {
+     "id": 10,
+     "cited": [
+      7,
+      18
+     ],
+     "claim": "User space reads these from the head [7][18].",
+     "verdict": "supported",
+     "reason": "User space reads completion queue events from the head.",
+     "quote": "the kernel places completion queue events or CQEs on the tail of the CQ and you read off its head"
+    },
+    {
+     "id": 11,
+     "cited": [
+      18
+     ],
+     "claim": "**Structure:** A CQE contains a result code (`res`), flags, and a `user_data` field [18].",
+     "verdict": "supported",
+     "reason": "The source defines the struct io_uring_cqe with these three fields.",
+     "quote": "struct io_uring_cqe {\n__u64 user_data; /* sqe->data submission passed back */\n__s32 res; /* result code for this event */\n__u32 flags;\n};"
+    },
+    {
+     "id": 12,
+     "cited": [
+      18
+     ],
+     "claim": "The `user_data` field is used to correlate a completion with a specific submission [18].",
+     "verdict": "supported",
+     "reason": "The text explicitly states user_data can be used to correlate submissions with completions.",
+     "quote": "Given that I/O requests can complete in any order, this field can be used to correlate a submission with a completion."
+    },
+    {
+     "id": 13,
+     "cited": [
+      7,
+      18
+     ],
+     "claim": "**Consumption:** The application must update the head index of the CQ after consuming a CQE to reflect the new state [7][18].",
+     "verdict": "supported",
+     "reason": "The application must update the head to reflect CQE consumption.",
+     "quote": "Once the CQE has been consumed or processed, the head needs to be updated to reflect the consumption of the CQE."
+    },
+    {
+     "id": 14,
+     "cited": [
+      12,
+      16
+     ],
+     "claim": "**Lockless Design:** The rings are designed to be lockless, utilizing head and tail pointers to manage the producer-consumer relationship [12][16].",
+     "verdict": "not_supported",
+     "reason": "Source 12 mentions lockless buffers but does not mention head/tail pointers.",
+     "quote": "io_uring eliminates system call overhead by creating two lockless circular ring buffers shared directly between user memory and kernel memory"
+    },
+    {
+     "id": 15,
+     "cited": [
+      2,
+      7
+     ],
+     "claim": "**Memory Mapping:** Shared buffers are established using `io_uring_setup(2)` and `mmap(2)` [2][7].",
+     "verdict": "supported",
+     "reason": "The source confirms using io_uring_setup(2) and mmap(2) to set up shared buffers.",
+     "quote": "Set up shared buffers with io_uring_setup(2) and mmap(2)"
+    },
+    {
+     "id": 16,
+     "cited": [
+      7
+     ],
+     "claim": "**Indexing:** The head index of a CQE must be masked with the size mask of the ring to determine the correct entry [7].",
+     "verdict": "supported",
+     "reason": "The text explicitly states the application must mask the current head index with the size mask.",
+     "quote": "the application must mask the current head index with the size mask of the ring."
+    },
+    {
+     "id": 17,
+     "cited": [
+      6,
+      8
+     ],
+     "claim": "**Purpose:** Registered buffers allow the kernel to pin memory and create long-term mappings once, rather than performing a map/unmap for every I/O operation [6][8].",
+     "verdict": "supported",
+     "reason": "The source states that registration maps the range once and avoids map/unmap for each IO.",
+     "quote": "it maps the specified range into the kernel once when the buffer is registered rather than doing a map and unmap for each IO every time IO is performed"
+    },
+    {
+     "id": 18,
+     "cited": [
+      8,
+      17
+     ],
+     "claim": "**Benefits:** This is particularly effective for small I/O operations and repeated buffer reuse, as it eliminates page pinning and mapping overhead [8][17].",
+     "verdict": "supported",
+     "reason": "The source states it is beneficial for small I/O, repeated reuse, and eliminates mapping/pinning overhead.",
+     "quote": "Registered buffers are most beneficial for applications that: \n· Perform many small I/O operations\n· Reuse the same buffers repeatedly\n· Need the lowest possible per-I/O overhead"
+    },
+    {
+     "id": 19,
+     "cited": [
+      8
+     ],
+     "claim": "**Requirements:** Buffers must be anonymous memory (e.g., `malloc`, `mmap` with `MAP_ANONYMOUS`) and cannot be file-backed [8].",
+     "verdict": "supported",
+     "reason": "The source specifies anonymous memory is required and file-backed memory is not supported.",
+     "quote": "The buffers must be anonymous memory (allocated via malloc(3), mmap(2) with MAP_ANONYMOUS, or similar). File-backed memory is not supported."
+    },
+    {
+     "id": 20,
+     "cited": [
+      6,
+      8
+     ],
+     "claim": "**Sparse Registration:** Applications can register a sparse buffer table using `io_uring_register_buffers_sparse(3)` and update individual slots later using `io_uring_register_buffers_update_tag(3)` [6][8].",
+     "verdict": "supported",
+     "reason": "The source describes using sparse registration and updating slots with the update_tag function.",
+     "quote": "Applications can register a sparse buffer table using io_uring_register_buffers_sparse(3). This creates a table with empty slots that can be filled in later using io_uring_register_buffers_update_tag(3)."
+    },
+    {
+     "id": 21,
+     "cited": [
+      3
+     ],
+     "claim": "**ZC Rx:** Removes the kernel-to-user copy on the network receive path, allowing packet data to be received directly into userspace memory [3].",
+     "verdict": "supported",
+     "reason": "The text explicitly states it removes kernel-to-user copy for direct userspace reception.",
+     "quote": "io_uring zero copy Rx (ZC Rx) is a feature that removes kernel-to-user copy on the network receive path, allowing packet data to be received directly into userspace memory."
+    },
+    {
+     "id": 22,
+     "cited": [
+      3
+     ],
+     "claim": "Unlike `TCP_ZEROCOPY_RECEIVE`, it has no strict alignment requirements and does not require `mmap()`/`munmap()` [3].",
+     "verdict": "supported",
+     "reason": "The text confirms no strict alignment requirements and no need for mmap/munmap.",
+     "quote": "This feature is different to TCP_ZEROCOPY_RECEIVE in that there are no strict alignment requirements and no need to mmap()/munmap()."
+    },
+    {
+     "id": 23,
+     "cited": [
+      3
+     ],
+     "claim": "**Hardware Requirements:** ZC Rx requires NIC hardware support for header/data split (splitting packets at the L4 boundary) and flow steering [3].",
+     "verdict": "supported",
+     "reason": "The source lists header/data split and flow steering as required NIC HW features.",
+     "quote": "Several NIC HW features are required for io_uring ZC Rx to work. ... Header/data split ... Flow steering"
+    },
+    {
+     "id": 24,
+     "cited": [
+      4
+     ],
+     "claim": "**ZC Send:** Operations like `IORING_OP_SEND_ZC` and `IORING_OP_SENDMSG_ZC` attempt to avoid intermediate copies [4].",
+     "verdict": "supported",
+     "reason": "The source states both operations try to avoid intermediate copies.",
+     "quote": "IORING_OP_SEND_ZC\nIssue the zerocopy equivalent of a send(2) system call. Similar to IORING_OP_SEND, but tries to avoid making intermediate copies of data."
+    },
+    {
+     "id": 25,
+     "cited": [
+      4
+     ],
+     "claim": "**Fallback Behavior:** ZC execution is not guaranteed; it may fall back to copying or fail with `-EOPNOTSUPP` if the protocol does not support it [4].",
+     "verdict": "supported",
+     "reason": "The source confirms it may fall back to copying or fail with -EOPNOTSUPP.",
+     "quote": "Zerocopy execution is not guaranteed and may fall back to copying. The request may also fail with -EOPNOTSUPP, when a protocol doesn't support zerocopy"
+    },
+    {
+     "id": 26,
+     "cited": [
+      11
+     ],
+     "claim": "**Completion Notifications:** For ZC networking, a \"really complete\" notification is required because a send completion does not imply the buffer is free (it may still be in the NIC's transmission queue) [11].",
+     "verdict": "supported",
+     "reason": "The text explains that send() completion doesn't mean the buffer is free from the queue.",
+     "quote": "the completion of a send() call (for example) does not imply that the associated buffer is no longer in use. ... the buffer itself may still be sitting in a network interface's transmission queue."
+    },
+    {
+     "id": 27,
+     "cited": [
+      11
+     ],
+     "claim": "`io_uring` handles this via its completion mechanism [11].",
+     "verdict": "supported",
+     "reason": "The source states io_uring already has a completion-notification mechanism for this.",
+     "quote": "Io_uring, instead, already has a completion-notification mechanism in place, so the \"really complete\" notifications fit in naturally."
+    },
+    {
+     "id": 28,
+     "cited": [
+      10,
+      19
+     ],
+     "claim": "| **SQPOLL** | Kernel thread polls the SQ [10][19] | Eliminates submission syscall overhead; provides lower/predictable latency [10] |",
+     "verdict": "cannot_tell",
+     "reason": "no verdict returned",
+     "quote": ""
+    },
+    {
+     "id": 29,
+     "cited": [
+      1,
+      5
+     ],
+     "claim": "| **COOP_TASKRUN** | Default behavior; interrupts user task on completion [1][5] | Ensures timely completion processing but may reduce batching efficiency [1] |",
+     "verdict": "supported",
+     "reason": "The source confirms default behavior interrupts tasks for timely completions but notes potential batching/performance trade-offs.",
+     "quote": "By default, io_uring will interrupt a task running in userspace when a completion event comes in. This is to ensure that completions run in a timely manner."
+    },
+    {
+     "id": 30,
+     "cited": [
+      5,
+      9
+     ],
+     "claim": "| **DEFER_TASKRUN** | Defers work until `io_uring_enter` with `GETEVENTS` [5][9] | Provides predictable control over completion processing and optimal cache behavior [9] |",
+     "verdict": "supported",
+     "reason": "The source states it provides tightest control and optimal cache behavior.",
+     "quote": "This provides the tightest and most predictable control over when completion processing occurs, as well as optimal cache behavior since work runs in the application's context."
+    },
+    {
+     "id": 31,
+     "cited": [
+      5
+     ],
+     "claim": "| **FAST_POLL** | Internal poll mechanism for data/space readiness [5] | Reduces need for async threads for file readiness; similar to poll+read/write in userspace [5] |",
+     "verdict": "supported",
+     "reason": "The source describes FAST_POLL as an internal poll mechanism that reduces the need for async threads.",
+     "quote": "If this flag is set, then io_uring supports using an internal poll mechanism to drive data/space readiness. This means that requests that cannot read or write data to a file no longer need to be punted to an async thread for handling"
+    },
+    {
+     "id": 32,
+     "cited": [
+      15
+     ],
+     "claim": "| SQE Size | 64 bytes [15] |",
+     "verdict": "cannot_tell",
+     "reason": "no verdict returned",
+     "quote": ""
+    },
+    {
+     "id": 33,
+     "cited": [
+      17
+     ],
+     "claim": "| CQE Size | 16 bytes [17] |",
+     "verdict": "supported",
+     "reason": "The source explicitly states the CQE size is 16 bytes.",
+     "quote": "Completion Queue (CQ) | io_uring_cqe (16 bytes)"
+    },
+    {
+     "id": 34,
+     "cited": [
+      10
+     ],
+     "claim": "| `sq_thread_idle` | User-defined (ms) [10] |",
+     "verdict": "supported",
+     "reason": "The field specifies milliseconds and can be set to 0 for no sleep.",
+     "quote": "The sq_thread_idle field specifies how long (in milliseconds) the kernel thread will poll before going to sleep"
+    },
+    {
+     "id": 35,
+     "cited": [
+      1,
+      5
+     ],
+     "claim": "| `sq_entries` | User-defined [1][5] |",
+     "verdict": "supported",
+     "reason": "The source states sq_entries specifies the number of submission queue entries allocated.",
+     "quote": "sq_entries specifies the number of submission queue entries allocated."
+    },
+    {
+     "id": 36,
+     "cited": [
+      10
+     ],
+     "claim": "| `IORING_SETUP_SQPOLL` | Flag for kernel-side polling [10] |",
+     "verdict": "supported",
+     "reason": "SQPOLL is enabled by setting this specific flag.",
+     "quote": "SQPOLL is enabled by setting the IORING_SETUP_SQPOLL flag when creating the ring"
+    },
+    {
+     "id": 37,
+     "cited": [
+      1
+     ],
+     "claim": "| `IORING_SETUP_COOP_TASKRUN` | Default flag for task interruption [1] |",
+     "verdict": "supported",
+     "reason": "The source states that by default, io_uring will interrupt a task running in userspace.",
+     "quote": "By default, io_uring will interrupt a task running in userspace when a completion event comes in."
+    },
+    {
+     "id": 38,
+     "cited": [
+      5
+     ],
+     "claim": "| `IORING_SETUP_DEFER_TASKRUN` | Flag to defer work until `GETEVENTS` [5] |",
+     "verdict": "supported",
+     "reason": "The source describes DEFER_TASKRUN as a flag to defer work until a GETEVENTS call.",
+     "quote": "Setting this flag will hint to io_uring that it should defer work until an io_uring_enter(2) call with the IORING_ENTER_GETEVENTS flag set."
+    },
+    {
+     "id": 39,
+     "cited": [
+      9
+     ],
+     "claim": "| `IORING_SETUP_SINGLE_ISSUER` | Hint for reduced locking [9] |",
+     "verdict": "supported",
+     "reason": "The source states it enables internal optimizations including reduced locking.",
+     "quote": "Enables internal optimizations including reduced locking"
+    },
+    {
+     "id": 40,
+     "cited": [
+      12
+     ],
+     "claim": "The `io_uring` architecture achieves high-performance asynchronous I/O by shifting the paradigm from syscall-heavy communication to a shared-memory, lockless ring buffer model [12].",
+     "verdict": "supported",
+     "reason": "The source explains that io_uring eliminates syscall overhead via shared memory ring buffers.",
+     "quote": "io_uring eliminates system call overhead by creating two lockless circular ring buffers shared directly between user memory and kernel memory"
+    },
+    {
+     "id": 41,
+     "cited": [
+      2,
+      7
+     ],
+     "claim": "The Submission Queue (SQ) and Completion Queue (CQ) provide a standardized interface for both synchronous-like and truly asynchronous operations [2][7].",
+     "verdict": "not_supported",
+     "reason": "The sources do not mention a standardized interface for synchronous-like operations.",
+     "quote": ""
+    },
+    {
+     "id": 42,
+     "cited": [
+      8,
+      10
+     ],
+     "claim": "Performance is further optimized through SQPOLL, which removes the final syscall barrier for submissions [10], and registered buffers, which eliminate per-I/O memory mapping overhead [8].",
+     "verdict": "supported",
+     "reason": "SQPOLL eliminates submission syscall overhead and registered buffers eliminate mapping overhead.",
+     "quote": "Elimination of submission system call overhead... eliminating the overhead of mapping and unmapping buffer memory for each I/O operation."
+    },
+    {
+     "id": 43,
+     "cited": [
+      11
+     ],
+     "claim": "For networking, `io_uring` provides a sophisticated zero-copy path that outperforms `MSG_ZEROCOPY` by leveraging fixed buffers and specialized completion notifications [11].",
+     "verdict": "supported",
+     "reason": "The text mentions it performs better than MSG_ZEROCOPY using fixed buffers and completion notifications.",
+     "quote": "benchmarks included in the cover letter suggest that io_uring's zero-copy operations can perform more than 200% better than MSG_ZEROCOPY. Much of that improvement likely comes from the ability to use fixed buffers"
+    },
+    {
+     "id": 44,
+     "cited": [
+      1,
+      9
+     ],
+     "claim": "`COOP_TASKRUN`) to balance completion latency against application progress [1][9].",
+     "verdict": "not_supported",
+     "reason": "The source does not mention balancing completion latency against application progress.",
+     "quote": ""
+    }
+   ]
+  },
+  "wvronenc": {
+   "claims": 60,
+   "seconds": 74.7,
+   "calls": 18,
+   "timeout": false,
+   "skipped_gap_statements": 0,
+   "failed_calls": 0,
+   "verdicts": {
+    "supported": 58,
+    "not_supported": 2
+   },
+   "rows": [
+    {
+     "id": 1,
+     "cited": [
+      2,
+      13
+     ],
+     "claim": "The PostgreSQL Write-Ahead Logging (WAL) system is the primary mechanism for ensuring data durability and consistency [2][13].",
+     "verdict": "supported",
+     "reason": "Source 13 describes WAL as the 'durability superhero' and explains its role in crash recovery.",
+     "quote": "WAL ensures crash recovery by recording changes before applying them to main data files."
+    },
+    {
+     "id": 2,
+     "cited": [
+      13
+     ],
+     "claim": "It operates on the principle that all changes are first recorded in a sequential log (the WAL) before being applied to the main data files [13].",
+     "verdict": "supported",
+     "reason": "The source describes the WAL principle of appending changes to a sequential log first.",
+     "quote": "Before changing data files, append the change to a sequential log file (the WAL)."
+    },
+    {
+     "id": 3,
+     "cited": [
+      13,
+      14
+     ],
+     "claim": "This architecture allows for fast commits (due to sequential I/O) and reliable crash recovery by replaying the log from the last known consistent state [13][14].",
+     "verdict": "supported",
+     "reason": "Both sources confirm fast commits via sequential WAL writes and recovery by replaying the WAL.",
+     "quote": "Commit is fast because WAL writes are sequential. ... Recovery after a crash is possible by replaying the WAL."
+    },
+    {
+     "id": 4,
+     "cited": [
+      7,
+      14,
+      19
+     ],
+     "claim": "Key components include the Log Sequence Number (LSN) for positioning, specific record formats for different resource managers, and a checkpointing mechanism that synchronizes dirty pages from memory to disk [7][14][19].",
+     "verdict": "supported",
+     "reason": "Sources describe LSNs, resource manager record formats, and the checkpointing process.",
+     "quote": "The insert position is described by a Log Sequence Number (LSN)\n\n...The resource manager — the system component responsible for the record.\n\n...The periodic operation that flushes dirty pages from memory to disk."
+    },
+    {
+     "id": 5,
+     "cited": [
+      1,
+      19
+     ],
+     "claim": "PostgreSQL WAL records vary in structure depending on the resource manager (rmgr) responsible for the data (e.g., Heap, Btree, Gin) [1][19].",
+     "verdict": "supported",
+     "reason": "The sources state that records have different formats based on the resource manager.",
+     "quote": "The resource manager specified \"understands\" how to interpret the data in its record. There are separate managers for tables, each type of indexes, transaction statuses and so on."
+    },
+    {
+     "id": 6,
+     "cited": [
+      19
+     ],
+     "claim": "Each WAL record contains a standard header followed by data specific to the operation [19]:",
+     "verdict": "supported",
+     "reason": "The text states records are prefixed by a standard header and have data of different formats.",
+     "quote": "Each record contains data on a certain operation, which are prefixed by a standard header."
+    },
+    {
+     "id": 7,
+     "cited": [
+      1,
+      19
+     ],
+     "claim": "**Transaction ID (xid):** The ID of the transaction associated with the record [1][19].",
+     "verdict": "supported",
+     "reason": "Both sources identify the transaction ID as a component of the record header.",
+     "quote": "The ID of the transaction that the record relates to."
+    },
+    {
+     "id": 8,
+     "cited": [
+      19
+     ],
+     "claim": "**Resource Manager (rmgr):** Identifies the system component responsible for the record [19].",
+     "verdict": "supported",
+     "reason": "The resource manager is defined as the component responsible for the record.",
+     "quote": "The resource manager — the system component responsible for the record."
+    },
+    {
+     "id": 9,
+     "cited": [
+      19
+     ],
+     "claim": "**Checksum (CRC):** Used to detect data corruption [19].",
+     "verdict": "supported",
+     "reason": "The checksum is explicitly mentioned for detecting data corruption.",
+     "quote": "The checksum (CRC) — permits to detect data corruption."
+    },
+    {
+     "id": 10,
+     "cited": [
+      19
+     ],
+     "claim": "**Length and Link:** The length of the record and a pointer to the preceding record [19].",
+     "verdict": "supported",
+     "reason": "The header includes the length and a link to the preceding record.",
+     "quote": "The length of the record and link to the preceding record."
+    },
+    {
+     "id": 11,
+     "cited": [
+      19
+     ],
+     "claim": "**Data:** Variable formats depending on the rmgr, such as page fragments to be written at specific offsets [19].",
+     "verdict": "supported",
+     "reason": "Data can be page fragments and the rmgr understands how to interpret them.",
+     "quote": "they can be represented by a page fragment that needs to be written on top of the page contents at a certain offset. The resource manager specified \"understands\" how to interpret the data in its record."
+    },
+    {
+     "id": 12,
+     "cited": [
+      1
+     ],
+     "claim": "The WAL format underwent a significant redesign in PostgreSQL 9.5 to address issues with the old format, which lacked a common way to record which block a record applied to and was considered \"bulky\" [1].",
+     "verdict": "supported",
+     "reason": "The source describes the old format as bulky and lacking a common block recording format.",
+     "quote": "No common format for recording which block the record applies to. (Except for full-page images). \n\n▶Bulky"
+    },
+    {
+     "id": 13,
+     "cited": [
+      1
+     ],
+     "claim": "The `XLogRecord` struct was fixed at 32 bytes (28 bytes on 32-bit systems) [1].",
+     "verdict": "supported",
+     "reason": "The source explicitly states the size of the old XLogRecord struct.",
+     "quote": "32 bytes in total (28 on 32-bit systems)"
+    },
+    {
+     "id": 14,
+     "cited": [
+      1
+     ],
+     "claim": "`xl_tot_len`: Total length of the entire record [1].",
+     "verdict": "supported",
+     "reason": "The source defines xl_tot_len as the total length of the entire record.",
+     "quote": "uint32 xl_tot_len; /* total len of entire reco"
+    },
+    {
+     "id": 15,
+     "cited": [
+      1
+     ],
+     "claim": "`xl_xid`: Transaction ID [1].",
+     "verdict": "supported",
+     "reason": "The source defines xl_xid as the transaction ID.",
+     "quote": "TransactionId xl_xid; /* xact id */"
+    },
+    {
+     "id": 16,
+     "cited": [
+      1
+     ],
+     "claim": "`xl_len`: Total length of the rmgr data [1].",
+     "verdict": "supported",
+     "reason": "The source defines xl_len as the total length of the rmgr data.",
+     "quote": "uint32 xl_len; /* total len of rmgr data *"
+    },
+    {
+     "id": 17,
+     "cited": [
+      1
+     ],
+     "claim": "`xl_info`: Flag bits [1].",
+     "verdict": "supported",
+     "reason": "The source defines xl_info as flag bits.",
+     "quote": "uint8 xl_info; /* flag bits, see below */"
+    },
+    {
+     "id": 18,
+     "cited": [
+      1
+     ],
+     "claim": "`xl_rmid`: Resource manager ID [1].",
+     "verdict": "supported",
+     "reason": "The source defines xl_rmid as the resource manager ID.",
+     "quote": "RmgrId xl_rmid; /* resource manager for thi"
+    },
+    {
+     "id": 19,
+     "cited": [
+      1
+     ],
+     "claim": "`xl_prev`: Pointer to the previous record [1].",
+     "verdict": "supported",
+     "reason": "The source defines xl_prev as a pointer to the previous record.",
+     "quote": "XLogRecPtr xl_prev; /* ptr to previous record i"
+    },
+    {
+     "id": 20,
+     "cited": [
+      1
+     ],
+     "claim": "`xl_crc`: CRC for the record [1].",
+     "verdict": "supported",
+     "reason": "The source defines xl_crc as the CRC for the record.",
+     "quote": "pg_crc32 xl_crc; /* CRC for this record */"
+    },
+    {
+     "id": 21,
+     "cited": [
+      1
+     ],
+     "claim": "Fixed-size header (`XLogRecord` struct) [1].",
+     "verdict": "supported",
+     "reason": "The new format layout starts with a fixed-size XLogRecord struct.",
+     "quote": "Fixed-size header (XLogRecord struct)"
+    },
+    {
+     "id": 22,
+     "cited": [
+      1
+     ],
+     "claim": "Zero or more `XLogRecordBlockHeader` structs [1].",
+     "verdict": "supported",
+     "reason": "The source states there can be zero or more XLogRecordBlockHeaders.",
+     "quote": "There can be zero or more XLogRecordBlockHeaders"
+    },
+    {
+     "id": 23,
+     "cited": [
+      1
+     ],
+     "claim": "Zero or more `XLogRecordDataHeader` (Short or Long) structs [1].",
+     "verdict": "supported",
+     "reason": "The source states there can be XLogRecordDataHeader[Short|Long] structs.",
+     "quote": "XLogRecordDataHeader[Short|Long] struct"
+    },
+    {
+     "id": 24,
+     "cited": [
+      1
+     ],
+     "claim": "Block data [1].",
+     "verdict": "supported",
+     "reason": "The source lists block data in the new format layout.",
+     "quote": "block data"
+    },
+    {
+     "id": 25,
+     "cited": [
+      1
+     ],
+     "claim": "Main data [1].",
+     "verdict": "supported",
+     "reason": "The source lists main data in the new format layout.",
+     "quote": "main data"
+    },
+    {
+     "id": 26,
+     "cited": [
+      1
+     ],
+     "claim": "The new format ensures that records start on `MAXALIGN` boundaries in the WAL files, though the internal fields are not aligned [1].",
+     "verdict": "supported",
+     "reason": "The source states records start on MAXALIGN boundaries but fields are not aligned.",
+     "quote": "XLogRec * always start on MAXALIGN boundaries in the WAL files, bu * the fields are not aligned."
+    },
+    {
+     "id": 27,
+     "cited": [
+      3,
+      7
+     ],
+     "claim": "The LSN is a 64-bit integer representing a byte position in the WAL stream [3][7].",
+     "verdict": "supported",
+     "reason": "Source 3 explicitly states LSN is a 64-bit integer representing a byte position.",
+     "quote": "Internally, an LSN is a 64-bit integer, representing a byte position in the write-ahead log stream."
+    },
+    {
+     "id": 28,
+     "cited": [
+      3
+     ],
+     "claim": "**Format:** LSNs are printed as two hexadecimal numbers (up to 8 digits each) separated by a slash (e.g., `16/B374D848`) [3].",
+     "verdict": "supported",
+     "reason": "The source describes the LSN printing format with the provided example.",
+     "quote": "It is printed as two hexadecimal numbers of up to 8 digits each, separated by a slash; for example, 16/B374D848."
+    },
+    {
+     "id": 29,
+     "cited": [
+      3,
+      12
+     ],
+     "claim": "Subtracting two LSNs returns the number of bytes separating those locations [3][12].",
+     "verdict": "supported",
+     "reason": "Source 3 states subtraction results in the number of bytes separating locations.",
+     "quote": "Two LSNs can be subtracted using the - operator; the result is the number of bytes separating those write-ahead log locations."
+    },
+    {
+     "id": 30,
+     "cited": [
+      12
+     ],
+     "claim": "**Structure:** An LSN (e.g., `5D/257E19B0`) consists of a higher 4-byte section and a lower 4-byte section [12].",
+     "verdict": "supported",
+     "reason": "The source states LSN is an 8-byte value where both A and B are 4-byte values.",
+     "quote": "LSN is a 8-byte (32-bit) value (source code). It can be represented in the form of A/B (more specifically, A/BBbbbbbb, see below), where both A and B are 4-byte values."
+    },
+    {
+     "id": 31,
+     "cited": [
+      12
+     ],
+     "claim": "The lower section can be further split into a 1-byte high-order section and a 3-byte offset into a WAL segment [12].",
+     "verdict": "supported",
+     "reason": "The source describes the lower section as a 1-byte high section and a 3-byte offset.",
+     "quote": "25 – lower 4-byte section of LSN (more specifically, only the highest 1 byte of of that 4-byte section)\n7E19B0 – offset in WAL"
+    },
+    {
+     "id": 32,
+     "cited": [
+      19
+     ],
+     "claim": "WAL files are stored in the `$PGDATA/pg_wal` directory, with a default size of 16 MB [19].",
+     "verdict": "supported",
+     "reason": "The source confirms the directory and the default file size.",
+     "quote": "WAL is stored on disk as files in the $PGDATA/pg_wal directory. By default, each file is 16 MB."
+    },
+    {
+     "id": 33,
+     "cited": [
+      12
+     ],
+     "claim": "The first 8 hexadecimal digits represent the timeline [12].",
+     "verdict": "not_supported",
+     "reason": "The source does not mention a timeline or the first 8 digits representing one.",
+     "quote": ""
+    },
+    {
+     "id": 34,
+     "cited": [
+      12
+     ],
+     "claim": "The remaining digits correspond to the high-order LSN digits [12].",
+     "verdict": "not_supported",
+     "reason": "The source does not specify that the remaining digits correspond to high-order LSN digits.",
+     "quote": ""
+    },
+    {
+     "id": 35,
+     "cited": [
+      12
+     ],
+     "claim": "The low-order LSN digits represent the offset within the file [12].",
+     "verdict": "supported",
+     "reason": "The source identifies the 7E19B0 part as the offset in WAL.",
+     "quote": "7E19B0 – offset in WAL"
+    },
+    {
+     "id": 36,
+     "cited": [
+      14
+     ],
+     "claim": "Checkpoints are the periodic operations that flush \"dirty\" pages (modified data in the shared buffer cache) to the underlying data files [14].",
+     "verdict": "supported",
+     "reason": "The source defines a checkpoint as flushing dirty pages to disk.",
+     "quote": "A checkpoint is a periodic operation where PostgreSQL writes all dirty pages (modified data that exists only in the buffer cache) to the underlying data files on disk."
+    },
+    {
+     "id": 37,
+     "cited": [
+      14
+     ],
+     "claim": "The checkpointer process identifies dirty pages in the buffer cache [14].",
+     "verdict": "supported",
+     "reason": "The source states the checkpointer process scans and identifies dirty pages.",
+     "quote": "the checkpointer process scans the buffer cache, identifies every dirty page (one that has been modified since it was last written to disk)"
+    },
+    {
+     "id": 38,
+     "cited": [
+      14
+     ],
+     "claim": "These pages are written to the data files [14].",
+     "verdict": "supported",
+     "reason": "The source confirms dirty pages are flushed to the data files.",
+     "quote": "and flushes all of them to the data files."
+    },
+    {
+     "id": 39,
+     "cited": [
+      14
+     ],
+     "claim": "Once an `fsync` confirms the data is on stable storage, the `pg_control` file is updated with the checkpoint's WAL position [14].",
+     "verdict": "supported",
+     "reason": "The source describes the update of pg_control after fsync confirmation.",
+     "quote": "Once all dirty pages are written and an fsync confirms they are on stable storage, PostgreSQL updates the pg_control file with the checkpoint's WAL position."
+    },
+    {
+     "id": 40,
+     "cited": [
+      14
+     ],
+     "claim": "This position serves as the recovery starting point; any WAL records prior to this point are assumed to be safely persisted [14].",
+     "verdict": "supported",
+     "reason": "The source states this position is the recovery starting point for persisted data.",
+     "quote": "This position is the recovery starting point — the guarantee that everything before it is safely persisted in the data files."
+    },
+    {
+     "id": 41,
+     "cited": [
+      2,
+      17
+     ],
+     "claim": "To defend against \"torn writes\" (partial writes caused by OS or hardware crashes), PostgreSQL uses the `full_page_writes` option [2][17].",
+     "verdict": "supported",
+     "reason": "Both sources confirm full_page_writes defends against torn writes or partial writes.",
+     "quote": "The full_page_writes option, on by default and quite rarely turned off, defends against torn writes."
+    },
+    {
+     "id": 42,
+     "cited": [
+      2
+     ],
+     "claim": "**Operation:** The first modification of a page after a checkpoint triggers a \"physical\" log, where the entire 8 KB page is dumped into the WAL [2].",
+     "verdict": "supported",
+     "reason": "The source confirms the first modification after a checkpoint uses physical logging for the 8KB page.",
+     "quote": "The idea is to switch to \"physical\" logging for the first modification of each page after a checkpoint, which is a fancy way of saying that we dump the whole 8KB page into the transaction log"
+    },
+    {
+     "id": 43,
+     "cited": [
+      2
+     ],
+     "claim": "**Subsequent Updates:** Future updates to that page use \"physiological\" logging, which only records the specific changes [2].",
+     "verdict": "supported",
+     "reason": "The source states future updates use physiological logging to describe changes.",
+     "quote": "Future updates to that page can be done with the usual and much cheaper physiological logging approach, where records are usually one or two orders of magnitude smaller"
+    },
+    {
+     "id": 44,
+     "cited": [
+      2
+     ],
+     "claim": "**Performance Impact:** This causes a spike in WAL traffic and lower transaction throughput immediately following a checkpoint [2].",
+     "verdict": "supported",
+     "reason": "The source notes an increase in WAL traffic and lower throughput after checkpoints.",
+     "quote": "On a busy system, every checkpoint is followed by an increase in WAL traffic, and usually lower transaction throughput."
+    },
+    {
+     "id": 45,
+     "cited": [
+      2
+     ],
+     "claim": "It also prevents the system from skipping WAL records during recovery if the page was already partially written to disk [2].",
+     "verdict": "supported",
+     "reason": "The source explains that full_page_writes prevents skipping WAL records during recovery.",
+     "quote": "We lose the opportunity to load a page from disk, determine that this page already has all changes up to some future LSN, and skip replaying WAL records with earlier LSNs."
+    },
+    {
+     "id": 46,
+     "cited": [
+      6
+     ],
+     "claim": "| `checkpoint_timeout` | 5 minutes [6] | Maximum time between automatic checkpoints [6]. |",
+     "verdict": "supported",
+     "reason": "The source states the default checkpoint_timeout is 5 minutes.",
+     "quote": "The default settings are 5 minutes and 1 GB, respectively."
+    },
+    {
+     "id": 47,
+     "cited": [
+      6
+     ],
+     "claim": "| `max_wal_size` | 1 GB [6] | WAL size that triggers an early checkpoint [6]. |",
+     "verdict": "supported",
+     "reason": "The source states the default max_wal_size is 1 GB.",
+     "quote": "The default settings are 5 minutes and 1 GB, respectively."
+    },
+    {
+     "id": 48,
+     "cited": [
+      6
+     ],
+     "claim": "| `checkpoint_completion_target` | 0.9 (fraction) [6] | Spreads I/O over a period of time to avoid bursts [6]. |",
+     "verdict": "supported",
+     "reason": "The source states the default value is 0.9 to spread I/O.",
+     "quote": "With the default value of 0.9, PostgreSQL can be expected to complete each checkpoint a bit before the next scheduled checkpoint"
+    },
+    {
+     "id": 49,
+     "cited": [
+      19
+     ],
+     "claim": "| `wal_buffers` | 1/32 of buffer cache [19] | Size of the WAL cache in shared memory [19]. |",
+     "verdict": "supported",
+     "reason": "The source confirms the parameter name, its function, and the default value.",
+     "quote": "The wal_buffers parameter specifies the size of the WAL cache (the default value implies automatic setting: 1/32 of the buffer cache is allocated)."
+    },
+    {
+     "id": 50,
+     "cited": [
+      16
+     ],
+     "claim": "| `fsync` | on [16] | Ensures WAL records are flushed to disk before commit [16]. |",
+     "verdict": "supported",
+     "reason": "The source states that with fsync=on, WAL records are written to disk before commit.",
+     "quote": "When fsync=on (default), PostgreSQL ensures each WAL record is safely written to disk before confirming a COMMIT."
+    },
+    {
+     "id": 51,
+     "cited": [
+      18
+     ],
+     "claim": "| `wal_sync_method` | `fdatasync` (Linux/FreeBSD) [18] | Method used for forcing WAL updates to disk [18]. |",
+     "verdict": "supported",
+     "reason": "The source confirms fdatasync is the default for Linux and FreeBSD and describes its function.",
+     "quote": "The default value for wal_sync_method is: Linux and FreeBSD: fdatasync"
+    },
+    {
+     "id": 52,
+     "cited": [
+      8
+     ],
+     "claim": "Durability is the guarantee that committed transactions survive crashes [8].",
+     "verdict": "supported",
+     "reason": "The text defines durability as the guarantee of recording committed transactions even if the server crashes.",
+     "quote": "Durability is a database feature that guarantees the recording of committed transactions even if the server crashes or loses power."
+    },
+    {
+     "id": 53,
+     "cited": [
+      13
+     ],
+     "claim": "They are not durable until `fsync()` is called, which instructs the OS to flush the cache to the physical storage [13].",
+     "verdict": "supported",
+     "reason": "The source states OS page cache writes are not durable until fsync() is called.",
+     "quote": "OS page cache makes writes fast but not durable until fsync() is called."
+    },
+    {
+     "id": 54,
+     "cited": [
+      13
+     ],
+     "claim": "**Crash before WAL fsync:** The transaction is lost as it was never truly committed [13].",
+     "verdict": "supported",
+     "reason": "The source explicitly states the transaction is lost in this crash scenario.",
+     "quote": "Crash before WAL fsync ← Transaction lost (never truly committed)."
+    },
+    {
+     "id": 55,
+     "cited": [
+      13
+     ],
+     "claim": "**Crash after WAL fsync but before DB file update:** The transaction is preserved because the recovery process replays the WAL [13].",
+     "verdict": "supported",
+     "reason": "The source confirms the transaction is preserved by replaying the WAL.",
+     "quote": "Crash after WAL fsync but before DB file update ← Recovery replays WAL ← Transaction preserved."
+    },
+    {
+     "id": 56,
+     "cited": [
+      13
+     ],
+     "claim": "**Crash after both fsyncs:** Data is fully integrated [13].",
+     "verdict": "supported",
+     "reason": "The source states data is fully integrated after both fsyncs.",
+     "quote": "Crash after both fsyncs ← Data fully integrated."
+    },
+    {
+     "id": 57,
+     "cited": [
+      16
+     ],
+     "claim": "Loss of committed transactions [16].",
+     "verdict": "supported",
+     "reason": "The source lists losing committed transactions as a risk of fsync=off.",
+     "quote": "You might lose committed transactions"
+    },
+    {
+     "id": 58,
+     "cited": [
+      16
+     ],
+     "claim": "Corruption of WAL files [16].",
+     "verdict": "supported",
+     "reason": "The source lists WAL files becoming corrupt as a risk of fsync=off.",
+     "quote": "WAL files may become corrupt"
+    },
+    {
+     "id": 59,
+     "cited": [
+      16
+     ],
+     "claim": "Failure of PostgreSQL to start after a crash [16].",
+     "verdict": "supported",
+     "reason": "The source lists PostgreSQL failing to start after a crash as a risk of fsync=off.",
+     "quote": "PostgreSQL may fail to start after a crash"
+    },
+    {
+     "id": 60,
+     "cited": [
+      16
+     ],
+     "claim": "Inconsistent data files [16].",
+     "verdict": "supported",
+     "reason": "The source states data files may be left in an inconsistent state when fsync=off.",
+     "quote": "Data files may be left in an inconsistent state"
+    }
+   ]
+  }
+ }
+}

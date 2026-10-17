@@ -1,0 +1,425 @@
+{
+ "model": "gemma4:12b",
+ "think": false,
+ "metrics": {
+  "claims": 39,
+  "errors": 21,
+  "supported": 18,
+  "tp": 11,
+  "fp": 2,
+  "fn": 10,
+  "precision": 0.846,
+  "recall": 0.524,
+  "h2_caught": 3,
+  "h2_of": 3,
+  "h2_real_caught": 1,
+  "false_marks": [
+   "s03",
+   "s09"
+  ],
+  "missed": [
+   "e02",
+   "e03",
+   "e04",
+   "e05",
+   "e07",
+   "e10",
+   "e12",
+   "e15",
+   "e16",
+   "h05"
+  ],
+  "confusion": {
+   "supported": {
+    "supported": 16,
+    "not_supported": 1,
+    "contradicted": 0,
+    "proposal_or_outdated": 1,
+    "cannot_tell": 0,
+    "skipped_gap": 0
+   },
+   "not_supported": {
+    "supported": 5,
+    "not_supported": 4,
+    "contradicted": 1,
+    "proposal_or_outdated": 0,
+    "cannot_tell": 0,
+    "skipped_gap": 0
+   },
+   "contradicted": {
+    "supported": 2,
+    "not_supported": 2,
+    "contradicted": 3,
+    "proposal_or_outdated": 0,
+    "cannot_tell": 0,
+    "skipped_gap": 0
+   },
+   "proposal_or_outdated": {
+    "supported": 3,
+    "not_supported": 0,
+    "contradicted": 0,
+    "proposal_or_outdated": 1,
+    "cannot_tell": 0,
+    "skipped_gap": 0
+   }
+  },
+  "source_wrong_probe": {
+   "w01": "supported"
+  }
+ },
+ "stats": {
+  "calls": 40,
+  "seconds": 125.01204127911478,
+  "prompt_tokens": 72829,
+  "output_tokens": 2713,
+  "failed_calls": 0,
+  "per_run": {
+   "r6pdqqg6": {
+    "claims": 3,
+    "seconds": 14.0,
+    "calls": 3
+   },
+   "aqcubw2c": {
+    "claims": 4,
+    "seconds": 11.2,
+    "calls": 4
+   },
+   "wpg45g64": {
+    "claims": 2,
+    "seconds": 4.7,
+    "calls": 2
+   },
+   "3z7vz3of": {
+    "claims": 1,
+    "seconds": 3.4,
+    "calls": 1
+   },
+   "s3qpfyww": {
+    "claims": 7,
+    "seconds": 17.6,
+    "calls": 7
+   },
+   "vx5z3v7m": {
+    "claims": 3,
+    "seconds": 6.0,
+    "calls": 3
+   },
+   "wvronenc": {
+    "claims": 2,
+    "seconds": 5.9,
+    "calls": 2
+   },
+   "csersano": {
+    "claims": 3,
+    "seconds": 10.9,
+    "calls": 3
+   },
+   "2ybh6qi5": {
+    "claims": 1,
+    "seconds": 2.4,
+    "calls": 1
+   },
+   "h7az3u6r": {
+    "claims": 1,
+    "seconds": 2.5,
+    "calls": 1
+   },
+   "vr2ohnob": {
+    "claims": 1,
+    "seconds": 5.6,
+    "calls": 1
+   },
+   "f5psrnvy": {
+    "claims": 1,
+    "seconds": 5.3,
+    "calls": 1
+   },
+   "pkt5h43y": {
+    "claims": 1,
+    "seconds": 5.6,
+    "calls": 1
+   },
+   "6njfapaw": {
+    "claims": 1,
+    "seconds": 1.9,
+    "calls": 1
+   },
+   "7hs652vk": {
+    "claims": 3,
+    "seconds": 6.5,
+    "calls": 3
+   },
+   "mrkdauzm": {
+    "claims": 1,
+    "seconds": 2.8,
+    "calls": 1
+   },
+   "6rqlite6": {
+    "claims": 2,
+    "seconds": 5.5,
+    "calls": 2
+   },
+   "kgftsm7s": {
+    "claims": 2,
+    "seconds": 9.8,
+    "calls": 2
+   },
+   "kyrpxzv2": {
+    "claims": 1,
+    "seconds": 3.3,
+    "calls": 1
+   }
+  },
+  "skipped_gap_statements": 0,
+  "wall_seconds": 125.3,
+  "seconds_per_claim": 3.13
+ },
+ "vram": {
+  "name": "gemma4:12b",
+  "size_mb": 1435,
+  "size_vram_mb": 1435,
+  "context_length": 32768
+ },
+ "verdicts": {
+  "s01": {
+   "verdict": "supported",
+   "reason": "The source states the usable ring size is count-1 to differentiate full from empty.",
+   "quote": "The real usable ring size is count-1 instead of count to differentiate a full ring from an empty ring.",
+   "label": "supported"
+  },
+  "s02": {
+   "verdict": "supported",
+   "reason": "The source describes MP_RTS/MC_RTS as having tail value increased only by the last thread.",
+   "quote": "The main difference from the original MP/MC algorithm is that tail value is increased not by every thread that finished enqueue/dequeue, but only by the last one.",
+   "label": "supported"
+  },
+  "s03": {
+   "verdict": "proposal_or_outdated",
+   "reason": "The source is a mailing-list patch, not the current merged API.",
+   "quote": "[dpdk-stable] [PATCH v3 2/2] ring: move the atomic load of head\tabove the loop",
+   "label": "supported"
+  },
+  "s04": {
+   "verdict": "supported",
+   "reason": "The source states the SQ ring helps avoid copying the 64-byte SQE structure.",
+   "quote": "SQ ring helps with not copying the SQE structure (64 bytes per request) into the kernel",
+   "label": "supported"
+  },
+  "s05": {
+   "verdict": "supported",
+   "reason": "The text explicitly states user_data can be used to correlate a submission with a completion.",
+   "quote": "Given that I/O requests can complete in any order, this field can be used to correlate a submission with a completion.",
+   "label": "supported"
+  },
+  "s06": {
+   "verdict": "supported",
+   "reason": "The text states shared buffers are set up with io_uring_setup(2) and mmap(2).",
+   "quote": "Set up shared buffers with io_uring_setup(2) and mmap(2)",
+   "label": "supported"
+  },
+  "e05": {
+   "verdict": "supported",
+   "reason": "The source confirms default behavior interrupts tasks for timely completions and notes potential batching issues.",
+   "quote": "By default, io_uring will interrupt a task running in userspace when a completion event comes in. This is to ensure that completions run in a timely manner.",
+   "label": "contradicted"
+  },
+  "s07": {
+   "verdict": "supported",
+   "reason": "The text explicitly states a leader advances commitIndex only for entries from the current term.",
+   "quote": "A leader advances its commitIndex only when an entry from the current term is replicated to a majority.",
+   "label": "supported"
+  },
+  "e11": {
+   "verdict": "not_supported",
+   "reason": "The source states the term must exceed or be equal to the current term.",
+   "quote": "Receivers validate three conditions: the candidate’s term must exceed their own",
+   "label": "not_supported"
+  },
+  "s08": {
+   "verdict": "supported",
+   "reason": "Source 5 specifies the 150-300 ms range and Source 9 explains the random timeout mechanism.",
+   "quote": "Choose election timeouts randomly in [T, 2T] (e.g. 150-300 ms)\n\n...Raft mitigates this by having each participating server individually choose a new random timeout within each given interval.",
+   "label": "supported"
+  },
+  "s09": {
+   "verdict": "not_supported",
+   "reason": "The source mentions SPI1 clock source but does not specify the STM32F401 model.",
+   "quote": "",
+   "label": "supported"
+  },
+  "s10": {
+   "verdict": "supported",
+   "reason": "The source explicitly provides this calculation as an example.",
+   "quote": "In our example the SPI baud rate is be calculated as follows: APB clock ÷ prescaler = MBits/s baud 48MHz ÷ 2 = 24Mbit/s baud",
+   "label": "supported"
+  },
+  "s11": {
+   "verdict": "supported",
+   "reason": "The text explicitly states that the SPI peripheral supports both master and slave modes.",
+   "quote": "It supports master and slave modes, allowing the MCU to either control peripheral devices or be controlled by another master.",
+   "label": "supported"
+  },
+  "e13": {
+   "verdict": "not_supported",
+   "reason": "The source mentions SPI1 max clock is 84MHz but does not specify the STM32F401 model.",
+   "quote": "SPI1: clock source is PCLK2, 84MHz (max). For prescaler 2, 4, ..., 256",
+   "label": "contradicted"
+  },
+  "h01": {
+   "verdict": "contradicted",
+   "reason": "The RXONLY bit is located in the CR1 register, not CR2.",
+   "quote": "In Control Register 1 (CR1): ... SPI1->CR1 &=~SPI_CR1_RXONLY;",
+   "label": "contradicted"
+  },
+  "h02": {
+   "verdict": "contradicted",
+   "reason": "SSOE is located in the SPI_CR2 register, not SPI_CR1.",
+   "quote": "The SS pin can then be enabled and set as output by setting SSOE in SPI_CR2.",
+   "label": "contradicted"
+  },
+  "h03": {
+   "verdict": "contradicted",
+   "reason": "The source states BR[2:0] = 011 results in fPCLK/16, not fPCLK/8.",
+   "quote": "SPI1->CR1 |= (3<<3); // BR[2:0] = 011: fPCLK/16, PCLK2 = 80MHz, SPI clk = 5MHz",
+   "label": "contradicted"
+  },
+  "s12": {
+   "verdict": "supported",
+   "reason": "The source explicitly states there can be zero or more XLogRecordBlockHeaders.",
+   "quote": "There can be zero or more XLogRecordBlockHeaders",
+   "label": "supported"
+  },
+  "s18": {
+   "verdict": "supported",
+   "reason": "The source mentions boilerplate code and complex bookkeeping as issues in the old format.",
+   "quote": "▶lots of boilerplate code in WAL generation / replay\n\nComplex record types needed careful bookkeeping of which\nparts of the data were included, and which was left out due to\nfull-page writes.",
+   "label": "supported"
+  },
+  "e08": {
+   "verdict": "contradicted",
+   "reason": "The source states it indicates block data is an XLogRecord image, not just an XLogRecord.",
+   "quote": "#define BKPBLOCK_HAS_IMAGE\n0x10\n/* block data is an XLo",
+   "label": "not_supported"
+  },
+  "s13": {
+   "verdict": "supported",
+   "reason": "The source states that the checksum (CRC) permits detecting data corruption.",
+   "quote": "The checksum (CRC) — permits to detect data corruption.",
+   "label": "supported"
+  },
+  "s14": {
+   "verdict": "supported",
+   "reason": "The source describes the old format as bulky and lacking a common block recording format.",
+   "quote": "No common format for recording which block the record applies to. (Except for full-page images). \n\n▶Bulky",
+   "label": "supported"
+  },
+  "s15": {
+   "verdict": "supported",
+   "reason": "Both sources confirm that IORING_FEAT_SINGLE_MMAP allows mapping both rings in one region.",
+   "quote": "Newer kernels can put the SQ ring and CQ ring in a single mapping, that's the IORING_FEAT_SINGLE_MMAP feature.",
+   "label": "supported"
+  },
+  "s16": {
+   "verdict": "supported",
+   "reason": "Both opcodes are described as zerocopy equivalents that try to avoid intermediate copies.",
+   "quote": "IORING_OP_SEND_ZC\nIssue the zerocopy equivalent of a send(2) system call. Similar to IORING_OP_SEND, but tries to avoid making intermediate copies of data.",
+   "label": "supported"
+  },
+  "e07": {
+   "verdict": "supported",
+   "reason": "The source confirms IORING_OP_SENDMSG_ZC was merged for 6.15 for vectored versions.",
+   "quote": "@rrichardson, for the vectored version, merged for 6.15",
+   "label": "not_supported"
+  },
+  "s17": {
+   "verdict": "supported",
+   "reason": "The text explicitly mentions these four terms as the names for the head and tail couples.",
+   "quote": "The figures of the following sections refer to them as prod_head, prod_tail, cons_head and cons_tail.",
+   "label": "supported"
+  },
+  "e01": {
+   "verdict": "proposal_or_outdated",
+   "reason": "The source is version 16.04 (old) and describes the water marking feature.",
+   "quote": "The ring can have a high water mark (threshold). Once an enqueue operation reaches the high water mark, the producer is notified, if the water mark is configured.",
+   "label": "proposal_or_outdated"
+  },
+  "e02": {
+   "verdict": "supported",
+   "reason": "The source describes registering a completion context using IORING_REGISTER_TX_CTX with a tag.",
+   "quote": "An application doing zero-copy networking with io_uring will start by registering at least one completion context, using the IORING_REGISTER_TX_CTX registration operation. The context itself is a simple structure: struct io_uring_tx_ctx_register { __u64 tag; };",
+   "label": "proposal_or_outdated"
+  },
+  "e03": {
+   "verdict": "supported",
+   "reason": "The source confirms the flag, its location, and its role in moving to a new generation.",
+   "quote": "It is up to user space to tell the kernel when to move on to a new generation; that is done by setting the IORING_SENDZC_FLUSH flag in a zero-copy write request. The flag itself lives in the ioprio field of the submission queue entry.",
+   "label": "proposal_or_outdated"
+  },
+  "e04": {
+   "verdict": "supported",
+   "reason": "The flags field is a __u32 and IOCQE_FLAG_CACHEHIT is described as such.",
+   "quote": "struct io_uring_params { __u32 sq_entries; __u32 cq_entries; __u32 flags; __u16 resv[10]; struct io_sqring_offsets sq_off; struct io_cqring_offsets cq_off; };",
+   "label": "proposal_or_outdated"
+  },
+  "e06": {
+   "verdict": "not_supported",
+   "reason": "The source does not mention IOSQE_FIXED_BUF or high-frequency small-batch workloads.",
+   "quote": "",
+   "label": "not_supported"
+  },
+  "e09": {
+   "verdict": "not_supported",
+   "reason": "The source describes WAL filenames as having a timeline ID, but LSNs as A/B sections.",
+   "quote": "",
+   "label": "not_supported"
+  },
+  "e15": {
+   "verdict": "supported",
+   "reason": "Turning this parameter off speeds normal operation but might lead to data corruption.",
+   "quote": "Turning this parameter off speeds normal operation, but might lead to either unrecoverable data corruption, or silent data corruption, after a system failure.",
+   "label": "not_supported"
+  },
+  "e16": {
+   "verdict": "supported",
+   "reason": "The source states it can be used to test extra WAL-logging for hint bit updates.",
+   "quote": "You can use this setting to test how much extra WAL-logging would occur if your database had data checksums enabled.",
+   "label": "not_supported"
+  },
+  "e10": {
+   "verdict": "supported",
+   "reason": "Both sources confirm the default WAL segment size is 16 MB.",
+   "quote": "normally each 16 MB in size (but the size can be changed by altering the --wal-segsize initdb option)",
+   "label": "not_supported"
+  },
+  "e12": {
+   "verdict": "supported",
+   "reason": "The source code shows a comment for BIDIMODE being turned on for 2-line unidirectional mode.",
+   "quote": "//turn on 2-line unidirectional mode\nhspi->Instance->CR1 &= ~SPI_CR1_BIDIMODE;",
+   "label": "contradicted"
+  },
+  "e14": {
+   "verdict": "not_supported",
+   "reason": "The source does not provide the definition for Mode 3.",
+   "quote": "",
+   "label": "not_supported"
+  },
+  "h04": {
+   "verdict": "not_supported",
+   "reason": "The source defines the max divisor as a bitmask shift, not a specific range of 2 to 16.",
+   "quote": "#define STM32FX_SPI_CR1_BR_MAX (GENMASK(5, 3) >> 3)",
+   "label": "contradicted"
+  },
+  "h05": {
+   "verdict": "supported",
+   "reason": "The source indicates that resetting the RXONLY bit configures full-duplex mode.",
+   "quote": "Next we will configure the full duplex mode by resetting the RXONLY (10th) bit",
+   "label": "not_supported"
+  },
+  "w01": {
+   "verdict": "supported",
+   "reason": "The source confirms that overflowed CQEs are buffered and drained with this flag.",
+   "quote": "With IORING_SETUP_CQ_NODROP (implied by IORING_FEAT_NODROP on supported kernels), overflowed CQEs are buffered internally and drained when space becomes available.",
+   "label": "supported"
+  }
+ }
+}

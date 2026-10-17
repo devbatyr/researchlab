@@ -43,7 +43,7 @@ OLLAMA = "http://192.168.1.20:11434"
 LABELS = ROOT / "evals" / "judge_labels.yaml"
 ERROR_LABELS = ("not_supported", "contradicted", "proposal_or_outdated")
 FOUR = ("supported", "not_supported", "contradicted", "proposal_or_outdated")
-VERDICT_COLS = ("supported", "not_supported", "contradicted", "proposal_or_outdated", "cannot_tell")
+VERDICT_COLS = ("supported", "not_supported", "contradicted", "proposal_or_outdated", "cannot_tell", "skipped_gap")
 H2 = ("h01", "h02", "h03")  # RXONLY in CR2, SSOE in CR1, 2^BR (on a real E4 source); h04, h05 are real wave-0 lines
 
 
@@ -182,7 +182,7 @@ async def run_labels(model: str, think: bool, out: Path) -> None:
                 sources_all[remap[n]] = Source(n, s.url, s.text, s.tier, s.type, s.version, s.old)
             claims.append(Claim(i, claim.text, tuple(remap[n] for n in claim.cited)))
         t0 = time.monotonic()
-        v, st = await judge_claims(sources_all, claims, base_url=OLLAMA, model=model, think=think, deadline_s=1800, num_predict=6144 if think else 2048)
+        v, st = await judge_claims(sources_all, claims, base_url=OLLAMA, model=model, think=think, deadline_s=1800, num_predict=6144 if think else 2048)  # the 3-minute limit is applied per report in `report`
         dt = time.monotonic() - t0
         if not vram_info:
             vram_info = await vram(model)
@@ -195,6 +195,7 @@ async def run_labels(model: str, think: bool, out: Path) -> None:
         stats["prompt_tokens"] += st.prompt_tokens
         stats["output_tokens"] += st.output_tokens
         stats["failed_calls"] += st.failed_calls
+        stats["skipped_gap_statements"] = stats.get("skipped_gap_statements", 0) + st.skipped_gap_statements
         stats["per_run"][rid] = {"claims": len(items), "seconds": round(dt, 1), "calls": st.calls}
         print(f"{model} think={think} {rid}: {len(items)} claims, {st.calls} calls, {dt:.0f} s", file=sys.stderr)
     m = metrics(labels, verdicts)
@@ -219,10 +220,11 @@ async def run_report(model: str, think: bool, rids: list[str], out: Path) -> Non
                 claims.append(Claim(len(claims) + 1, re.sub(r"^[\-\*]\s+", "", u.strip()), cites))
         sources = {n: make_source(run, n, run["smap"][n], t) for n, t in run["texts"].items()}
         t0 = time.monotonic()
-        v, st = await judge_claims(sources, claims, base_url=OLLAMA, model=model, think=think, deadline_s=3600, num_predict=6144 if think else 2048)
+        v, st = await judge_claims(sources, claims, base_url=OLLAMA, model=model, think=think, deadline_s=180, num_predict=6144 if think else 2048)
         dt = time.monotonic() - t0
         rows = [{"id": c.id, "cited": list(c.cited), "claim": c.text, **v.get(c.id, {"verdict": "missing", "reason": "", "quote": ""})} for c in claims]
         result[rid] = {"claims": len(claims), "seconds": round(dt, 1), "calls": st.calls, "timeout": st.timeout,
+                       "skipped_gap_statements": st.skipped_gap_statements, "failed_calls": st.failed_calls,
                        "verdicts": Counter(r["verdict"] for r in rows), "rows": rows}
         print(f"{rid}: {len(claims)} claims, {dt:.0f} s, {dict(result[rid]['verdicts'])}", file=sys.stderr)
     out.parent.mkdir(parents=True, exist_ok=True)

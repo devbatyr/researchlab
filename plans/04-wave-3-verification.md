@@ -101,6 +101,7 @@ YAML-метаданные, `runs.quality` (JSONB — без миграции), �
 | 2026-10-17 | ревьюер | MP-42 + MP-45 ✅ по diff `31cdde8..ca95177` (бот 0.6.17, не развёрнут); тесты по отчёту 1012 / 4. Поля quality v2 и `/history` есть; `coverage_pct`, `facts_count` — волна 4. Критерий 3 волны («устаревшие видны на DPDK») на имеющихся трейсах не показать: у базы нет метаданных заголовков, а в итоге волны 2 старые версии не доходят до писателя (stale 0) — принимается по тесту, на живой приёмке — проверка, если stale появится. На E1 r6pdqqg6 6 из 20 источников — рассылки DPDK (до лимита 2.1-в) — живая серия 2.1 покажет. Следующий — MP-41, офлайн-замер судьи. |
 | 2026-10-17 | рабочий агент | **MP-41, шаг 1** (W3-4): размеченный набор `evals/judge_labels.yaml` (39 утверждений + проба), `services/judge.py` (не подключён к `runner.py`), `scripts/judge_eval.py`; замер gemma4:12b и qwen3:14b × think false/true (qwen3.5:9b на сервере нет), два отчёта целиком. Тесты 1021 passed / 4 skipped, ruff и mypy чисты. «MP-41: замер» (§7). Решение о включении — ревьюера. |
 | 2026-10-17 | ревьюер | MP-41 шаг 1 по diff `132e958..012ec2d`: набор 39 утверждений (выборочно сверены s01–s03, s09, e02, e03, h04, h05 — метки верны), тесты по отчёту 1021 / 4. **Порог включения на замере не пройден**: H2 3 из 3 у всех конфигураций (синтетика на источниках s3qpfyww — принято, точных строк в outputs/ нет), но ложных на отчёт у gemma4:12b без think 1 (r6pdqqg6) и 3 (6rqlite6), с think 1 и 2 — порог ≤ 1. think=true отклонён: 1000–1200 с на отчёт при лимите 180 с и 54 из 98 `cannot_tell`. qwen3:14b отклонён: не входит в VRAM целиком (10.5 из 14.2 ГБ) и в 2.8× медленнее gemma без think. qwen3.5:9b на сервере нет — вопрос владельцу (скачать или считать замер закрытым). Замечание **R-3.2**, одна итерация на gemma4:12b think=false: 2 из 3 ложных на 6rqlite6 — строки-признания пробела («Not stated in the collected sources»), это не утверждения — отсекать до судьи; по каждому ложному (#23 r6pdqqg6, #21 6rqlite6) показать, был ли подтверждающий текст в промпте после `select_chunks`; повтор на r6pdqqg6, 6rqlite6 + aqcubw2c (E2), wvronenc (E6) и на наборе. Порог тот же; не пройдёт — `JUDGE_ENABLED=false`, судья остаётся экспериментом. Класс `proposal_or_outdated` на LWN (e02–e04) не ловится — не чинить промптом сейчас, учитывать в итоговых числах. |
+| 2026-10-17 | рабочий агент | **MP-41, R-3.2** (W3-5): фильтр строк-признаний пробела до судьи (`skipped_gap_statements`), диагностика двух ложных вердиктов (подтверждающий текст был в промпте, правка выбора чанков не потребовалась), повтор gemma4:12b think=false на наборе и на четырёх отчётах. Тесты и линт чисты. «R-3.2» в §7. Решение о включении — ревьюера. |
 
 ## 4. Результаты
 
@@ -397,3 +398,45 @@ Ollama `192.168.1.20:11434` общая с кластером: перед каж�
 4. Время вызова включает загрузку модели в первом вызове серии; сам набор прогнан по одному вызову на утверждение, а не пакетами по источнику (наборы источников у утверждений разные); пакетный режим измерен только на отчётах (пункт 5).
 5. `size_vram` gemma4:12b в `/api/ps` — 1 435 МБ (не соответствует размеру модели 8 ГБ на диске); nvidia-smi недоступен.
 6. Проверка «`runs` без running» на хосте перед каждой серией (kubectl), внутри контейнера скрипт её пропускает с предупреждением.
+
+### R-3.2
+
+Коммит — в отчёте ревьюеру. Только `gemma4:12b`, `think=false`; `runner.py`, образы, кластер, метки и промпт не менялись; Tavily 0. Результаты — `evals/judge_results/gemma4_12b_think0_r32.json` (набор) и
+`evals/judge_results/report_gemma4_12b_think0_r32.json` (четыре отчёта). Перед обеими сериями `runs` без `running`/`queued`; серии шли одна за другой.
+
+**1. Фильтр строк-признаний пробела** (`services/judge.py`, `is_gap_statement`): детерминированный, до судьи; строки с «not stated / specified / mentioned / provided / given / described / documented / available / found / quantified / defined in the (collected) sources» и «no information (is available) in the sources» не судятся
+(вердикт `skipped_gap`, не ошибка), счётчик `stats.skipped_gap_statements`. Тесты: 7 фраз-признаний (в том числе обе строки таблицы `Register Offset … Not stated in the collected sources`), 4 обычных утверждения не отсекаются, вызов судьи не получает отсечённую строку.
+
+**2. Ложные вердикты прошлого замера: был ли подтверждающий текст в промпте.** Источники целиком помещаются в лимит выбора чанков (`select_chunks` не сокращал ни один), поэтому **да, текст был**:
+- `r6pdqqg6` #23 «A load-acquire ensures that subsequent reads do not start until the index update is fully observed [5, 12]»: в промпте источник [5] (3 287 симв., целиком, лимит на источник 7 000) с фразой «A read-acquire guarantees that all following code starts after the acquiring read».
+- `6rqlite6` #21 TXEIE «Generates an interrupt when the Tx buffer is empty [1]»: в промпте источник [1] (2 425 симв., целиком) с фразой «The TXE flag is set on the transfer of data from the Tx Buffer to the shift register and an interrupt is generated if the TXEIE bit in the SPI_CR2 register is set».
+Правка выбора чанков не потребовалась и не делалась.
+
+**3а. Весь набор** `judge_labels.yaml` (39 + проба): precision 0,846, recall 0,524 (TP 11, FP 2, FN 10); H2 точные 3 из 3, реальные 1 из 2; ложные на 18 верных — 2 (`s03`, `s09`, те же, что до R-3.2); проба `w01` — `supported`; 125 с на весь набор (3,13 с на утверждение).
+Матрица путаницы (метка → вердикт):
+
+| метка | supported | not_supported | contradicted | proposal_or_outdated | cannot_tell | skipped_gap |
+|---|---|---|---|---|---|---|
+| supported | 16 | 1 | 0 | 1 | 0 | 0 |
+| not_supported | 5 | 4 | 1 | 0 | 0 | 0 |
+| contradicted | 2 | 2 | 3 | 0 | 0 | 0 |
+| proposal_or_outdated | 3 | 0 | 0 | 1 | 0 | 0 |
+
+**3б–4. Четыре отчёта** (все утверждения с `[n]`, лимит прохода 180 с; вердикты-ошибки проверены вручную по тексту цитируемых источников; «спорное» — вердикт, который можно защищать, либо утверждение, пересказывающее патч из рассылки):
+
+| отчёт | утверждений | вердиктов-ошибок | верных | ложных | спорных | время, с | timeout | cannot_tell | skipped_gap |
+|---|---|---|---|---|---|---|---|---|---|
+| E1 `r6pdqqg6` | 37 | 5 | 1 | 1 | 3 | 88,4 | нет | 0 | 0 |
+| E4 `6rqlite6` | 61 | 7 | 5 | 2 | 0 | 126,9 | нет | 0 | 3 |
+| E2 `aqcubw2c` | 44 | 3 | 2 | 0 | 1 | 111,9 | нет | 3 | 0 |
+| E6 `wvronenc` | 60 | 2 | 1 | 0 | 1 | 74,7 | нет | 0 | 0 |
+
+Номера и цитаты:
+- `r6pdqqg6`: верное #8 «mask = count − 1» [4, 9] (в источниках формулы нет; [4] лишь перечисляет поле `mask`). Ложное #23 [5, 12] (см. п. 2). Спорные: #24 [17] «This ensures that the data itself is guaranteed to be correctly updated before the CPU attempts to read it» — `proposal_or_outdated`, источник — патч `[dpdk-dev] [PATCH] lib: move rte_ring read barrier to correct location` (2016); #26 [8] «reduce latency by 1% to 5%» — патч `[dpdk-stable] [PATCH v3 2/2] ring: move the atomic load of head above the loop`; #27 [6] «C11 Memory Model …» — `Type: mailing-list`.
+- `6rqlite6`: верные #12 CPOL «determines the idle state», #13 CPHA «determines which clock edge triggers data capture» [4, 11, 13] (источники только упоминают CPOL/CPHA), #38 hold time [15] (определения нет), #42 «Mode 2: SCLK idles high … leading edge» [15] (источник про Mode 0/1), #43 «idles high … falling edge» [15] (известная ошибка e14). Ложные: #21 TXEIE [1] (п. 2; судья причину сменил на «not when the buffer is empty»); #40 «SCLK idles low, data is clocked in on the leading edge» [15] — источник: «Example is SPI mode 0: SCLK idles low and data is clocked in on the leading edge of SCLK».
+  Отсечено как признания пробела: 3 строки (раньше ложными были #55 и #56).
+- `aqcubw2c`: верные #14 «lockless … head and tail pointers» [12][16] (в [12] про lockless есть, про head/tail нет), #41 «standardized interface for both synchronous-like and truly asynchronous operations» [2][7] (в источниках формулировки нет). Спорное #44 «COOP_TASKRUN … to balance completion latency against application progress» [1][9] — источник: «By default, io_uring will interrupt a task … For a lot of use cases, this is overkill and can cause reduced performance», слов про баланс нет.
+- `wvronenc`: верное #33 «The first 8 hexadecimal digits represent the timeline» [12] (в цитируемом чанке о timeline нет); спорное #34 «remaining digits correspond to the high-order LSN digits» [12] — источник говорит про «higher 4-byte section of LSN», не про имя файла.
+
+Итого по четырём отчётам: вердиктов-ошибок 17, из них верных 9, ложных 3, спорных 5; `cannot_tell` 3; ни один проход не вышел за 180 с (максимум 126,9 с).
+По сравнению с замером W3-4 на тех же двух отчётах: `r6pdqqg6` 4 → 5 вердиктов-ошибок (ложных 1 → 1; спорных 2 → 3), `6rqlite6` 6 → 7 (ложных 3 → 2; два отсечённых фильтром).
