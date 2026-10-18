@@ -230,7 +230,7 @@ PARENT = {"query": "PostgreSQL WAL internals: record format", "profile_id": "sys
 def test_repeat_and_compare_starts_the_same_topic_with_repeat_of(monkeypatch, tmp_path):
     captured = {}
 
-    async def fake_start(callback, state, bot, settings, runner, user_configs, store):
+    async def fake_start(callback, state, bot, settings, runner, user_configs, store, **kwargs):
         captured.update(user_configs[callback.from_user.id])
 
     monkeypatch.setattr(research_handler, "cb_start_research", fake_start)
@@ -275,3 +275,126 @@ def test_a_run_with_a_file_is_hybrid_with_the_users_documents_and_the_file(tmp_p
     plan = runner._library_plan(req)
     assert plan.report_source == "hybrid"
     assert plan.document_files == ["notes.md", "../outputs/uploads/t/a.pdf"]
+
+
+# ---- MP-52 review: a start from a card does not touch the card --------------------------------------------------------------------------------------
+
+
+class _CardMessage:
+    """The bot's own message with the card: it counts every edit; answer() sends a new message (the status)."""
+
+    def __init__(self):
+        self.text = "📋 Карточка отчёта"
+        self.edits: list = []
+        self.reply_markup_edits: list = []
+        self.answered: list = []
+        self.chat = SimpleNamespace(id=1)
+        self.message_id = 77
+
+    async def edit_text(self, text, **kwargs):
+        self.edits.append(text)
+        return SimpleNamespace(message_id=77, chat=self.chat)
+
+    async def edit_reply_markup(self, reply_markup=None):
+        self.reply_markup_edits.append(reply_markup)
+
+    async def answer(self, text, **kwargs):
+        self.answered.append(text)
+        return SimpleNamespace(message_id=88, chat=self.chat)
+
+
+class _CardCallback:
+    def __init__(self, user_id, message):
+        self.from_user = SimpleNamespace(id=user_id)
+        self.message = message
+        self.data = "dp:x:0"
+        self.alerts: list = []
+        self.answers: list = []
+
+    async def answer(self, text="", show_alert=False, **kwargs):
+        if show_alert:
+            self.alerts.append(text)
+        else:
+            self.answers.append(text)
+
+
+class _FreeRunner:
+    def __init__(self, free=True):
+        self.free = free
+        self.tasks: list = []
+
+    def try_reserve(self, user_id):
+        return self.free
+
+    def set_task(self, user_id, task):
+        self.tasks.append(task)
+
+    def remove_task(self, user_id):
+        return None
+
+
+class _State:
+    async def set_state(self, *a, **k):
+        return None
+
+
+async def _noop_flow(**kwargs):
+    return None
+
+
+def _start(monkeypatch, card, runner, status_new_message):
+    monkeypatch.setattr(research_handler, "execute_research_flow", _noop_flow)
+    configs = {card.user_id if hasattr(card, "user_id") else 60: {"query": "PostgreSQL WAL internals", "profile": "systems",
+                                                                   "tone": "Analytical", "report_type": "research_report",
+                                                                   "report_source": "web"}}
+    cb = _CardCallback(60, card)
+    kwargs = {"status_new_message": True} if status_new_message else {}
+    _run(research_handler.cb_start_research(cb, state=_State(), bot=None, settings=_settings(Path("/tmp")), runner=runner,
+                                           user_configs=configs, store=None, **kwargs))
+    return cb
+
+
+def test_a_start_from_a_card_sends_the_status_as_a_new_message_and_the_card_stays(monkeypatch):
+    card = _CardMessage()
+    cb = _start(monkeypatch, card, _FreeRunner(), status_new_message=True)
+    assert card.edits == [] and card.reply_markup_edits == []  # the card and its buttons are untouched
+    assert len(card.answered) == 1 and "Исследование запущено" in card.answered[0]
+    assert cb.answers  # the callback itself is answered
+
+
+def test_a_start_from_the_configurator_still_edits_its_own_message(monkeypatch):
+    card = _CardMessage()
+    _start(monkeypatch, card, _FreeRunner(), status_new_message=False)
+    assert len(card.edits) == 1 and "Исследование запущено" in card.edits[0]  # the configurator's message, as before
+    assert len(card.reply_markup_edits) == 1  # its keyboard is removed, as before
+
+
+def test_a_busy_slot_from_a_card_changes_nothing_on_the_card(monkeypatch):
+    card = _CardMessage()
+    cb = _start(monkeypatch, card, _FreeRunner(free=False), status_new_message=True)
+    assert card.edits == [] and card.reply_markup_edits == [] and card.answered == []
+    assert cb.alerts and "уже запущено" in cb.alerts[0]
+
+
+def test_the_deepen_and_the_repeat_buttons_start_from_the_card_with_the_new_message_flag(monkeypatch, tmp_path):
+    seen = []
+
+    async def fake_start(callback, state, bot, settings, runner, user_configs, store, **kwargs):
+        seen.append(kwargs.get("status_new_message"))
+
+    monkeypatch.setattr(research_handler, "cb_start_research", fake_start)
+    cb = _CB(61, f"{REPEAT_COMPARE_PREFIX}{RUN}")
+    _run(research_handler.cb_repeat_compare(cb, state=None, bot=None, settings=_settings(tmp_path), runner=None, user_configs={},
+                                          store=_Store(PARENT)))
+    assert seen == [True]
+    seen.clear()
+    from app.domain.models import RunRecord  # noqa: F401  (the deepen handler reads the parent from the store)
+
+    class _DeepStore(_Store):
+        async def get_run(self, run_id):
+            return SimpleNamespace(run_id=run_id, request=PARENT, quality={"deepen": ["LSN"]})
+
+    cb2 = _CB(62, f"dp:{RUN}:0")
+    _run(research_handler.cb_deepen(cb2, state=None, bot=None, settings=_settings(tmp_path), runner=None, user_configs={},
+                                  store=_DeepStore(PARENT)))
+    assert seen == [True]

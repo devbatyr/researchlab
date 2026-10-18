@@ -112,7 +112,10 @@ async def cb_start_research(
     runner: ResearchRunner,
     user_configs: dict,
     store: Optional[StoreService] = None,
+    status_new_message: bool = False,
 ):
+    """The start of a run. `status_new_message` (MP-52 review): the start from a button under the report card - the status is a new message,
+    the card (its text and its buttons) stays as it is. The configurator and the document start edit their own message as before."""
     user_id = callback.from_user.id
 
     # Atomic slot reservation before any await to prevent race condition on double tap (S1)
@@ -120,11 +123,12 @@ async def cb_start_research(
         await callback.answer("⚠️ У вас уже запущено исследование! Дождитесь его окончания или отмените через /cancel.", show_alert=True)
         return
 
-    # Immediately remove inline keyboard
-    try:
-        await callback.message.edit_reply_markup(reply_markup=None)
-    except Exception as e:
-        logger.debug(f"Could not clear reply markup: {e}")
+    # Immediately remove inline keyboard (not for a start from a card: its buttons stay)
+    if not status_new_message:
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception as e:
+            logger.debug(f"Could not clear reply markup: {e}")
 
     cfg = user_configs.get(user_id)
     if not cfg or not cfg.get("query"):
@@ -146,14 +150,17 @@ async def cb_start_research(
         extra_document = cfg.pop("extra_document", None)  # MP-52: one-shot: the file the user sent for the repeat
         run_id = generate_run_id()
 
-        status_msg = await callback.message.edit_text(
+        status_text = (
             f"🚀 <b>Исследование запущено!</b>\n"
             f"📌 <b>Тема:</b> <i>«{escape_html(query)}»</i>\n"
             f"🎯 <b>Профиль:</b> {escape_html(profile['title'])}\n"
             f"📊 <b>Режим:</b> {type_label} | 🎭 <b>Тон:</b> {tone}\n\n"
-            f"⏳ <i>Инициализация мультиагентного ядра...</i>",
-            parse_mode="HTML"
+            f"⏳ <i>Инициализация мультиагентного ядра...</i>"
         )
+        if status_new_message:  # a start from a card: the status is a message of its own, the card stays
+            status_msg = await callback.message.answer(status_text, parse_mode="HTML")
+        else:
+            status_msg = await callback.message.edit_text(status_text, parse_mode="HTML")
         await callback.answer()
 
         req = ResearchRequest(
@@ -566,7 +573,8 @@ async def cb_deepen(
         "parent_run_id": run_id,
     }
     await cb_start_research(
-        callback=callback, state=state, bot=bot, settings=settings, runner=runner, user_configs=user_configs, store=store
+        callback=callback, state=state, bot=bot, settings=settings, runner=runner, user_configs=user_configs, store=store,
+        status_new_message=True,
     )
 
 
@@ -739,7 +747,8 @@ async def cb_repeat_compare(
         return
     user_configs[callback.from_user.id] = {**_parent_defaults(settings, parent.request), "repeat_of": run_id}
     await cb_start_research(
-        callback=callback, state=state, bot=bot, settings=settings, runner=runner, user_configs=user_configs, store=store
+        callback=callback, state=state, bot=bot, settings=settings, runner=runner, user_configs=user_configs, store=store,
+        status_new_message=True,
     )
 
 
