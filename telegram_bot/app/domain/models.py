@@ -82,6 +82,7 @@ class ResearchRequest:
     aspects: List[str] = field(default_factory=list)  # MP-31: aspects of the topic (the runner fills them; empty = parsed from the query)
     repeat_of: Optional[str] = None  # MP-43: run_id of the first run of the same topic and settings: the facts of both runs are compared
     parent_run_id: Optional[str] = None  # MP-50: the run this one deepens (the snapshot of the parent is its document)
+    extra_document: Optional[str] = None  # MP-52: a file the user sent for the repeat (relative to my-docs, e.g. ../outputs/uploads/…)
 
     def to_gptr_payload(self, profile: Dict[str, Any], language: str, plan: Optional[LibraryPlan] = None) -> Dict[str, Any]:
         headers: Dict[str, Any] = {

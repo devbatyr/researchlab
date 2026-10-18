@@ -146,3 +146,24 @@ def get_deepen_keyboard(run_id: str, aspects: list) -> Optional[InlineKeyboardMa
     rows = [[InlineKeyboardButton(text=f"🔎 Углубить: {a[:40]}", callback_data=deepen_callback(run_id, i))] for i, a in enumerate(aspects[:4])]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
+
+REPEAT_UPLOAD_PREFIX = "rd:"  # MP-52: «📎 Добавить документ и повторить» - rd:<run_id>
+REPEAT_COMPARE_PREFIX = "rc:"  # MP-52: «🔁 Повторить и сравнить» - rc:<run_id>
+UPLOAD_CANCEL = "rx"  # MP-52: the cancel of the wait for a document
+
+
+def get_card_keyboard(run_id: str, aspects: list) -> Optional[InlineKeyboardMarkup]:
+    """MP-52: the buttons under the report card: the two repeats, then the deepening buttons (MP-50), one keyboard, no duplicates.
+    Every callback data is short: a prefix and the run id, the aspects by index."""
+    from ..domain.deepen import deepen_callback
+
+    if not run_id:
+        return None
+    rows = [
+        [InlineKeyboardButton(text="📎 Добавить документ и повторить", callback_data=f"{REPEAT_UPLOAD_PREFIX}{run_id}")],
+        [InlineKeyboardButton(text="🔁 Повторить и сравнить", callback_data=f"{REPEAT_COMPARE_PREFIX}{run_id}")],
+    ]
+    for i, a in enumerate(list(aspects or [])[:4]):
+        rows.append([InlineKeyboardButton(text=f"🔎 Углубить: {a[:40]}", callback_data=deepen_callback(run_id, i))])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+

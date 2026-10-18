@@ -8,13 +8,14 @@ from typing import Optional
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, FSInputFile, Message
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from ...config import Settings
 from ...domain.card import build_card, render_html, render_plain
 from ...domain.consistency import message_lines
 from ...domain.models import ProgressSnapshot, ResearchRequest, RunRecord, RunStatus, Stage, generate_run_id
 from ...domain.profiles import get_profile
+from ...domain.upload_wait import upload_wait
 from ...services.delivery import (
     clip,
     escape_html,
@@ -24,9 +25,12 @@ from ...services.delivery import (
 from ...services.runner import ResearchRunner
 from ...services.store import StoreService
 from ..keyboards import (
+    REPEAT_COMPARE_PREFIX,
+    REPEAT_UPLOAD_PREFIX,
     REPORT_TYPE_LABELS,
+    UPLOAD_CANCEL,
+    get_card_keyboard,
     get_config_keyboard,
-    get_deepen_keyboard,
     get_delivery_keyboard,
     get_profiles_keyboard,
 )
@@ -138,6 +142,8 @@ async def cb_start_research(
         type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
         report_source = cfg.get("report_source", "web")
         parent_run_id = cfg.pop("parent_run_id", None)  # MP-50: one-shot: the run that this one deepens
+        repeat_of = cfg.pop("repeat_of", None)  # MP-43 / MP-52: one-shot: the run this one repeats (the consistency is compared)
+        extra_document = cfg.pop("extra_document", None)  # MP-52: one-shot: the file the user sent for the repeat
         run_id = generate_run_id()
 
         status_msg = await callback.message.edit_text(
@@ -161,6 +167,8 @@ async def cb_start_research(
             report_source=report_source,
             run_id=run_id,
             parent_run_id=parent_run_id,
+            repeat_of=repeat_of,
+            extra_document=extra_document,
         )
 
         if store:
@@ -477,7 +485,7 @@ async def execute_research_flow(
         # MP-51: the report card (one message) instead of the paragraph of the Conclusion; HTML, plain text if Telegram refuses it
         card = build_card(result.report_content)
         deepen_aspects = (result.quality or {}).get("deepen") if isinstance(result.quality, dict) else None
-        deepen_kb = get_deepen_keyboard(req.run_id or "", list(deepen_aspects or [])) if req.run_id else None  # MP-50
+        deepen_kb = get_card_keyboard(req.run_id or "", list(deepen_aspects or [])) if req.run_id else None  # MP-50, MP-52
         try:
             await bot.send_message(chat_id=req.chat_id, text=render_html(card), parse_mode="HTML", reply_markup=deepen_kb)
         except Exception as e:
@@ -685,3 +693,108 @@ async def cb_show_sources(
     for c in chunks:
         await callback.message.reply(c, parse_mode="HTML", disable_web_page_preview=True)
     await callback.answer()
+
+
+# ---- MP-52: the buttons under the card -----------------------------------------------------------------------------------------------------------------
+
+class _StatusCallback:
+    """What cb_start_research needs of a callback, for a start that comes from a document: the status message is the bot's own, and an
+    alert becomes a message."""
+
+    def __init__(self, user, message) -> None:
+        self.from_user = user
+        self.message = message
+
+    async def answer(self, text: str = "", show_alert: bool = False, **_: object) -> None:
+        if text:
+            await self.message.answer(text)
+
+
+def _parent_defaults(settings: Settings, req: dict) -> dict:
+    return {
+        "query": req.get("query", ""),
+        "profile": req.get("profile_id", settings.default_research_profile),
+        "tone": req.get("tone", "Analytical"),
+        "tone_manually_set": True,
+        "report_type": req.get("report_type", "research_report"),
+        "report_source": req.get("report_source", "web"),
+    }
+
+
+@router.callback_query(F.data.startswith(REPEAT_COMPARE_PREFIX))
+async def cb_repeat_compare(
+    callback: CallbackQuery,
+    state: FSMContext,
+    bot: Bot,
+    settings: Settings,
+    runner: ResearchRunner,
+    user_configs: dict,
+    store: Optional[StoreService] = None,
+):
+    """MP-52: «🔁 Повторить и сравнить» - the same topic and settings, repeat_of = this run (MP-43); the consistency comes after the card."""
+    run_id = (callback.data or "")[len(REPEAT_COMPARE_PREFIX):]
+    parent = await store.get_run(run_id) if store else None
+    if not parent or not parent.request:
+        await callback.answer("Прогон не найден в истории.", show_alert=True)
+        return
+    user_configs[callback.from_user.id] = {**_parent_defaults(settings, parent.request), "repeat_of": run_id}
+    await cb_start_research(
+        callback=callback, state=state, bot=bot, settings=settings, runner=runner, user_configs=user_configs, store=store
+    )
+
+
+@router.callback_query(F.data.startswith(REPEAT_UPLOAD_PREFIX))
+async def cb_repeat_upload(callback: CallbackQuery, store: Optional[StoreService] = None, settings: Optional[Settings] = None):
+    """MP-52: «📎 Добавить документ и повторить» - the bot waits for a PDF, MD or TXT for 10 minutes; the repeat starts with the file."""
+    run_id = (callback.data or "")[len(REPEAT_UPLOAD_PREFIX):]
+    parent = await store.get_run(run_id) if store else None
+    if not parent or not parent.request:
+        await callback.answer("Прогон не найден в истории.", show_alert=True)
+        return
+    prompt = await callback.message.answer(
+        "📎 Пришлите файл <b>PDF, MD или TXT</b> — повтор темы пойдёт с ним и с вашими документами (источник «Документы и интернет»).\n"
+        "Ожидание 10 минут. Отмена — кнопкой или командой /cancel.",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена", callback_data=UPLOAD_CANCEL)]]),
+    )
+    upload_wait.arm(callback.from_user.id, run_id, chat_id=prompt.chat.id, prompt_message_id=prompt.message_id)
+    await callback.answer()
+
+
+@router.callback_query(F.data == UPLOAD_CANCEL)
+async def cb_upload_cancel(callback: CallbackQuery):
+    dropped = upload_wait.cancel(callback.from_user.id)
+    await callback.answer("Ожидание файла отменено." if dropped else "Ожидания файла нет.")
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception as e:
+        logger.debug(f"Could not clear the upload prompt: {e}")
+
+
+async def start_from_upload(
+    message,
+    bot: Bot,
+    settings: Settings,
+    runner: ResearchRunner,
+    user_configs: dict,
+    store: Optional[StoreService],
+    state: FSMContext,
+    pending,
+    rel_path: str,
+) -> None:
+    """MP-52: the file came: the repeat of the waiting run starts with it (the same start as the button of the card: one slot, one queue)."""
+    parent = await store.get_run(pending.run_id) if store else None
+    if not parent or not parent.request:
+        await message.answer("Прогон, который нужно повторить, не найден в истории.")
+        return
+    status = await message.answer("📎 Файл получен, запускаю повтор.")
+    user_configs[message.from_user.id] = {
+        **_parent_defaults(settings, parent.request),
+        "report_source": "hybrid",
+        "repeat_of": pending.run_id,
+        "extra_document": rel_path,
+    }
+    await cb_start_research(
+        callback=_StatusCallback(message.from_user, status), state=state, bot=bot, settings=settings, runner=runner,
+        user_configs=user_configs, store=store,
+    )

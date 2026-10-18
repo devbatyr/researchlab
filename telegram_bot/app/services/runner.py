@@ -143,6 +143,11 @@ class ResearchRunner:
     def _library_plan(self, req: "ResearchRequest") -> LibraryPlan:
         """MP-62: the plan of the run from my-docs/library.yaml; a broken file is logged and the run goes on as the user chose it."""
         my_docs = self.settings.my_docs_dir
+        if req.extra_document:  # MP-52: the repeat with a file: hybrid, the user's documents and the file the user sent
+            from ..domain.library import user_documents
+
+            docs = user_documents(self.settings.my_docs_dir)
+            return LibraryPlan(report_source="hybrid", document_files=list(dict.fromkeys(docs + [req.extra_document])), notes=["repeat with a document"])
         if req.parent_run_id:  # MP-50: a deepening run reads the snapshot of its parent as its one document (hybrid)
             try:
                 rel = write_parent_snapshot(self.settings.outputs_dir, req.run_id or "", req.parent_run_id)

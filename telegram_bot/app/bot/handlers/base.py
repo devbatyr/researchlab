@@ -90,6 +90,11 @@ async def cmd_status(message: Message, settings: Settings, runner: ResearchRunne
 @router.message(Command("cancel"))
 async def cmd_cancel(message: Message, state: FSMContext, runner: ResearchRunner):
     user_id = message.from_user.id
+    from ...domain.upload_wait import upload_wait  # MP-52: the wait for a file of a repeat is cancelled first
+
+    if upload_wait.cancel(user_id):
+        await message.reply("Ожидание файла для повтора отменено.")
+        return
     if runner.is_running(user_id):
         await runner.cancel(user_id)
         await state.clear()
