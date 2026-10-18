@@ -230,3 +230,23 @@ Section: RM0090_synthetic > 28 Serial peripheral interface > 28.5 Control regist
 **Не сделано.** Отправка в тестовый чат (нет пути). Карточка не проверена в живом Telegram: разметка принята тестами, не Telegram.
 | 2026-10-17 | рабочий агент (В4) | **MP-51**: карточка отчёта (одно сообщение вместо абзаца Conclusion: выводы, Not in sources, Not stated, покрытие, ярусы, устаревшие и слабые, судья, Library, длительность; HTML и plain text); B6-3 (синтетический PDF удалён); бот 0.6.26, чарт 0.6.26; тесты 1260 / 7; helm 83 (бот), SEARCH_CACHE off; длины карточек 790–1248 символов. «MP-51: результаты» (§7). |
 | 2026-10-17 | ревьюер | MP-51 ✅ по diff `ababd27..c48d807` (бот 0.6.26, revision 83); тесты 1260 / 7, из них 22 на карточку. Карточка: выводы, Not in sources / Not stated, покрытие, ярусы процитированных, слабые и устаревшие, судья, библиотека, длительность; на 6 отчётах Б5 790–1248 символов, plain-text путь есть. Синтетический PDF удалён (B6-3). Живой Telegram не проверен — нет пути отправить карточку старого прогона (B7-1); проверится на приёмке. Следующие — MP-53 и MP-43 одним шагом. |
+
+## 8. MP-53, MP-43: результаты
+
+**Коммит и образы.** Код: `telegram_bot/app/domain/consistency.py` (новый: нормализация, сопоставление по аспекту и порогу 0.8, счётчики, список до 20, сообщение до 10 строк, поиск папки прогона и `compare_runs`), `domain/heuristics.py` (`check_visual_request`, строка «модель не рисует; будет таблица/формула» вне `has_warning`), `bot/handlers/config.py` (строка в конфигураторе), `domain/models.py` (`repeat_of`), `services/runner.py` (`quality.consistency` для повторного прогона), `bot/handlers/research.py` (сообщение о расхождениях после карточки), `scripts/cli_research.py` (`--repeat-of`, настройки из базы, печать расхождений), тесты `test_consistency.py` (18 тестов). Бот `localhost:5000/researchlab/telegram-bot:0.6.27` (digest `sha256:28784921…`), чарт `0.6.27`, ядро `0.3.35` без изменений.
+
+**Helm.** Ревизия 84 (replay), 85 (`searchCache=off`). Printenv: `SEARCH_CACHE` совпал.
+
+**Тесты.** Бот: 1278 passed, 7 skipped; ruff и mypy (`app/domain`, `app/services`) чисты.
+
+**Проверка (replay, Tavily 0).** Два прогона E1 по записи `evoamwqq`: `ul5qe7iq` (первый) и `swnitvsf` (с `--repeat-of ul5qe7iq`), оба `completed`.
+- counts: first 27, second 28, пар 17, agree 14, value_mismatch 3, only_first 10, only_second 11.
+- Сообщение (первые строки):
+  - 🔁 Второй прогон: совпало 14, разное значение 3, только в первом 10, только во втором 11 (пар 17, порог 0.8)
+  - • только в первом: lock-free single/multi producer-consumer mechanics: «MPSC mode uses CAS on the producer side and no CAS on the consumer side.»
+  - • значение: lock-free single/multi producer-consumer mechanics: «RTS mode writes head.value and head.cnt atomically using 64-bit CAS.» — 64-bit / 64-bit CAS
+- Первые 10 расхождений в `quality.consistency.items` (всего сохранено 20): шесть `only_first` по CAS в SPSC/MPSC/SPMC/MPMC и по `lockless`/`Ring Manager` (аспект lock-free), три `value` (32-bit / RTS 64-bit, у значения «64-bit CAS» против «64-bit»), один `only_first` по `__rte_cache_aligned`.
+- Расхождение по lock-free видно: факты про CAS-модели есть в одном прогоне и не воспроизводятся во втором. Значения вида «64-bit» / «64-bit CAS» считаются разными — это шум нормализации (см. backlog B8-1).
+
+**Не сделано.** Кнопка повтора (MP-52). Значения с хвостом «CAS» не сворачиваются.
+| 2026-10-18 | рабочий агент (В5) | **MP-53 + MP-43**: визуальная строка в конфигураторе (вне предупреждений); повтор прогона `--repeat-of` и сравнение листов фактов (`quality.consistency`, сообщение до 10 строк); бот 0.6.27, чарт 0.6.27; тесты 1278 / 7; helm 84–85; replay двух E1 `ul5qe7iq` / `swnitvsf` (Tavily 0). «MP-53, MP-43: результаты» (§8). |

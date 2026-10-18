@@ -80,6 +80,7 @@ class ResearchRequest:
     run_id: Optional[str] = None
     search_replay: Optional[str] = None  # SEARCH_CACHE=replay: the run id of the recording to replay (development tool)
     aspects: List[str] = field(default_factory=list)  # MP-31: aspects of the topic (the runner fills them; empty = parsed from the query)
+    repeat_of: Optional[str] = None  # MP-43: run_id of the first run of the same topic and settings: the facts of both runs are compared
 
     def to_gptr_payload(self, profile: Dict[str, Any], language: str, plan: Optional[LibraryPlan] = None) -> Dict[str, Any]:
         headers: Dict[str, Any] = {

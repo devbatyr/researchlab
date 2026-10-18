@@ -12,6 +12,7 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from ...config import Settings
 from ...domain.card import build_card, render_html, render_plain
+from ...domain.consistency import message_lines
 from ...domain.models import ProgressSnapshot, ResearchRequest, RunRecord, RunStatus, Stage, generate_run_id
 from ...domain.profiles import get_profile
 from ...services.delivery import (
@@ -476,6 +477,13 @@ async def execute_research_flow(
         except Exception as e:
             logger.warning("Could not send the report card in HTML: %s. Falling back to plain text", e)
             await bot.send_message(chat_id=req.chat_id, text=render_plain(card), parse_mode=None)
+        # MP-43: the second run of the same topic: the discrepancies of the fact sheets (at most 10 lines, plain text)
+        consistency = (result.quality or {}).get("consistency") if isinstance(result.quality, dict) else None
+        if consistency and not consistency.get("error"):
+            try:
+                await bot.send_message(chat_id=req.chat_id, text="\n".join(message_lines(consistency)), parse_mode=None)
+            except Exception as e:
+                logger.warning("Could not send the consistency message: %s", e)
 
 
         # Send Markdown report file with delivery keyboard

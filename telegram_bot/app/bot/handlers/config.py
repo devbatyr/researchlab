@@ -6,7 +6,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 
 from ...config import Settings
-from ...domain.heuristics import check_multi_topic, check_system_design
+from ...domain.heuristics import check_multi_topic, check_system_design, check_visual_request
 from ...domain.profiles import VALID_TONES, get_profile
 from ...services.delivery import escape_html
 from ...services.store import StoreService
@@ -70,6 +70,9 @@ async def build_config_text(
     tone_when = tone_info.get("when", "")
 
     warn_block = ("\n\n" + "\n\n".join(warnings)) if warnings else ""
+    visual = check_visual_request(query)  # MP-53: a note under the topic; the run is not blocked and the warning button is not shown
+    if visual:
+        warn_block += "\n\n" + escape_html(visual)
 
     text = (
         f"🎯 <b>Тема исследования:</b>\n<i>«{escape_html(query)}»</i>"

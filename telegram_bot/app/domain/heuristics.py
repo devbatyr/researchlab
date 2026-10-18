@@ -46,6 +46,28 @@ MULTI_TOPIC_WARNING = (
 )
 
 
+# MP-53: a visual request (the model writes text and tables, it does not draw). A note, not a warning: it does not block the run.
+# «graph» also matches «graph database»: a note there is accepted as it is (the text is only a hint).
+VISUAL_NOTE = "ℹ️ модель не рисует; будет таблица/формула"
+_VISUAL_PATTERNS = [
+    re.compile(r"\btiming\s+diagrams?\b", re.IGNORECASE),
+    re.compile(r"\bpinouts?\b", re.IGNORECASE),
+    re.compile(r"\bcharts?\b", re.IGNORECASE),
+    re.compile(r"\bgraphs?\b", re.IGNORECASE),
+    re.compile(r"\bschematics?\b", re.IGNORECASE),
+    re.compile(r"\bwaveforms?\b", re.IGNORECASE),
+]
+
+
+def check_visual_request(query: str) -> Optional[str]:
+    """The note for a topic that asks for a drawing (MP-53); None otherwise. Does not count as a warning."""
+    if not query:
+        return None
+    if any(p.search(query) for p in _VISUAL_PATTERNS):
+        return VISUAL_NOTE
+    return None
+
+
 def check_system_design(query: str) -> Optional[str]:
     """Check if query requests full system design or topology synthesis.
 

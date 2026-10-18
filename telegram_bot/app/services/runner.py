@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..config import Settings
+from ..domain.consistency import compare_runs
 from ..domain.context_analysis import (
     analyze_contexts,
     gap_search_summary,
@@ -458,6 +459,11 @@ class ResearchRunner:
                             await asyncio.to_thread(lambda: open(facts_path, "w", encoding="utf-8").write(json.dumps(facts_json(run_id, sheets, collect_distribution(trace_data)), ensure_ascii=False, indent=1)))
                         except Exception as e:
                             logger.warning(f"Could not write facts.json: {e}")
+                    # MP-43: the second run of the same topic: the diff of the two fact sheets (quality.consistency, the message after the run)
+                    if req.repeat_of and report_md_path:
+                        quality_dict["consistency"] = await asyncio.to_thread(
+                            compare_runs, self.settings.outputs_dir, req.repeat_of, os.path.dirname(report_md_path)
+                        )
                     if not sheets or fs["fact_sheet"]["failed"]:
                         _add_reason(quality_dict, "no_fact_sheet")
                         run_status = RunStatus.DEGRADED

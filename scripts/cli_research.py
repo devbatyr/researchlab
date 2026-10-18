@@ -34,6 +34,8 @@ def parse_args():
     parser.add_argument("--mode", "-m", default="research_report", help="Report type (research_report, detailed_report, outline_report)")
     parser.add_argument("--tone", "-t", default="Objective", help="Tone (Objective, Analytical, etc.)")
     parser.add_argument("--replay", default="", help="SEARCH_CACHE=replay: run_id of the recording in outputs/search_cache/ to replay")
+    parser.add_argument("--repeat-of", default="", metavar="RUN_ID",
+                        help="MP-43: a second run of the same topic and settings as RUN_ID (its settings come from the store); the fact sheets are compared")
     parser.add_argument("--report-source", default="web", choices=["web", "local", "hybrid"],
                         help="Where the report takes its sources: web (Tavily), local (my-docs), hybrid (documents first, then the web)")
     parser.add_argument("--label", "-l", default="", help="Model label for tracking (e.g. qwen3:14b)")
@@ -51,6 +53,7 @@ async def run_cli() -> None:
     report_type = args.mode
     tone = args.tone
     label = args.label
+    report_source = args.report_source
 
     settings = get_settings()
     ws_override = os.environ.get("GPTR_WS_URL")
@@ -70,6 +73,21 @@ async def run_cli() -> None:
 
     db_url = os.environ.get("DATABASE_URL")
     store = StoreService(db_url) if db_url else None
+
+    if args.repeat_of:  # MP-43: the settings of the first run, from the store
+        if store is None:
+            print("--repeat-of needs DATABASE_URL (the settings of the first run are in the store)")
+            sys.exit(1)
+        first = await store.get_run(args.repeat_of)
+        if first is None:
+            print(f"No run {args.repeat_of} in the store")
+            sys.exit(1)
+        query = str(first.request.get("query") or query)
+        profile_id = str(first.request.get("profile_id") or profile_id)
+        report_type = str(first.request.get("report_type") or report_type)
+        tone = str(first.request.get("tone") or tone)
+        report_source = str(first.request.get("report_source") or report_source)
+        print(f"🔁 Повтор прогона {args.repeat_of}: тема, профиль, тон, режим и источник из базы")
 
     print(f"🚀 Запуск исследования:")
     print(f"📌 Тема: {query}")
@@ -101,9 +119,10 @@ async def run_cli() -> None:
         profile_id=profile_id,
         report_type=report_type,
         tone=tone,
-        report_source=args.report_source,
+        report_source=report_source,
         run_id=run_id,
         search_replay=args.replay or None,
+        repeat_of=args.repeat_of or None,
     )
 
     print(f"🆔 run_id: {run_id}")
@@ -134,6 +153,13 @@ async def run_cli() -> None:
             print(f"[{stage_name}] {log_text}")
 
     result = await runner.run_task(req=req, on_progress=on_progress)
+    consistency = (result.quality or {}).get("consistency") if result.quality else None
+    if consistency:  # MP-43: the discrepancies of the two fact sheets
+        if consistency.get("error"):
+            print(f"🔁 Сравнение с прогоном {args.repeat_of}: {consistency['error']}")
+        else:
+            from app.domain.consistency import message_lines
+            print("\n".join(message_lines(consistency)))
 
     report_path = result.organized_files.get("md", "")
     trace_path = result.organized_files.get("json", "")
