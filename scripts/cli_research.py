@@ -34,6 +34,9 @@ def parse_args():
     parser.add_argument("--mode", "-m", default="research_report", help="Report type (research_report, detailed_report, outline_report)")
     parser.add_argument("--tone", "-t", default="Objective", help="Tone (Objective, Analytical, etc.)")
     parser.add_argument("--replay", default="", help="SEARCH_CACHE=replay: run_id of the recording in outputs/search_cache/ to replay")
+    parser.add_argument("--deepen-of", default="", metavar="RUN_ID",
+                        help="MP-50: a deepening run of RUN_ID on --aspect (the parent's snapshot is the document; source hybrid)")
+    parser.add_argument("--aspect", default="", help="MP-50: the aspect to deepen (with --deepen-of)")
     parser.add_argument("--repeat-of", default="", metavar="RUN_ID",
                         help="MP-43: a second run of the same topic and settings as RUN_ID (its settings come from the store); the fact sheets are compared")
     parser.add_argument("--report-source", default="web", choices=["web", "local", "hybrid"],
@@ -45,7 +48,7 @@ def parse_args():
 async def run_cli() -> None:
     args = parse_args()
     query = (args.query_opt or args.query).strip()
-    if not query:
+    if not query and not (args.deepen_of or args.repeat_of):  # --deepen-of / --repeat-of take the topic from the store
         print("Usage: ./scripts/cli_research.py \"Topic\" [--profile hardware] [--mode research_report] [--tone Objective] [--label qwen3:14b]")
         sys.exit(1)
 
@@ -74,6 +77,21 @@ async def run_cli() -> None:
     db_url = os.environ.get("DATABASE_URL")
     store = StoreService(db_url) if db_url else None
 
+    if args.deepen_of:  # MP-50: the settings of the parent, the aspect as the topic's aspect, the parent's snapshot as the document
+        if store is None or not args.aspect:
+            print("--deepen-of needs DATABASE_URL and --aspect")
+            sys.exit(1)
+        parent = await store.get_run(args.deepen_of)
+        if parent is None:
+            print(f"No run {args.deepen_of} in the store")
+            sys.exit(1)
+        from app.domain.deepen import child_query
+        query = child_query(str(parent.request.get("query") or ""), args.aspect)
+        profile_id = str(parent.request.get("profile_id") or profile_id)
+        tone = str(parent.request.get("tone") or tone)
+        report_type = "research_report"
+        report_source = "hybrid"
+        print(f"🔎 Углубление {args.deepen_of} по аспекту: {args.aspect}")
     if args.repeat_of:  # MP-43: the settings of the first run, from the store
         if store is None:
             print("--repeat-of needs DATABASE_URL (the settings of the first run are in the store)")
@@ -123,6 +141,7 @@ async def run_cli() -> None:
         run_id=run_id,
         search_replay=args.replay or None,
         repeat_of=args.repeat_of or None,
+        parent_run_id=args.deepen_of or None,
     )
 
     print(f"🆔 run_id: {run_id}")

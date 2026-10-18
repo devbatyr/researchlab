@@ -22,6 +22,7 @@ from ..domain.coverage import (
     pct_from_statuses,
     strip_coverage,
 )
+from ..domain.deepen import write_parent_snapshot
 from ..domain.facts import (
     all_facts,
     collect_distribution,
@@ -50,9 +51,10 @@ from ..domain.models import (
     generate_run_id,
 )
 from ..domain.profiles import get_profile
+from ..services.deepen import suggest_aspects
 from .artifacts import organize_research_task
 from .aspects import resolve_aspects
-from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient
+from .gptr_client import BackendDisconnected, BackendError, BackendStalled, GPTRClient, classify_core_error
 from .judge import judge_banner_line, judge_report
 from .progress import apply_event
 from .quality import (
@@ -141,6 +143,13 @@ class ResearchRunner:
     def _library_plan(self, req: "ResearchRequest") -> LibraryPlan:
         """MP-62: the plan of the run from my-docs/library.yaml; a broken file is logged and the run goes on as the user chose it."""
         my_docs = self.settings.my_docs_dir
+        if req.parent_run_id:  # MP-50: a deepening run reads the snapshot of its parent as its one document (hybrid)
+            try:
+                rel = write_parent_snapshot(self.settings.outputs_dir, req.run_id or "", req.parent_run_id)
+            except Exception as e:
+                logger.warning(f"Parent snapshot not written: {type(e).__name__}: {e}")
+                rel = None
+            return LibraryPlan(report_source="hybrid", document_files=[rel] if rel else None, notes=["deepen"])
         try:
             entries = load_library(os.path.join(my_docs, LIBRARY_FILE))
             return resolve(req.query, req.report_source, entries, my_docs)
@@ -468,6 +477,17 @@ class ResearchRunner:
                         _add_reason(quality_dict, "no_fact_sheet")
                         run_status = RunStatus.DEGRADED
 
+                # MP-50: the aspects offered for deepening (quality.deepen): a short model call, the Coverage rows when it fails
+                try:
+                    deepen_aspects, deepen_src = await suggest_aspects(
+                        report_md_content, all_facts(sheets) if sheets else [], self.settings.ollama_base_url, self.settings.smart_llm_model
+                    )
+                except Exception as e:
+                    logger.warning(f"Deepen offer failed: {type(e).__name__}: {e}")
+                    deepen_aspects, deepen_src = [], "none"
+                quality_dict["deepen"] = deepen_aspects
+                quality_dict["deepen_source"] = deepen_src
+
                 # MP-41: claim judge, an experiment behind JUDGE_ENABLED (off by default); never changes the text of the report, never fails the run
                 if self.settings.judge_enabled and source_map:
                     try:
@@ -550,12 +570,16 @@ class ResearchRunner:
                 error_type, error_message = "Нет источников", NO_SOURCES_MESSAGE
             else:
                 error_type, error_message = type(e).__name__, str(e)
+            # B9-1: the core reports a failed task as `search_cache_miss: …` or `core_error: …`; the reason goes to quality
+            core_code = classify_core_error(str(e))
+            core_quality: Optional[Dict[str, Any]] = {"core_error": core_code, "core_error_detail": str(e)[:200]} if core_code else None
             return RunResult(
                 success=False,
                 status=RunStatus.FAILED,
                 error_type=error_type,
                 error_message=error_message,
-                duration_s=time.time() - start_time
+                duration_s=time.time() - start_time,
+                quality=core_quality or {},
             )
         except (BackendDisconnected, BackendStalled, asyncio.TimeoutError) as e:
             logger.error(f"Backend error for user {user_id}: {type(e).__name__}: {e}")

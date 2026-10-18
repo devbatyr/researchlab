@@ -2318,5 +2318,34 @@ apply(llm_path, "patch_28b_subtopics_temperature", "            kwargs['temperat
 apply(rg_path, "patch_28c_writer_temperature_1", "            ],\n            temperature=0.35,\n", '            ],\n            temperature=_temperature_for("writer"),\n', add_marker=False)
 apply(rg_path, "patch_28d_writer_temperature_2", "                ],\n                temperature=0.35,\n", '                ],\n                temperature=_temperature_for("writer"),\n', add_marker=False)
 
+# 29. B9-1 (MP-50 review): a failed task tells the bot. The upstream sends only {"type": "logs"} (the bot ignores it), so the run stayed
+#     "running" until the idle timeout and held the queue. Now the bot also gets {"type": "error", "output": "search_cache_miss: …" |
+#     "core_error: …"} (at most 200 characters): the bot closes the run as failed with the reason in quality.core_error.
+apply(su_path, "patch_29_core_error_to_bot",
+      """            except Exception as e:
+                logger.error(f"Error running task: {e}\\n{traceback.format_exc()}")
+                await websocket.send_json(
+                    {
+                        "type": "logs",
+                        "content": "error",
+                        "output": f"Error: {e}",
+                    }
+                )
+""",
+      """            except Exception as e:
+                logger.error(f"Error running task: {e}\\n{traceback.format_exc()}")
+                await websocket.send_json(
+                    {
+                        "type": "logs",
+                        "content": "error",
+                        "output": f"Error: {e}",
+                    }
+                )
+                # B9-1: the bot closes the run (type error): a cache miss names its key, any other exception its type
+                _reason = "search_cache_miss" if type(e).__name__ == "CacheMiss" else "core_error"
+                _text = f"{_reason}: {e}" if _reason == "search_cache_miss" else f"core_error: {type(e).__name__}: {e}"
+                await websocket.send_json({"type": "error", "output": _text[:200]})
+""", add_marker=False)
+
 print("All patches successfully processed.")
 

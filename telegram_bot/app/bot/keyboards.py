@@ -17,7 +17,7 @@ REPORT_SOURCE_LABELS = {
 }
 
 REPORT_MODES = [
-    ("detailed_report", "Детальный"),
+    ("detailed_report", "Детальный (экспериментальный)"),
     ("research_report", "Краткий"),
     ("outline_report", "План"),
 ]
@@ -135,3 +135,14 @@ def get_delivery_keyboard(run_id: str) -> InlineKeyboardMarkup:
         ],
     ]
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def get_deepen_keyboard(run_id: str, aspects: list) -> Optional[InlineKeyboardMarkup]:
+    """MP-50: one button per aspect offered for deepening; the callback data is `dp:<run_id>:<index>` (never the text)."""
+    from ..domain.deepen import deepen_callback
+
+    if not run_id or not aspects:
+        return None
+    rows = [[InlineKeyboardButton(text=f"🔎 Углубить: {a[:40]}", callback_data=deepen_callback(run_id, i))] for i, a in enumerate(aspects[:4])]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+

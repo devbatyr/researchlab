@@ -112,7 +112,10 @@ async def cmd_history(message: Message, store: Optional[StoreService] = None):
 
     from ..progress_view import format_duration
     lines = ["📜 <b>Последние исследования:</b>\n"]
-    for r in runs:
+    from ...domain.deepen import chain_order  # MP-50: a parent, then its deepening children under it
+
+    ordered = chain_order([(r.run_id, (r.request or {}).get("parent_run_id"), r) for r in runs])
+    for r, depth in ordered:
         req = r.request or {}
         q = req.get("query", "—")
         short_q = clip(q, 50)
@@ -147,8 +150,9 @@ async def cmd_history(message: Message, store: Optional[StoreService] = None):
             elif rate is not None:
                 gr_str = " | 🛡️ 100%"
 
+        indent = ("    " * depth + "↳ ") if depth else ""
         lines.append(
-            f"{status_icon} <code>{r.run_id}</code> ({date_str})\n"
+            f"{indent}{status_icon} <code>{r.run_id}</code> ({date_str})\n"
             f"<i>«{escape_html(short_q)}»</i>\n"
             f"🎯 {prof} ({tone}){dur_str}{history_quality_str(r.quality)}{chars_str}{gr_str}\n"
         )

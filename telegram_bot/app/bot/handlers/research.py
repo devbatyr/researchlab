@@ -26,6 +26,7 @@ from ...services.store import StoreService
 from ..keyboards import (
     REPORT_TYPE_LABELS,
     get_config_keyboard,
+    get_deepen_keyboard,
     get_delivery_keyboard,
     get_profiles_keyboard,
 )
@@ -136,6 +137,7 @@ async def cb_start_research(
         report_type = cfg.get("report_type", "detailed_report")
         type_label = REPORT_TYPE_LABELS.get(report_type, report_type)
         report_source = cfg.get("report_source", "web")
+        parent_run_id = cfg.pop("parent_run_id", None)  # MP-50: one-shot: the run that this one deepens
         run_id = generate_run_id()
 
         status_msg = await callback.message.edit_text(
@@ -158,6 +160,7 @@ async def cb_start_research(
             tone=tone,
             report_source=report_source,
             run_id=run_id,
+            parent_run_id=parent_run_id,
         )
 
         if store:
@@ -402,6 +405,7 @@ async def execute_research_flow(
                         error=result.error_message,
                         sources=list(last_snapshot.sources),
                         artifacts=result.organized_files,
+                        quality=result.quality or None,  # B9-1: core_error / search_cache_miss for a run the core failed
                     )
                 except Exception as e:
                     logger.warning("Could not update failed run in store: %s", e)
@@ -472,11 +476,13 @@ async def execute_research_flow(
 
         # MP-51: the report card (one message) instead of the paragraph of the Conclusion; HTML, plain text if Telegram refuses it
         card = build_card(result.report_content)
+        deepen_aspects = (result.quality or {}).get("deepen") if isinstance(result.quality, dict) else None
+        deepen_kb = get_deepen_keyboard(req.run_id or "", list(deepen_aspects or [])) if req.run_id else None  # MP-50
         try:
-            await bot.send_message(chat_id=req.chat_id, text=render_html(card), parse_mode="HTML")
+            await bot.send_message(chat_id=req.chat_id, text=render_html(card), parse_mode="HTML", reply_markup=deepen_kb)
         except Exception as e:
             logger.warning("Could not send the report card in HTML: %s. Falling back to plain text", e)
-            await bot.send_message(chat_id=req.chat_id, text=render_plain(card), parse_mode=None)
+            await bot.send_message(chat_id=req.chat_id, text=render_plain(card), parse_mode=None, reply_markup=deepen_kb)
         # MP-43: the second run of the same topic: the discrepancies of the fact sheets (at most 10 lines, plain text)
         consistency = (result.quality or {}).get("consistency") if isinstance(result.quality, dict) else None
         if consistency and not consistency.get("error"):
@@ -515,6 +521,45 @@ async def execute_research_flow(
     finally:
         runner.remove_task(req.user_id)
         await state.clear()
+
+
+@router.callback_query(F.data.startswith("dp:"))
+async def cb_deepen(
+    callback: CallbackQuery,
+    state: FSMContext,
+    bot: Bot,
+    settings: Settings,
+    runner: ResearchRunner,
+    user_configs: dict,
+    store: Optional[StoreService] = None,
+):
+    """MP-50: «🔎 Углубить» - a child run on one aspect of the parent: the parent's settings, research report, the snapshot as the document."""
+    from ...domain.deepen import child_query, parse_deepen_callback
+
+    parsed = parse_deepen_callback(callback.data)
+    if parsed is None or store is None:
+        await callback.answer("Не удалось открыть углубление.", show_alert=True)
+        return
+    run_id, index = parsed
+    parent = await store.get_run(run_id)
+    aspects = list((parent.quality or {}).get("deepen") or []) if parent and isinstance(parent.quality, dict) else []
+    if not parent or not parent.request or index >= len(aspects):
+        await callback.answer("Прогон или аспект не найден.", show_alert=True)
+        return
+    req = parent.request
+    user_id = callback.from_user.id
+    user_configs[user_id] = {
+        "query": child_query(req.get("query", ""), aspects[index]),
+        "profile": req.get("profile_id", settings.default_research_profile),
+        "tone": req.get("tone", "Analytical"),
+        "tone_manually_set": True,
+        "report_type": "research_report",
+        "report_source": "hybrid",
+        "parent_run_id": run_id,
+    }
+    await cb_start_research(
+        callback=callback, state=state, bot=bot, settings=settings, runner=runner, user_configs=user_configs, store=store
+    )
 
 
 @router.callback_query(F.data.startswith("repeat_critical_"))

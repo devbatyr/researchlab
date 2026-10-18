@@ -9,6 +9,21 @@ import websockets.exceptions
 logger = logging.getLogger("researchlab-gptr-client")
 
 
+
+SEARCH_CACHE_MISS = "search_cache_miss"
+CORE_ERROR = "core_error"
+
+
+def classify_core_error(message: str) -> Optional[str]:
+    """B9-1: the reason of a failed task from the core's error message: `search_cache_miss` (replay had no answer for a query; the
+    message names the key) or `core_error` (any other exception of the task). None for an error the bot handles itself."""
+    text = (message or "").strip()
+    if text.startswith(SEARCH_CACHE_MISS):
+        return SEARCH_CACHE_MISS
+    if text.startswith(CORE_ERROR):
+        return CORE_ERROR
+    return None
+
 class BackendError(Exception):
     """Raised when GPT-Researcher backend sends type == 'error'."""
     pass
