@@ -12,9 +12,9 @@ def test_config_parsing_allowed_user_ids():
 def test_config_int_allowed_user_ids():
     s = Settings(
         telegram_bot_token="test_token",
-        telegram_allowed_user_ids=212469653
+        telegram_allowed_user_ids=12345678
     )
-    assert s.telegram_allowed_user_ids == {212469653}
+    assert s.telegram_allowed_user_ids == {12345678}
 
 
 def test_config_empty_allowed_user_ids():

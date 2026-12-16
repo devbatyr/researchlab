@@ -168,7 +168,7 @@ config:
   defaultResearchProfile: "systems"
   docPath: "./my-docs"
   loggingLevel: "INFO"
-  telegramAllowedUserIds: "212469653"
+  telegramAllowedUserIds: ""  # set in values-local.yaml; empty = bot closed to everyone
   promptContextShare: "0.5"
   charsPerToken: "3.0"
   runIdleTimeoutS: "1800"

@@ -67,7 +67,8 @@ docker build -t localhost:5000/researchlab/telegram-bot:<версия> --target 
 docker build -t localhost:5000/researchlab/gpt-researcher:<версия> . && docker push localhost:5000/researchlab/gpt-researcher:<версия>
 
 # деплой (версию поднять в helm/researchlab/values.yaml)
-helm upgrade --install researchlab ./helm/researchlab -n researchlab --create-namespace
+helm upgrade --install researchlab ./helm/researchlab -n researchlab --create-namespace \
+  -f helm/researchlab/values-local.yaml   # секреты и Telegram ID, файл в .gitignore
 
 # состояние и логи
 kubectl -n researchlab get pods,svc

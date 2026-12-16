@@ -216,7 +216,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Import historical outputs into PostgreSQL runs table")
     parser.add_argument("--outputs-dir", default=settings.outputs_dir or "./outputs", help="Path to outputs directory")
     parser.add_argument("--db-url", default=settings.database_url or os.environ.get("DATABASE_URL"), help="PostgreSQL connection URL")
-    parser.add_argument("--user-id", type=int, default=next(iter(settings.telegram_allowed_user_ids), 212469653), help="Default Telegram user ID")
+    parser.add_argument("--user-id", type=int, default=next(iter(settings.telegram_allowed_user_ids), 0), help="Default Telegram user ID")
     parser.add_argument("--force", action="store_true", help="Overwrite existing runs in the database")
     args = parser.parse_args()
 

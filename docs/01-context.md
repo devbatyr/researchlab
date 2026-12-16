@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    owner(["👤 Владелец<br/>единственный пользователь<br/>Telegram ID 212469653"])
+    owner(["👤 Владелец<br/>единственный пользователь<br/>Telegram ID из TELEGRAM_ALLOWED_USER_IDS"])
     archproj(["🏗 Проект архитектуры<br/>отдельный репозиторий<br/>читает готовые отчёты"])
 
     subgraph RL["🔬 Research Lab"]

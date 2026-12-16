@@ -157,7 +157,7 @@ async def run_task(task_idx: int) -> Dict[str, Any]:
     store = StoreService(settings.database_url)
 
     run_id = generate_run_id()
-    user_id = 212469653
+    user_id = int(os.environ["TELEGRAM_ALLOWED_USER_IDS"].split(",")[0])
 
     print(f"\n==================================================")
     print(f"🚀 Запуск задачи [{task_idx+1}/{len(TASKS)}]: {task['name']}")

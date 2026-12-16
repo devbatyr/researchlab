@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Trigger a live research run through the Telegram bot flow for user 212469653.
+Trigger a live research run through the Telegram bot flow for the first user in TELEGRAM_ALLOWED_USER_IDS.
 Uses the exact same execute_research_flow function that the Telegram bot handler uses,
 sending real status messages, summaries, and documents to Telegram.
 """
@@ -56,8 +56,8 @@ async def main():
     profile_id = args.profile.strip()
     report_type = args.mode.strip()
     report_source = args.source.strip()
-    user_id = 212469653
-    chat_id = 212469653
+    user_id = int(os.environ["TELEGRAM_ALLOWED_USER_IDS"].split(",")[0])
+    chat_id = user_id
 
     profile = get_profile(profile_id)
     tone = args.tone.strip() or profile.get("recommended_tone", "Objective")

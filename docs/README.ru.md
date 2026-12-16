@@ -79,7 +79,7 @@ helm upgrade --install researchlab ./helm/researchlab -n researchlab --create-na
 | `RUN_IDLE_TIMEOUT_S`, `RUN_TOTAL_TIMEOUT_S` | `1800`, `14400` | Тайм-ауты прогона |
 | `MAX_CONCURRENT_RUNS`, `MIN_REPORT_CHARS` | `1`, `500` | Прогонов одновременно; минимальная длина отчёта |
 | `TELEGRAM_BOT_TOKEN`, `TAVILY_API_KEY` | Secret | Ключи |
-| `TELEGRAM_ALLOWED_USER_IDS` | `212469653` | Пусто — доступ закрыт всем |
+| `TELEGRAM_ALLOWED_USER_IDS` | `<ваш Telegram ID>` | Пусто — доступ закрыт всем |
 | `DATABASE_URL` | Secret `researchlab-postgres-secret` | Создаётся чартом |
 
 ## Разработка
